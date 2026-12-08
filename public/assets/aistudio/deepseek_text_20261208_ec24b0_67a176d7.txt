@@ -1,0 +1,38 @@
+TAHAP 1: Bangun fondasi aplikasi EduCore SIM. Jangan mengimplementasikan modul bisnis (presensi, SPP, CBT, tiket) pada tahap ini; cukup kerangka yang dapat dijalankan.
+
+YANG HARUS DIBUAT:
+
+1. SETUP PROYEK
+- Next.js App Router + TypeScript + Tailwind CSS + Lucide Icons.
+- Struktur folder: app/(auth)/login, app/(dashboard)/[role]/..., app/api/..., components/, lib/ (supabase client/server, ai config, r2 client).
+- File .env.example sesuai 03-RBAC-API-Architecture.md bagian 3.
+
+2. SUPABASE AUTH & PROFILE
+- Gunakan @supabase/ssr untuk manajemen sesi di App Router: createBrowserClient untuk client, createServerClient untuk server.
+- Setelah login, baca role dari tabel profiles (bukan dari user metadata mentah) dan arahkan ke dashboard yang sesuai: /dashboard/admin, /dashboard/guru, /dashboard/bk, /dashboard/siswa, /dashboard/wali, /dashboard/kepsek.
+- Buat middleware.ts yang memeriksa sesi dan mencegah user mengakses dashboard role lain. Middleware hanya untuk routing; otorisasi data tetap di RLS.
+
+3. HALAMAN LOGIN + MODE DEMO 1-KLIK
+- Halaman /login dengan dua area: (a) form login Supabase (email/password untuk staf & siswa), (b) tombol "Masuk Mode Demo" per role: TU, Guru, Guru BK, Siswa, Wali Murid, Kepala Sekolah.
+- Mode Demo mengisi mock session di client (context/store) dengan objek { id, role, full_name } dan mengarahkan ke dashboard role tersebut tanpa memanggil Supabase Auth.
+- Tampilkan banner tetap "Mode Demo — perubahan tidak disimpan" di semua halaman saat mode demo aktif.
+- Sertakan placeholder widget Cloudflare Turnstile pada form login wali (jangan implementasikan verifikasi server-side dulu; itu di Tahap 2/3 sesuai kebutuhan).
+
+4. LAYOUT DASHBOARD DINAMIS
+- Satu komponen DashboardLayout yang menerima role dan merender sidebar menu yang berbeda per role:
+  - super_admin: Master Data, Keuangan, Tiket Sarpras, Aset.
+  - guru: Presensi, CBT, Tiket Saya.
+  - guru_bk: Tiket Konseling.
+  - siswa: Presensi Saya, CBT, Ajukan Tiket.
+  - wali_murid: Presensi Anak, Tagihan SPP.
+  - kepala_sekolah: KPI, AI Briefing.
+- Tampilkan nama user dan role di header; tombol logout (di Mode Demo, logout cukup menghapus mock state).
+
+5. DATA ACCESS DASAR
+- Buat lib/supabase/server.ts (createServerClient dengan cookie) dan lib/supabase/client.ts (createBrowserClient).
+- Buat fungsi getProfile() yang mengembalikan { id, role, full_name } dari sesi saat ini; gunakan di layout untuk menentukan menu.
+- Jangan membuat query ke tabel bisnis (attendances, invoices, dll.) pada tahap ini.
+
+KRITERIA SELESAI:
+- Aplikasi berjalan tanpa error, login Supabase berfungsi (jika env tersedia), dan Mode Demo dapat membuka keenam dashboard dengan menu yang sesuai.
+- Tidak ada kode modul bisnis yang belum diminta.
