@@ -1,7 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   DEMO_USERS,
+  INITIAL_ACADEMIC_EVENTS,
+  INITIAL_ANNOUNCEMENTS,
   INITIAL_ASSETS,
+  INITIAL_ASSIGNMENTS,
+  INITIAL_ASSIGNMENT_SUBMISSIONS,
   INITIAL_ATTENDANCES,
   INITIAL_AUDIT_LOGS,
   INITIAL_BRIEFINGS,
@@ -10,14 +14,34 @@ import {
   INITIAL_CBT_EXAMS,
   INITIAL_CBT_QUESTIONS,
   INITIAL_CLASSES,
+  INITIAL_EXTRACURRICULAR_ATTENDANCE,
+  INITIAL_EXTRACURRICULAR_MEMBERS,
+  INITIAL_EXTRACURRICULARS,
+  INITIAL_GRADE_ENTRIES,
   INITIAL_INVOICES,
+  INITIAL_LIBRARY_BOOKS,
+  INITIAL_LIBRARY_LOANS,
+  INITIAL_MATERIALS,
   INITIAL_PROFILES,
+  INITIAL_SCHEDULES,
+  INITIAL_SCHOOL_ASSETS,
+  INITIAL_SCHOOL_SETTINGS,
+  INITIAL_STUDENT_RECORDS,
   INITIAL_STUDENTS,
+  INITIAL_TEACHER_ATTENDANCES,
+  INITIAL_TICKET_REPLIES,
   INITIAL_TICKETS,
 } from '../lib/demoData';
 import { createBrowserClient, isSupabaseConfigured } from '../lib/supabase/client';
+import { useToast } from './ToastContext';
 import type {
+  AcademicEvent,
+  AcademicEventType,
   AiBriefing,
+  Announcement,
+  AssetCondition,
+  Assignment,
+  AssignmentSubmission,
   Attendance,
   AttendanceStatus,
   AuditLog,
@@ -26,13 +50,30 @@ import type {
   CbtExam,
   CbtOptionKey,
   CbtQuestion,
+  Extracurricular,
+  ExtracurricularAttendance,
+  ExtracurricularMember,
+  GeneratedQuestionDraft,
+  GradeComponent,
+  GradeEntry,
   Invoice,
+  LibraryBook,
+  LibraryLoan,
+  Material,
   Profile,
   SarprasAssetItem,
+  Schedule,
+  SchoolAsset,
   SchoolClass,
+  SchoolSettings,
   ServiceTicket,
+  ServiceTicketReply,
   SessionUser,
   Student,
+  StudentRecord,
+  StudentRecordType,
+  TeacherAttendance,
+  TeacherAttendanceStatus,
   TicketStatus,
   TicketType,
   TicketUrgency,
@@ -41,7 +82,7 @@ import type {
 
 export interface ToastNotice {
   id: string;
-  tone: 'success' | 'error' | 'info';
+  tone: 'success' | 'error' | 'info' | 'warning';
   message: string;
 }
 
@@ -55,16 +96,34 @@ interface EduCoreContextValue {
   classes: SchoolClass[];
   students: Student[];
   attendances: Attendance[];
+  gradeEntries: GradeEntry[];
   invoices: Invoice[];
   cbtExams: CbtExam[];
   cbtQuestions: CbtQuestion[];
   cbtAttempts: CbtAttempt[];
   cbtAnswers: CbtAnswer[];
   tickets: ServiceTicket[];
+  ticketReplies: ServiceTicketReply[];
   ticketAttachments: Record<string, string>;
   briefings: AiBriefing[];
   auditLogs: AuditLog[];
   assets: SarprasAssetItem[];
+  schedules: Schedule[];
+  materials: Material[];
+  assignments: Assignment[];
+  assignmentSubmissions: AssignmentSubmission[];
+  announcements: Announcement[];
+  // Phase 3 states
+  libraryBooks: LibraryBook[];
+  libraryLoans: LibraryLoan[];
+  extracurriculars: Extracurricular[];
+  extracurricularMembers: ExtracurricularMember[];
+  extracurricularAttendances: ExtracurricularAttendance[];
+  schoolAssets: SchoolAsset[];
+  studentRecords: StudentRecord[];
+  academicEvents: AcademicEvent[];
+  schoolSettings: SchoolSettings;
+  teacherAttendances: TeacherAttendance[];
   toasts: ToastNotice[];
   notify: (message: string, tone?: ToastNotice['tone']) => void;
   dismissToast: (id: string) => void;
@@ -102,16 +161,48 @@ interface EduCoreContextValue {
     email?: string;
     password?: string;
   }) => Promise<void>;
+  linkExistingStudentProfile: (input: {
+    profile_id: string;
+    class_id: string;
+    guardian_id: string | null;
+    enrollment_year: number;
+  }) => Promise<void>;
   updateStudent: (
     studentId: string,
     input: {
       class_id?: string;
       guardian_id?: string | null;
       is_active?: boolean;
+      enrollment_year?: number;
+      full_name?: string;
+      nisn?: string;
     }
   ) => Promise<void>;
+  updateProfileByAdmin: (
+    profileId: string,
+    input: {
+      full_name?: string;
+      nip?: string | null;
+      phone?: string | null;
+      role?: UserRole;
+    }
+  ) => Promise<void>;
+  importStudentsBatch: (
+    rows: Array<{
+      full_name: string;
+      nisn: string;
+      class_name: string;
+      enrollment_year: number;
+      email?: string;
+      password?: string;
+    }>
+  ) => Promise<{
+    inserted: number;
+    skipped: number;
+    errors: Array<{ row: number; nisn: string; reason: string }>;
+  }>;
   createAdminUser: (input: {
-    role: 'guru' | 'guru_bk' | 'siswa' | 'wali_murid';
+    role: 'super_admin' | 'guru' | 'guru_bk' | 'kepala_sekolah' | 'siswa' | 'wali_murid';
     email: string;
     password: string;
     full_name: string;
@@ -126,7 +217,23 @@ interface EduCoreContextValue {
   addAsset: (input: Omit<SarprasAssetItem, 'id'>) => void;
   // Attendance actions
   upsertAttendances: (
-    records: Array<{ student_id: string; class_id: string; date: string; status: AttendanceStatus }>
+    records: Array<{
+      student_id: string;
+      class_id: string;
+      date: string;
+      status: AttendanceStatus;
+      note?: string | null;
+    }>
+  ) => Promise<void>;
+  // Grade entries actions
+  upsertGradeEntries: (
+    records: Array<{
+      student_id: string;
+      class_id: string;
+      subject: string;
+      component: GradeComponent;
+      score: number;
+    }>
   ) => Promise<void>;
   // Invoice & QR verification actions
   generateBulkInvoices: (input: {
@@ -137,7 +244,13 @@ interface EduCoreContextValue {
   }) => Promise<{ createdCount: number; skippedCount: number }>;
   uploadAndLinkFile: (params: {
     file: File;
-    purpose: 'invoice_proof' | 'question_image' | 'ticket_attachment';
+    purpose:
+      | 'invoice_proof'
+      | 'question_image'
+      | 'ticket_attachment'
+      | 'material_file'
+      | 'asset_photo'
+      | 'school_logo';
     entity_id: string;
   }) => Promise<string>;
   verifyInvoice: (params: {
@@ -155,14 +268,56 @@ interface EduCoreContextValue {
     starts_at: string | null;
     ends_at: string | null;
   }) => Promise<CbtExam>;
+  updateCbtExam: (
+    examId: string,
+    input: {
+      title: string;
+      class_id: string;
+      duration_minutes: number;
+      shuffle_questions: boolean;
+      max_tab_switches: number;
+      starts_at: string | null;
+      ends_at: string | null;
+    }
+  ) => Promise<void>;
   togglePublishExam: (examId: string, is_published: boolean) => Promise<void>;
   addCbtQuestion: (input: {
     exam_id: string;
     question_text: string;
     options: Record<CbtOptionKey, string>;
     correct_option: CbtOptionKey;
+    image_key?: string | null;
     imageFile?: File | null;
   }) => Promise<void>;
+  addBatchCbtQuestions: (input: {
+    exam_id: string;
+    questions: Array<{
+      question_text: string;
+      options: Record<CbtOptionKey, string>;
+      correct_option: CbtOptionKey;
+    }>;
+  }) => Promise<void>;
+  editCbtQuestion: (
+    questionId: string,
+    input: {
+      question_text: string;
+      options: Record<CbtOptionKey, string>;
+      correct_option: CbtOptionKey;
+      image_key?: string | null;
+      imageFile?: File | null;
+    }
+  ) => Promise<void>;
+  deleteCbtQuestion: (questionId: string) => Promise<void>;
+  reorderCbtQuestions: (examId: string, orderedQuestionIds: string[]) => Promise<void>;
+  generateAiQuestions: (input: {
+    subject: string;
+    grade_level: string;
+    topic: string;
+    source_material?: string;
+    question_count: number;
+    difficulty: 'mudah' | 'sedang' | 'sulit' | 'campuran';
+  }) => Promise<{ questions: GeneratedQuestionDraft[]; remaining_quota: number }>;
+  resetCbtAttempt: (examId: string, attemptId: string) => Promise<void>;
   startCbtAttempt: (exam: CbtExam, studentId: string) => Promise<CbtAttempt>;
   saveCbtAnswer: (params: {
     attemptId: string;
@@ -187,8 +342,222 @@ interface EduCoreContextValue {
     internal_note?: string | null;
     rejection_reason?: string | null;
   }) => Promise<void>;
+  addTicketReply: (input: {
+    ticketId: string;
+    message: string;
+    is_internal: boolean;
+  }) => Promise<ServiceTicketReply>;
   // Executive Briefing
   generateWeeklyBriefing: (weekStart: string, weekEnd: string) => Promise<AiBriefing>;
+  // Schedules (Modul 2B)
+  createSchedule: (input: {
+    class_id: string;
+    subject: string;
+    day_of_week: number;
+    start_time: string;
+    end_time: string;
+    teacher_id: string | null;
+    room: string | null;
+  }) => Promise<Schedule>;
+  updateSchedule: (
+    scheduleId: string,
+    input: {
+      class_id: string;
+      subject: string;
+      day_of_week: number;
+      start_time: string;
+      end_time: string;
+      teacher_id: string | null;
+      room: string | null;
+    }
+  ) => Promise<Schedule>;
+  deleteSchedule: (scheduleId: string) => Promise<void>;
+  // Materials & Assignments (Modul 2D)
+  createMaterial: (input: {
+    class_id: string;
+    subject: string;
+    title: string;
+    description?: string | null;
+    link_url?: string | null;
+    file?: File | null;
+  }) => Promise<Material>;
+  updateMaterial: (
+    materialId: string,
+    input: {
+      class_id: string;
+      subject: string;
+      title: string;
+      description?: string | null;
+      link_url?: string | null;
+      file?: File | null;
+    }
+  ) => Promise<Material>;
+  deleteMaterial: (materialId: string) => Promise<void>;
+  createAssignment: (input: {
+    material_id?: string | null;
+    class_id: string;
+    subject: string;
+    title: string;
+    instructions: string;
+    due_date?: string | null;
+  }) => Promise<Assignment>;
+  deleteAssignment: (assignmentId: string) => Promise<void>;
+  submitAssignment: (assignmentId: string, note?: string) => Promise<AssignmentSubmission>;
+  // Announcements (Modul 5C)
+  createAnnouncement: (input: {
+    title: string;
+    content: string;
+    target_roles: UserRole[];
+    is_active: boolean;
+  }) => Promise<Announcement>;
+  updateAnnouncement: (
+    announcementId: string,
+    input: {
+      title?: string;
+      content?: string;
+      target_roles?: UserRole[];
+      is_active?: boolean;
+    }
+  ) => Promise<Announcement>;
+  deleteAnnouncement: (announcementId: string) => Promise<void>;
+  // Phase 3 Modul 3 — Perpustakaan Digital
+  createLibraryBook: (input: {
+    title: string;
+    author?: string | null;
+    isbn?: string | null;
+    category?: string | null;
+    total_copies: number;
+    available_copies?: number;
+  }) => Promise<LibraryBook>;
+  updateLibraryBook: (
+    bookId: string,
+    input: Partial<{
+      title: string;
+      author: string | null;
+      isbn: string | null;
+      category: string | null;
+      total_copies: number;
+      available_copies: number;
+    }>
+  ) => Promise<void>;
+  deleteLibraryBook: (bookId: string) => Promise<void>;
+  borrowLibraryBook: (input: {
+    book_id: string;
+    student_id: string;
+    due_at: string;
+    borrowed_at?: string;
+  }) => Promise<LibraryLoan>;
+  returnLibraryBook: (loanId: string, returnedAt?: string) => Promise<LibraryLoan>;
+  // Phase 3 Modul 4 — Ekstrakurikuler
+  createExtracurricular: (input: {
+    name: string;
+    description?: string | null;
+    schedule_day?: number | null;
+    schedule_time?: string | null;
+    coach_id?: string | null;
+    capacity?: number | null;
+    is_active?: boolean;
+  }) => Promise<Extracurricular>;
+  updateExtracurricular: (
+    id: string,
+    input: Partial<{
+      name: string;
+      description: string | null;
+      schedule_day: number | null;
+      schedule_time: string | null;
+      coach_id: string | null;
+      capacity: number | null;
+      is_active: boolean;
+    }>
+  ) => Promise<void>;
+  deleteExtracurricular: (id: string) => Promise<void>;
+  joinExtracurricular: (extracurricularId: string) => Promise<ExtracurricularMember>;
+  leaveExtracurricular: (extracurricularId: string) => Promise<void>;
+  upsertExtracurricularAttendance: (
+    extracurricularId: string,
+    date: string,
+    records: Array<{ member_id: string; status: AttendanceStatus }>
+  ) => Promise<void>;
+  // Phase 3 Modul 5 — Aset Sarpras
+  createSchoolAsset: (input: {
+    name: string;
+    category?: string | null;
+    code?: string | null;
+    location?: string | null;
+    condition: AssetCondition;
+    quantity: number;
+    purchase_date?: string | null;
+    purchase_price?: number | null;
+    notes?: string | null;
+    photoFile?: File | null;
+  }) => Promise<SchoolAsset>;
+  updateSchoolAsset: (
+    assetId: string,
+    input: Partial<{
+      name: string;
+      category: string | null;
+      code: string | null;
+      location: string | null;
+      condition: AssetCondition;
+      quantity: number;
+      purchase_date: string | null;
+      purchase_price: number | null;
+      notes: string | null;
+    }> & { photoFile?: File | null }
+  ) => Promise<void>;
+  deleteSchoolAsset: (assetId: string) => Promise<void>;
+  // Phase 3 Modul 6 — Disiplin & Prestasi
+  createStudentRecord: (input: {
+    student_id: string;
+    record_type: StudentRecordType;
+    title: string;
+    description?: string | null;
+    points: number;
+    occurred_at: string;
+  }) => Promise<StudentRecord>;
+  deleteStudentRecord: (recordId: string) => Promise<void>;
+  // Phase 3 Modul 7 — Kalender Akademik & Pengaturan Sekolah
+  createAcademicEvent: (input: {
+    title: string;
+    description?: string | null;
+    event_type: AcademicEventType;
+    start_date: string;
+    end_date: string;
+    target_roles: UserRole[];
+  }) => Promise<AcademicEvent>;
+  updateAcademicEvent: (
+    eventId: string,
+    input: Partial<{
+      title: string;
+      description: string | null;
+      event_type: AcademicEventType;
+      start_date: string;
+      end_date: string;
+      target_roles: UserRole[];
+    }>
+  ) => Promise<void>;
+  deleteAcademicEvent: (eventId: string) => Promise<void>;
+  updateSchoolSettings: (
+    input: {
+      school_name: string;
+      school_address?: string | null;
+      school_phone?: string | null;
+      school_email?: string | null;
+      headmaster_name?: string | null;
+      motto?: string | null;
+      active_academic_year?: string | null;
+      logoFile?: File | null;
+    }
+  ) => Promise<SchoolSettings>;
+  // Phase 3 Modul 8 — Kehadiran Guru
+  checkInTeacher: (note?: string) => Promise<TeacherAttendance>;
+  checkOutTeacher: () => Promise<TeacherAttendance>;
+  upsertTeacherAttendance: (input: {
+    teacher_id: string;
+    date: string;
+    status: TeacherAttendanceStatus;
+    note?: string | null;
+  }) => Promise<void>;
 }
 
 const EduCoreContext = createContext<EduCoreContextValue | null>(null);
@@ -210,31 +579,62 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
   const [classes, setClasses] = useState<SchoolClass[]>(INITIAL_CLASSES);
   const [students, setStudents] = useState<Student[]>(INITIAL_STUDENTS);
   const [attendances, setAttendances] = useState<Attendance[]>(INITIAL_ATTENDANCES);
+  const [gradeEntries, setGradeEntries] = useState<GradeEntry[]>(INITIAL_GRADE_ENTRIES);
   const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_INVOICES);
   const [cbtExams, setCbtExams] = useState<CbtExam[]>(INITIAL_CBT_EXAMS);
   const [cbtQuestions, setCbtQuestions] = useState<CbtQuestion[]>(INITIAL_CBT_QUESTIONS);
   const [cbtAttempts, setCbtAttempts] = useState<CbtAttempt[]>(INITIAL_CBT_ATTEMPTS);
   const [cbtAnswers, setCbtAnswers] = useState<CbtAnswer[]>(INITIAL_CBT_ANSWERS);
   const [tickets, setTickets] = useState<ServiceTicket[]>(INITIAL_TICKETS);
+  const [ticketReplies, setTicketReplies] = useState<ServiceTicketReply[]>(INITIAL_TICKET_REPLIES);
   const [ticketAttachments, setTicketAttachments] = useState<Record<string, string>>({});
   const [briefings, setBriefings] = useState<AiBriefing[]>(INITIAL_BRIEFINGS);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(INITIAL_AUDIT_LOGS);
   const [assets, setAssets] = useState<SarprasAssetItem[]>(INITIAL_ASSETS);
+  const [schedules, setSchedules] = useState<Schedule[]>(INITIAL_SCHEDULES);
+  const [materials, setMaterials] = useState<Material[]>(INITIAL_MATERIALS);
+  const [assignments, setAssignments] = useState<Assignment[]>(INITIAL_ASSIGNMENTS);
+  const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>(
+    INITIAL_ASSIGNMENT_SUBMISSIONS
+  );
+  const [announcements, setAnnouncements] = useState<Announcement[]>(INITIAL_ANNOUNCEMENTS);
+  const [libraryBooks, setLibraryBooks] = useState<LibraryBook[]>(INITIAL_LIBRARY_BOOKS);
+  const [libraryLoans, setLibraryLoans] = useState<LibraryLoan[]>(INITIAL_LIBRARY_LOANS);
+  const [extracurriculars, setExtracurriculars] = useState<Extracurricular[]>(
+    INITIAL_EXTRACURRICULARS
+  );
+  const [extracurricularMembers, setExtracurricularMembers] = useState<ExtracurricularMember[]>(
+    INITIAL_EXTRACURRICULAR_MEMBERS
+  );
+  const [extracurricularAttendances, setExtracurricularAttendances] = useState<
+    ExtracurricularAttendance[]
+  >(INITIAL_EXTRACURRICULAR_ATTENDANCE);
+  const [schoolAssets, setSchoolAssets] = useState<SchoolAsset[]>(INITIAL_SCHOOL_ASSETS);
+  const [studentRecords, setStudentRecords] = useState<StudentRecord[]>(INITIAL_STUDENT_RECORDS);
+  const [academicEvents, setAcademicEvents] = useState<AcademicEvent[]>(INITIAL_ACADEMIC_EVENTS);
+  const [schoolSettings, setSchoolSettings] = useState<SchoolSettings>(INITIAL_SCHOOL_SETTINGS);
+  const [teacherAttendances, setTeacherAttendances] = useState<TeacherAttendance[]>(
+    INITIAL_TEACHER_ATTENDANCES
+  );
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
+  const toastApi = useToast();
 
   const supabaseAvailable = isSupabaseConfigured();
 
-  const notify = useCallback((message: string, tone: ToastNotice['tone'] = 'info') => {
-    const id = makeUuid();
-    setToasts((prev) => [...prev, { id, tone, message }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4500);
-  }, []);
+  const notify = useCallback(
+    (message: string, tone: ToastNotice['tone'] = 'info') => {
+      toastApi.push(message, tone);
+    },
+    [toastApi]
+  );
 
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
+  const dismissToast = useCallback(
+    (id: string) => {
+      toastApi.dismiss(id);
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    },
+    [toastApi]
+  );
 
   const appendDemoAuditLog = useCallback(
     (action: string, entity: string, entityId: string | null, payload: Record<string, unknown> | null) => {
@@ -287,6 +687,23 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         tktRes,
         brfRes,
         logRes,
+        gradeRes,
+        replyRes,
+        schedRes,
+        matRes,
+        asgRes,
+        subRes,
+        annRes,
+        bookRes,
+        loanRes,
+        ekskulRes,
+        ekMemRes,
+        ekAttRes,
+        assetRes,
+        recRes,
+        evRes,
+        setRes,
+        tAttRes,
       ] = await Promise.all([
         client.from('profiles').select('*'),
         client.from('classes').select('*'),
@@ -300,6 +717,27 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         client.from('service_tickets').select('*').order('created_at', { ascending: false }),
         client.from('ai_briefings').select('*').order('created_at', { ascending: false }),
         client.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(50),
+        client.from('grade_entries').select('*').order('created_at', { ascending: false }),
+        client.from('service_ticket_replies').select('*').order('created_at', { ascending: true }),
+        client
+          .from('schedules')
+          .select('*')
+          .order('day_of_week', { ascending: true })
+          .order('start_time', { ascending: true }),
+        client.from('materials').select('*').order('created_at', { ascending: false }),
+        client.from('assignments').select('*').order('created_at', { ascending: false }),
+        client.from('assignment_submissions').select('*'),
+        client.from('announcements').select('*').order('created_at', { ascending: false }),
+        client.from('library_books').select('*').order('created_at', { ascending: false }),
+        client.from('library_loans').select('*').order('created_at', { ascending: false }),
+        client.from('extracurriculars').select('*').order('name', { ascending: true }),
+        client.from('extracurricular_members').select('*'),
+        client.from('extracurricular_attendance').select('*').order('date', { ascending: false }),
+        client.from('assets').select('*').order('created_at', { ascending: false }),
+        client.from('student_records').select('*').order('occurred_at', { ascending: false }),
+        client.from('academic_events').select('*').order('start_date', { ascending: true }),
+        client.from('school_settings').select('*').eq('id', 1).maybeSingle(),
+        client.from('teacher_attendances').select('*').order('date', { ascending: false }),
       ]);
 
       const firstErr = [
@@ -332,6 +770,23 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
       if (tktRes.data) setTickets(tktRes.data as ServiceTicket[]);
       if (brfRes.data) setBriefings(brfRes.data as AiBriefing[]);
       if (logRes.data) setAuditLogs(logRes.data as AuditLog[]);
+      if (gradeRes.data) setGradeEntries(gradeRes.data as GradeEntry[]);
+      if (replyRes.data) setTicketReplies(replyRes.data as ServiceTicketReply[]);
+      if (schedRes.data) setSchedules(schedRes.data as Schedule[]);
+      if (matRes.data) setMaterials(matRes.data as Material[]);
+      if (asgRes.data) setAssignments(asgRes.data as Assignment[]);
+      if (subRes.data) setAssignmentSubmissions(subRes.data as AssignmentSubmission[]);
+      if (annRes.data) setAnnouncements(annRes.data as Announcement[]);
+      if (bookRes.data) setLibraryBooks(bookRes.data as LibraryBook[]);
+      if (loanRes.data) setLibraryLoans(loanRes.data as LibraryLoan[]);
+      if (ekskulRes.data) setExtracurriculars(ekskulRes.data as Extracurricular[]);
+      if (ekMemRes.data) setExtracurricularMembers(ekMemRes.data as ExtracurricularMember[]);
+      if (ekAttRes.data) setExtracurricularAttendances(ekAttRes.data as ExtracurricularAttendance[]);
+      if (assetRes.data) setSchoolAssets(assetRes.data as SchoolAsset[]);
+      if (recRes.data) setStudentRecords(recRes.data as StudentRecord[]);
+      if (evRes.data) setAcademicEvents(evRes.data as AcademicEvent[]);
+      if (setRes.data) setSchoolSettings(setRes.data as SchoolSettings);
+      if (tAttRes.data) setTeacherAttendances(tAttRes.data as TeacherAttendance[]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memuat data dari Supabase.';
       setDataError(msg);
@@ -425,15 +880,33 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
       setClasses(INITIAL_CLASSES);
       setStudents(INITIAL_STUDENTS);
       setAttendances(INITIAL_ATTENDANCES);
+      setGradeEntries(INITIAL_GRADE_ENTRIES);
       setInvoices(INITIAL_INVOICES);
       setCbtExams(INITIAL_CBT_EXAMS);
       setCbtQuestions(INITIAL_CBT_QUESTIONS);
       setCbtAttempts(INITIAL_CBT_ATTEMPTS);
       setCbtAnswers(INITIAL_CBT_ANSWERS);
       setTickets(INITIAL_TICKETS);
+      setTicketReplies(INITIAL_TICKET_REPLIES);
+      setTicketAttachments({});
       setBriefings(INITIAL_BRIEFINGS);
       setAuditLogs(INITIAL_AUDIT_LOGS);
       setAssets(INITIAL_ASSETS);
+      setSchedules(INITIAL_SCHEDULES);
+      setMaterials(INITIAL_MATERIALS);
+      setAssignments(INITIAL_ASSIGNMENTS);
+      setAssignmentSubmissions(INITIAL_ASSIGNMENT_SUBMISSIONS);
+      setAnnouncements(INITIAL_ANNOUNCEMENTS);
+      setLibraryBooks(INITIAL_LIBRARY_BOOKS);
+      setLibraryLoans(INITIAL_LIBRARY_LOANS);
+      setExtracurriculars(INITIAL_EXTRACURRICULARS);
+      setExtracurricularMembers(INITIAL_EXTRACURRICULAR_MEMBERS);
+      setExtracurricularAttendances(INITIAL_EXTRACURRICULAR_ATTENDANCE);
+      setSchoolAssets(INITIAL_SCHOOL_ASSETS);
+      setStudentRecords(INITIAL_STUDENT_RECORDS);
+      setAcademicEvents(INITIAL_ACADEMIC_EVENTS);
+      setSchoolSettings(INITIAL_SCHOOL_SETTINGS);
+      setTeacherAttendances(INITIAL_TEACHER_ATTENDANCES);
       setSession(nextSession);
       return nextSession;
     },
@@ -444,7 +917,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
     const client = createBrowserClient();
     if (!client) {
       throw new Error(
-        'Supabase belum dikonfigurasi pada environment. Gunakan tombol Masuk Mode Demo di samping untuk mencoba seluruh fitur.'
+        'Supabase belum dikonfigurasi. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di environment, lalu reload. Sementara itu, gunakan tombol Masuk Mode Demo di samping untuk mencoba seluruh fitur.'
       );
     }
     const { data, error } = await client.auth.signInWithPassword({ email, password });
@@ -525,6 +998,37 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         await client.auth.signOut();
       }
     }
+    setProfiles(INITIAL_PROFILES);
+    setClasses(INITIAL_CLASSES);
+    setStudents(INITIAL_STUDENTS);
+    setAttendances(INITIAL_ATTENDANCES);
+    setGradeEntries(INITIAL_GRADE_ENTRIES);
+    setInvoices(INITIAL_INVOICES);
+    setCbtExams(INITIAL_CBT_EXAMS);
+    setCbtQuestions(INITIAL_CBT_QUESTIONS);
+    setCbtAttempts(INITIAL_CBT_ATTEMPTS);
+    setCbtAnswers(INITIAL_CBT_ANSWERS);
+    setTickets(INITIAL_TICKETS);
+    setTicketReplies(INITIAL_TICKET_REPLIES);
+    setTicketAttachments({});
+    setBriefings(INITIAL_BRIEFINGS);
+    setAuditLogs(INITIAL_AUDIT_LOGS);
+    setAssets(INITIAL_ASSETS);
+    setSchedules(INITIAL_SCHEDULES);
+    setMaterials(INITIAL_MATERIALS);
+    setAssignments(INITIAL_ASSIGNMENTS);
+    setAssignmentSubmissions(INITIAL_ASSIGNMENT_SUBMISSIONS);
+    setAnnouncements(INITIAL_ANNOUNCEMENTS);
+    setLibraryBooks(INITIAL_LIBRARY_BOOKS);
+    setLibraryLoans(INITIAL_LIBRARY_LOANS);
+    setExtracurriculars(INITIAL_EXTRACURRICULARS);
+    setExtracurricularMembers(INITIAL_EXTRACURRICULAR_MEMBERS);
+    setExtracurricularAttendances(INITIAL_EXTRACURRICULAR_ATTENDANCE);
+    setSchoolAssets(INITIAL_SCHOOL_ASSETS);
+    setStudentRecords(INITIAL_STUDENT_RECORDS);
+    setAcademicEvents(INITIAL_ACADEMIC_EVENTS);
+    setSchoolSettings(INITIAL_SCHOOL_SETTINGS);
+    setTeacherAttendances(INITIAL_TEACHER_ATTENDANCES);
     setDataError(null);
     setSession(null);
   }, [session]);
@@ -625,7 +1129,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
 
   const createAdminUser = useCallback(
     async (input: {
-      role: 'guru' | 'guru_bk' | 'siswa' | 'wali_murid';
+      role: 'super_admin' | 'guru' | 'guru_bk' | 'kepala_sekolah' | 'siswa' | 'wali_murid';
       email: string;
       password: string;
       full_name: string;
@@ -752,10 +1256,61 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
     [session, createAdminUser, notify, appendDemoAuditLog]
   );
 
+  const linkExistingStudentProfile = useCallback(
+    async (input: {
+      profile_id: string;
+      class_id: string;
+      guardian_id: string | null;
+      enrollment_year: number;
+    }) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch('/api/admin/students/link', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) {
+          throw new Error(json.error || 'Gagal menautkan profil siswa.');
+        }
+        setStudents((prev) => [...prev, json.data as Student]);
+        notify('Profil siswa berhasil ditautkan ke kelas.', 'success');
+        return;
+      }
+
+      if (students.some((s) => s.profile_id === input.profile_id)) {
+        throw new Error('Profil siswa ini sudah terdaftar di kelas.');
+      }
+      const linked: Student = {
+        id: makeUuid(),
+        profile_id: input.profile_id,
+        class_id: input.class_id,
+        guardian_id: input.guardian_id,
+        enrollment_year: input.enrollment_year,
+        is_active: true,
+      };
+      setStudents((prev) => [...prev, linked]);
+      appendDemoAuditLog('LINK_STUDENT_PROFILE', 'students', linked.id, input);
+      notify('Mode Demo: profil siswa ditautkan ke kelas.', 'success');
+    },
+    [session, students, getAuthHeaders, notify, appendDemoAuditLog]
+  );
+
   const updateStudent = useCallback(
     async (
       studentId: string,
-      input: { class_id?: string; guardian_id?: string | null; is_active?: boolean }
+      input: {
+        class_id?: string;
+        guardian_id?: string | null;
+        is_active?: boolean;
+        enrollment_year?: number;
+        full_name?: string;
+        nisn?: string;
+      }
     ) => {
       if (!session) return;
       if (!session.isDemo) {
@@ -771,19 +1326,210 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         if (!resp.ok) {
           throw new Error(json.error || 'Gagal memperbarui data siswa.');
         }
+        const updatedStu = (json.student || json.data) as Student;
         setStudents((prev) =>
-          prev.map((s) => (s.id === studentId ? (json.data as Student) : s))
+          prev.map((s) => (s.id === studentId ? updatedStu : s))
         );
+        if (json.profile) {
+          const updatedProf = json.profile as Profile;
+          setProfiles((prev) =>
+            prev.map((p) => (p.id === updatedProf.id ? updatedProf : p))
+          );
+        }
         notify('Data siswa berhasil diperbarui.', 'success');
         return;
       }
+
+      const targetStu = students.find((s) => s.id === studentId);
       setStudents((prev) =>
-        prev.map((s) => (s.id === studentId ? { ...s, ...input } : s))
+        prev.map((s) =>
+          s.id === studentId
+            ? {
+                ...s,
+                ...(input.class_id !== undefined ? { class_id: input.class_id } : {}),
+                ...(input.guardian_id !== undefined ? { guardian_id: input.guardian_id } : {}),
+                ...(input.is_active !== undefined ? { is_active: input.is_active } : {}),
+                ...(input.enrollment_year !== undefined
+                  ? { enrollment_year: input.enrollment_year }
+                  : {}),
+              }
+            : s
+        )
       );
+      if (targetStu && (input.full_name !== undefined || input.nisn !== undefined)) {
+        setProfiles((prev) =>
+          prev.map((p) =>
+            p.id === targetStu.profile_id
+              ? {
+                  ...p,
+                  ...(input.full_name !== undefined ? { full_name: input.full_name } : {}),
+                  ...(input.nisn !== undefined ? { nisn: input.nisn } : {}),
+                }
+              : p
+          )
+        );
+      }
       appendDemoAuditLog('UPDATE_STUDENT', 'students', studentId, input);
       notify('Mode Demo: data siswa diperbarui.', 'success');
     },
+    [session, students, getAuthHeaders, notify, appendDemoAuditLog]
+  );
+
+  const updateProfileByAdmin = useCallback(
+    async (
+      profileId: string,
+      input: {
+        full_name?: string;
+        nip?: string | null;
+        phone?: string | null;
+        role?: UserRole;
+      }
+    ) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/admin/profiles/${encodeURIComponent(profileId)}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) {
+          throw new Error(json.error || 'Gagal memperbarui profil pengguna.');
+        }
+        setProfiles((prev) =>
+          prev.map((p) => (p.id === profileId ? (json.data as Profile) : p))
+        );
+        notify('Profil staf/pengguna berhasil diperbarui.', 'success');
+        return;
+      }
+      setProfiles((prev) =>
+        prev.map((p) => (p.id === profileId ? { ...p, ...input } : p))
+      );
+      appendDemoAuditLog('UPDATE_PROFILE', 'profiles', profileId, input);
+      notify('Mode Demo: profil pengguna diperbarui.', 'success');
+    },
     [session, getAuthHeaders, notify, appendDemoAuditLog]
+  );
+
+  const importStudentsBatch = useCallback(
+    async (
+      rows: Array<{
+        full_name: string;
+        nisn: string;
+        class_name: string;
+        enrollment_year: number;
+        email?: string;
+        password?: string;
+      }>
+    ): Promise<{
+      inserted: number;
+      skipped: number;
+      errors: Array<{ row: number; nisn: string; reason: string }>;
+    }> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+
+      if (!session.isDemo) {
+        const resp = await fetch('/api/admin/students/import', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify({ rows }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) {
+          throw new Error(json.error || 'Gagal memproses impor CSV siswa.');
+        }
+        await refreshLiveData();
+        const result = json.data as {
+          inserted: number;
+          skipped: number;
+          errors: Array<{ row: number; nisn: string; reason: string }>;
+        };
+        notify(
+          `Impor selesai: ${result.inserted} siswa ditambahkan, ${result.skipped} dilewati.`,
+          result.inserted > 0 ? 'success' : 'info'
+        );
+        return result;
+      }
+
+      // Demo mode: validate against current demo classes & profiles and verify via endpoint schema
+      const classByName = new Map(
+        classes.map((c) => [c.name.trim().toLowerCase(), c.id])
+      );
+      const seenNisn = new Set(
+        profiles.map((p) => (p.nisn ? p.nisn.trim() : '')).filter(Boolean)
+      );
+
+      let inserted = 0;
+      let skipped = 0;
+      const errors: Array<{ row: number; nisn: string; reason: string }> = [];
+      const newProfiles: Profile[] = [];
+      const newStudents: Student[] = [];
+
+      rows.forEach((row, idx) => {
+        const cleanNisn = row.nisn.trim();
+        const classId = classByName.get(row.class_name.trim().toLowerCase());
+        if (seenNisn.has(cleanNisn)) {
+          skipped += 1;
+          errors.push({
+            row: idx + 1,
+            nisn: cleanNisn,
+            reason: 'NISN sudah terdaftar (duplikat).',
+          });
+          return;
+        }
+        if (!classId) {
+          skipped += 1;
+          errors.push({
+            row: idx + 1,
+            nisn: cleanNisn,
+            reason: `Kelas "${row.class_name}" tidak ditemukan.`,
+          });
+          return;
+        }
+        seenNisn.add(cleanNisn);
+        const profileId = makeUuid();
+        newProfiles.push({
+          id: profileId,
+          role: 'siswa',
+          full_name: row.full_name.trim(),
+          nisn: cleanNisn,
+          nip: null,
+          phone: null,
+          created_at: new Date().toISOString(),
+        });
+        newStudents.push({
+          id: makeUuid(),
+          profile_id: profileId,
+          class_id: classId,
+          guardian_id: null,
+          enrollment_year: row.enrollment_year,
+          is_active: true,
+        });
+        inserted += 1;
+      });
+
+      if (newProfiles.length > 0) {
+        setProfiles((prev) => [...prev, ...newProfiles]);
+        setStudents((prev) => [...prev, ...newStudents]);
+        appendDemoAuditLog('IMPORT_STUDENTS_CSV', 'students', null, {
+          total_rows: rows.length,
+          inserted,
+          skipped,
+        });
+      }
+      notify(
+        `Mode Demo: ${inserted} siswa diimpor, ${skipped} dilewati.`,
+        inserted > 0 ? 'success' : 'info'
+      );
+      return { inserted, skipped, errors };
+    },
+    [session, classes, profiles, getAuthHeaders, refreshLiveData, notify, appendDemoAuditLog]
   );
 
   const addAsset = useCallback(
@@ -796,7 +1542,13 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
 
   const upsertAttendances = useCallback(
     async (
-      records: Array<{ student_id: string; class_id: string; date: string; status: AttendanceStatus }>
+      records: Array<{
+        student_id: string;
+        class_id: string;
+        date: string;
+        status: AttendanceStatus;
+        note?: string | null;
+      }>
     ) => {
       if (!session || records.length === 0) return;
 
@@ -804,7 +1556,11 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         const client = createBrowserClient();
         if (client) {
           const rows = records.map((r) => ({
-            ...r,
+            student_id: r.student_id,
+            class_id: r.class_id,
+            date: r.date,
+            status: r.status,
+            note: r.note?.trim() || null,
             recorded_by: session.id,
           }));
           const { data, error } = await client
@@ -815,7 +1571,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
           if (data) {
             await refreshLiveData();
           }
-          notify('Presensi kelas berhasil disimpan.', 'success');
+          notify('Presensi kelas dan catatan berhasil disimpan.', 'success');
           return;
         }
       }
@@ -823,6 +1579,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
       setAttendances((prev) => {
         const next = [...prev];
         for (const rec of records) {
+          const cleanNote = rec.note?.trim() || null;
           const existingIdx = next.findIndex(
             (a) => a.student_id === rec.student_id && a.date === rec.date
           );
@@ -830,6 +1587,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
             next[existingIdx] = {
               ...next[existingIdx],
               status: rec.status,
+              note: cleanNote,
               recorded_by: session.id,
             };
           } else {
@@ -839,6 +1597,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
               class_id: rec.class_id,
               date: rec.date,
               status: rec.status,
+              note: cleanNote,
               recorded_by: session.id,
               created_at: new Date().toISOString(),
             });
@@ -850,9 +1609,94 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         date: records[0].date,
         count: records.length,
       });
-      notify('Mode Demo: presensi kelas diperbarui.', 'success');
+      notify('Mode Demo: presensi kelas dan catatan diperbarui.', 'success');
     },
     [session, refreshLiveData, notify, appendDemoAuditLog]
+  );
+
+  const upsertGradeEntries = useCallback(
+    async (
+      records: Array<{
+        student_id: string;
+        class_id: string;
+        subject: string;
+        component: GradeComponent;
+        score: number;
+      }>
+    ) => {
+      if (!session || records.length === 0) return;
+
+      if (!session.isDemo) {
+        const resp = await fetch('/api/grades/upsert', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify({ records }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) {
+          throw new Error(json.error || 'Gagal menyimpan nilai ke server.');
+        }
+        const saved = (json.data || []) as GradeEntry[];
+        setGradeEntries((prev) => {
+          const next = [...prev];
+          for (const row of saved) {
+            const idx = next.findIndex(
+              (g) =>
+                g.student_id === row.student_id &&
+                g.subject === row.subject &&
+                g.component === row.component
+            );
+            if (idx >= 0) next[idx] = row;
+            else next.unshift(row);
+          }
+          return next;
+        });
+        notify('Nilai siswa berhasil disimpan.', 'success');
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      setGradeEntries((prev) => {
+        const next = [...prev];
+        for (const rec of records) {
+          const idx = next.findIndex(
+            (g) =>
+              g.student_id === rec.student_id &&
+              g.subject === rec.subject &&
+              g.component === rec.component
+          );
+          if (idx >= 0) {
+            next[idx] = {
+              ...next[idx],
+              score: rec.score,
+              recorded_by: session.id,
+            };
+          } else {
+            next.unshift({
+              id: makeUuid(),
+              student_id: rec.student_id,
+              class_id: rec.class_id,
+              subject: rec.subject,
+              component: rec.component,
+              score: rec.score,
+              recorded_by: session.id,
+              created_at: nowIso,
+            });
+          }
+        }
+        return next;
+      });
+      appendDemoAuditLog('UPSERT_GRADES', 'grade_entries', records[0].class_id, {
+        subject: records[0].subject,
+        component: records[0].component,
+        count: records.length,
+      });
+      notify('Mode Demo: nilai siswa berhasil disimpan.', 'success');
+    },
+    [session, getAuthHeaders, notify, appendDemoAuditLog]
   );
 
   const generateBulkInvoices = useCallback(
@@ -863,6 +1707,30 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
       amount: number;
     }): Promise<{ createdCount: number; skippedCount: number }> => {
       if (!session) return { createdCount: 0, skippedCount: 0 };
+
+      if (!session.isDemo) {
+        const resp = await fetch('/api/invoices/bulk-generate', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) {
+          throw new Error(json.error || 'Gagal menerbitkan tagihan massal.');
+        }
+        const createdCount = Number(json.inserted ?? json.data?.inserted ?? 0);
+        const skippedCount = Number(json.skipped ?? json.data?.skipped ?? 0);
+        await refreshLiveData();
+        notify(
+          `Tagihan dibuat: ${createdCount} siswa (${skippedCount} duplikat dilewati).`,
+          createdCount > 0 ? 'success' : 'info'
+        );
+        return { createdCount, skippedCount };
+      }
+
       const classStudents = students.filter(
         (s) => s.class_id === input.class_id && s.is_active
       );
@@ -899,26 +1767,6 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      if (toCreate.length > 0 && !session.isDemo) {
-        const client = createBrowserClient();
-        if (client) {
-          const payload = toCreate.map((i) => ({
-            student_id: i.student_id,
-            period_month: i.period_month,
-            period_year: i.period_year,
-            amount: i.amount,
-            status: 'unpaid',
-          }));
-          const { error } = await client
-            .from('invoices')
-            .upsert(payload, { onConflict: 'student_id,period_month,period_year', ignoreDuplicates: true });
-          if (error) throw new Error(error.message);
-          await refreshLiveData();
-          notify(`Tagihan dibuat: ${createdCount} siswa (${skippedCount} duplikat dilewati).`, 'success');
-          return { createdCount, skippedCount };
-        }
-      }
-
       if (toCreate.length > 0) {
         setInvoices((prev) => [...toCreate, ...prev]);
         appendDemoAuditLog('GENERATE_BULK_INVOICES', 'invoices', input.class_id, {
@@ -933,18 +1781,31 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
       );
       return { createdCount, skippedCount };
     },
-    [session, students, invoices, refreshLiveData, notify, appendDemoAuditLog]
+    [session, students, invoices, getAuthHeaders, refreshLiveData, notify, appendDemoAuditLog]
   );
 
   const uploadAndLinkFile = useCallback(
     async (params: {
       file: File;
-      purpose: 'invoice_proof' | 'question_image' | 'ticket_attachment';
+      purpose:
+        | 'invoice_proof'
+        | 'question_image'
+        | 'ticket_attachment'
+        | 'material_file'
+        | 'asset_photo'
+        | 'school_logo';
       entity_id: string;
     }): Promise<string> => {
-      const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+      const allowed =
+        params.purpose === 'material_file'
+          ? ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+          : ['image/jpeg', 'image/png', 'image/webp'];
       if (!allowed.includes(params.file.type)) {
-        throw new Error('Format file harus JPEG, PNG, atau WEBP.');
+        throw new Error(
+          params.purpose === 'material_file'
+            ? 'Format berkas harus PDF, JPEG, PNG, atau WEBP.'
+            : 'Format file harus JPEG, PNG, atau WEBP.'
+        );
       }
       if (params.file.size > 2 * 1024 * 1024) {
         throw new Error('Ukuran file maksimum adalah 2 MB.');
@@ -1016,6 +1877,24 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         setTicketAttachments((prev) => ({
           ...prev,
           [params.entity_id]: signData.objectKey,
+        }));
+      } else if (params.purpose === 'material_file') {
+        setMaterials((prev) =>
+          prev.map((m) =>
+            m.id === params.entity_id ? { ...m, file_key: signData.objectKey } : m
+          )
+        );
+      } else if (params.purpose === 'asset_photo') {
+        setSchoolAssets((prev) =>
+          prev.map((a) =>
+            a.id === params.entity_id ? { ...a, photo_key: signData.objectKey } : a
+          )
+        );
+      } else if (params.purpose === 'school_logo') {
+        setSchoolSettings((prev) => ({
+          ...prev,
+          logo_key: signData.objectKey,
+          updated_at: new Date().toISOString(),
         }));
       }
 
@@ -1127,17 +2006,62 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
     [session, notify, appendDemoAuditLog]
   );
 
+  const updateCbtExam = useCallback(
+    async (
+      examId: string,
+      input: {
+        title: string;
+        class_id: string;
+        duration_minutes: number;
+        shuffle_questions: boolean;
+        max_tab_switches: number;
+        starts_at: string | null;
+        ends_at: string | null;
+      }
+    ) => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/cbt/exams/${encodeURIComponent(examId)}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui paket ujian.');
+      }
+      setCbtExams((prev) =>
+        prev.map((e) => (e.id === examId ? { ...e, ...input } : e))
+      );
+      if (session.isDemo) {
+        appendDemoAuditLog('UPDATE_CBT_EXAM', 'cbt_exams', examId, { title: input.title });
+      }
+      notify('Paket ujian CBT berhasil diperbarui.', 'success');
+    },
+    [session, getAuthHeaders, appendDemoAuditLog, notify]
+  );
+
   const togglePublishExam = useCallback(
     async (examId: string, is_published: boolean) => {
-      if (session && !session.isDemo) {
-        const client = createBrowserClient();
-        if (client) {
-          const { error } = await client
-            .from('cbt_exams')
-            .update({ is_published })
-            .eq('id', examId);
-          if (error) throw new Error(error.message);
+      if (is_published) {
+        const qCount = cbtQuestions.filter((q) => q.exam_id === examId).length;
+        if (qCount < 1) {
+          throw new Error('Ujian harus memiliki minimal 1 soal sebelum dipublikasikan.');
         }
+      }
+      if (session && !session.isDemo) {
+        const resp = await fetch(`/api/cbt/exams/${encodeURIComponent(examId)}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify({ is_published }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui status ujian.');
       }
       setCbtExams((prev) =>
         prev.map((e) => (e.id === examId ? { ...e, is_published } : e))
@@ -1147,7 +2071,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         'success'
       );
     },
-    [session, notify]
+    [session, cbtQuestions, getAuthHeaders, notify]
   );
 
   const addCbtQuestion = useCallback(
@@ -1156,29 +2080,31 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
       question_text: string;
       options: Record<CbtOptionKey, string>;
       correct_option: CbtOptionKey;
+      image_key?: string | null;
       imageFile?: File | null;
     }) => {
       const existingCount = cbtQuestions.filter((q) => q.exam_id === input.exam_id).length;
       let questionId = makeUuid();
-      let imageKey: string | null = null;
+      let imageKey: string | null = input.image_key?.trim() || null;
 
       if (session && !session.isDemo) {
-        const client = createBrowserClient();
-        if (client) {
-          const { data, error } = await client
-            .from('cbt_questions')
-            .insert({
-              exam_id: input.exam_id,
-              question_text: input.question_text,
-              options: input.options,
-              correct_option: input.correct_option,
-              order_index: existingCount + 1,
-            })
-            .select()
-            .single();
-          if (error) throw new Error(error.message);
-          questionId = data.id;
-        }
+        const resp = await fetch('/api/cbt/questions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify({
+            exam_id: input.exam_id,
+            question_text: input.question_text,
+            options: input.options,
+            correct_option: input.correct_option,
+            image_key: imageKey,
+          }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menambah soal CBT.');
+        questionId = json.data.id;
       }
 
       if (input.imageFile) {
@@ -1201,7 +2127,266 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
       setCbtQuestions((prev) => [...prev, created]);
       notify('Soal CBT ditambahkan.', 'success');
     },
-    [session, cbtQuestions, uploadAndLinkFile, notify]
+    [session, cbtQuestions, getAuthHeaders, uploadAndLinkFile, notify]
+  );
+
+  const addBatchCbtQuestions = useCallback(
+    async (input: {
+      exam_id: string;
+      questions: Array<{
+        question_text: string;
+        options: Record<CbtOptionKey, string>;
+        correct_option: CbtOptionKey;
+      }>;
+    }) => {
+      if (!session || input.questions.length === 0) return;
+      const existingCount = cbtQuestions.filter((q) => q.exam_id === input.exam_id).length;
+
+      if (!session.isDemo) {
+        const resp = await fetch('/api/cbt/questions/batch', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menyimpan draf soal AI ke bank soal.');
+        const inserted = (json.data || []) as CbtQuestion[];
+        setCbtQuestions((prev) => [...prev, ...inserted]);
+        notify(`${inserted.length} soal AI disimpan ke bank soal.`, 'success');
+        return;
+      }
+
+      const demoInserted: CbtQuestion[] = input.questions.map((q, idx) => ({
+        id: makeUuid(),
+        exam_id: input.exam_id,
+        question_text: q.question_text,
+        options: q.options,
+        correct_option: q.correct_option,
+        image_key: null,
+        order_index: existingCount + idx + 1,
+      }));
+      setCbtQuestions((prev) => [...prev, ...demoInserted]);
+      notify(`Mode Demo: ${demoInserted.length} soal AI disimpan ke bank soal.`, 'success');
+    },
+    [session, cbtQuestions, getAuthHeaders, notify]
+  );
+
+  const editCbtQuestion = useCallback(
+    async (
+      questionId: string,
+      input: {
+        question_text: string;
+        options: Record<CbtOptionKey, string>;
+        correct_option: CbtOptionKey;
+        image_key?: string | null;
+        imageFile?: File | null;
+      }
+    ) => {
+      let imageKey: string | null | undefined =
+        input.image_key !== undefined ? input.image_key?.trim() || null : undefined;
+      if (session && !session.isDemo) {
+        const resp = await fetch(`/api/cbt/questions/${encodeURIComponent(questionId)}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify({
+            question_text: input.question_text,
+            options: input.options,
+            correct_option: input.correct_option,
+            ...(imageKey !== undefined ? { image_key: imageKey } : {}),
+          }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui soal CBT.');
+      }
+
+      if (input.imageFile) {
+        imageKey = await uploadAndLinkFile({
+          file: input.imageFile,
+          purpose: 'question_image',
+          entity_id: questionId,
+        });
+      }
+
+      setCbtQuestions((prev) =>
+        prev.map((q) =>
+          q.id === questionId
+            ? {
+                ...q,
+                question_text: input.question_text,
+                options: input.options,
+                correct_option: input.correct_option,
+                ...(imageKey !== undefined ? { image_key: imageKey } : {}),
+              }
+            : q
+        )
+      );
+      notify('Soal CBT berhasil diperbarui.', 'success');
+    },
+    [session, getAuthHeaders, uploadAndLinkFile, notify]
+  );
+
+  const deleteCbtQuestion = useCallback(
+    async (questionId: string) => {
+      if (session && !session.isDemo) {
+        const resp = await fetch(`/api/cbt/questions/${encodeURIComponent(questionId)}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menghapus soal CBT.');
+      }
+      setCbtQuestions((prev) => prev.filter((q) => q.id !== questionId));
+      notify('Soal CBT dihapus.', 'info');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const reorderCbtQuestions = useCallback(
+    async (examId: string, orderedQuestionIds: string[]) => {
+      if (session && !session.isDemo) {
+        const resp = await fetch('/api/cbt/questions/reorder', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify({ exam_id: examId, ordered_question_ids: orderedQuestionIds }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal mengubah urutan soal.');
+      }
+      const orderMap = new Map<string, number>();
+      orderedQuestionIds.forEach((id, idx) => orderMap.set(id, idx + 1));
+      setCbtQuestions((prev) =>
+        prev.map((q) =>
+          q.exam_id === examId && orderMap.has(q.id)
+            ? { ...q, order_index: orderMap.get(q.id)! }
+            : q
+        )
+      );
+    },
+    [session, getAuthHeaders]
+  );
+
+  const generateAiQuestions = useCallback(
+    async (input: {
+      subject: string;
+      grade_level: string;
+      topic: string;
+      source_material?: string;
+      question_count: number;
+      difficulty: 'mudah' | 'sedang' | 'sulit' | 'campuran';
+    }): Promise<{ questions: GeneratedQuestionDraft[]; remaining_quota: number; usedDemoFallback?: boolean }> => {
+      try {
+        const resp = await fetch('/api/ai/generate-questions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) {
+          throw new Error(json.error || 'Gagal membuat draf soal dengan Gemini AI.');
+        }
+        const rawQuestions = (json.questions || json.data?.questions || []) as Array<{
+          question_text: string;
+          options: Record<CbtOptionKey, string>;
+          correct_option: CbtOptionKey;
+          explanation?: string;
+        }>;
+        const drafts: GeneratedQuestionDraft[] = rawQuestions.map((q) => ({
+          id: makeUuid(),
+          question_text: q.question_text,
+          options: q.options,
+          correct_option: q.correct_option,
+          explanation: q.explanation || '',
+        }));
+        return {
+          questions: drafts,
+          remaining_quota: Number(json.remaining_quota ?? json.data?.remaining_quota ?? 0),
+        };
+      } catch (err) {
+        if (session?.isDemo) {
+          const sampleCount = Math.min(Math.max(input.question_count, 3), 5);
+          const fallbackDrafts: GeneratedQuestionDraft[] = Array.from(
+            { length: sampleCount },
+            (_, idx) => ({
+              id: makeUuid(),
+              question_text: `[Contoh Demo #${idx + 1}] Pada materi ${input.topic} (${input.subject} ${input.grade_level}), manakah konsep yang paling tepat sesuai tingkat kesulitan ${input.difficulty}?`,
+              options: {
+                A: `Prinsip dasar ${input.topic} bagian ke-${idx + 1}`,
+                B: `Penerapan alternatif tanpa syarat batas`,
+                C: `Kesimpulan terbalik dari rumus ${input.topic}`,
+                D: `Asumsi umum di luar konteks ${input.subject}`,
+              },
+              correct_option: (['A', 'B', 'C', 'D'] as CbtOptionKey[])[idx % 4],
+              explanation: `Contoh draf statis Mode Demo untuk topik ${input.topic}. Silakan sunting pertanyaan & opsi sebelum menyimpan.`,
+            })
+          );
+          notify(
+            'Mode Demo: Gemini AI tidak aktif di env preview, menampilkan contoh draf soal statis untuk pengujian.',
+            'info'
+          );
+          return {
+            questions: fallbackDrafts,
+            remaining_quota: 2,
+            usedDemoFallback: true,
+          };
+        }
+        throw err;
+      }
+    },
+    [session?.isDemo, getAuthHeaders, notify]
+  );
+
+  const resetCbtAttempt = useCallback(
+    async (examId: string, attemptId: string) => {
+      const resp = await fetch(
+        `/api/cbt/${encodeURIComponent(examId)}/attempts/${encodeURIComponent(attemptId)}/reset`,
+        {
+          method: 'POST',
+          headers: getAuthHeaders(),
+        }
+      );
+      const json = await resp.json();
+      if (!resp.ok) {
+        throw new Error(json.error || 'Gagal mereset pengerjaan CBT siswa.');
+      }
+      setCbtAnswers((prev) => prev.filter((a) => a.attempt_id !== attemptId));
+      const exam = cbtExams.find((e) => e.id === examId);
+      const now = new Date();
+      const freshDeadline = new Date(
+        now.getTime() + (exam?.duration_minutes || 30) * 60 * 1000
+      );
+      const serverAttempt = (json.data?.attempt || json.attempt) as CbtAttempt | undefined;
+
+      setCbtAttempts((prev) =>
+        prev.map((a) =>
+          a.id === attemptId
+            ? serverAttempt ?? {
+                ...a,
+                started_at: now.toISOString(),
+                deadline_at: freshDeadline.toISOString(),
+                submitted_at: null,
+                score: null,
+                tab_switch_count: 0,
+                is_terminated: false,
+              }
+            : a
+        )
+      );
+      appendDemoAuditLog('RESET_CBT_ATTEMPT', 'cbt_attempts', attemptId, { exam_id: examId });
+      notify('Pengerjaan CBT siswa direset. Siswa dapat mengulang ujian dari awal.', 'success');
+    },
+    [cbtExams, getAuthHeaders, appendDemoAuditLog, notify]
   );
 
   const startCbtAttempt = useCallback(
@@ -1574,6 +2759,38 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
     [session, appendDemoAuditLog, notify]
   );
 
+  const addTicketReply = useCallback(
+    async (input: {
+      ticketId: string;
+      message: string;
+      is_internal: boolean;
+    }): Promise<ServiceTicketReply> => {
+      const resp = await fetch(`/api/tickets/${encodeURIComponent(input.ticketId)}/replies`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({
+          message: input.message,
+          is_internal: input.is_internal,
+        }),
+      });
+      const json = await resp.json();
+      if (!resp.ok) {
+        throw new Error(json.error || 'Gagal mengirim balasan tiket.');
+      }
+      const created = json.data as ServiceTicketReply;
+      setTicketReplies((prev) => [...prev, created]);
+      notify(
+        created.is_internal ? 'Catatan internal ditambahkan.' : 'Balasan tiket dikirim.',
+        'success'
+      );
+      return created;
+    },
+    [getAuthHeaders, notify]
+  );
+
   const generateWeeklyBriefing = useCallback(
     async (weekStart: string, weekEnd: string): Promise<AiBriefing> => {
       const weekAtt = attendances.filter(
@@ -1626,6 +2843,1428 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
     [attendances, tickets, invoices, getAuthHeaders, notify]
   );
 
+  // --------------------------------------------------------------------------
+  // Modul 2B — Jadwal Pelajaran CRUD (with Demo Overlap Check)
+  // --------------------------------------------------------------------------
+  const toScheduleMinutes = (hhmm: string) => {
+    const [h, m] = hhmm.split(':').map((n) => Number(n));
+    return (h || 0) * 60 + (m || 0);
+  };
+
+  const checkScheduleOverlapDemo = useCallback(
+    (
+      input: {
+        class_id: string;
+        day_of_week: number;
+        start_time: string;
+        end_time: string;
+        teacher_id: string | null;
+      },
+      ignoreId?: string
+    ) => {
+      const sMin = toScheduleMinutes(input.start_time);
+      const eMin = toScheduleMinutes(input.end_time);
+      if (eMin <= sMin) {
+        throw new Error('Jam selesai harus lebih besar dari jam mulai.');
+      }
+      for (const row of schedules) {
+        if (ignoreId && row.id === ignoreId) continue;
+        if (row.day_of_week !== input.day_of_week) continue;
+        const rStart = toScheduleMinutes(row.start_time);
+        const rEnd = toScheduleMinutes(row.end_time);
+        if (!(sMin < rEnd && eMin > rStart)) continue;
+        if (row.class_id === input.class_id) {
+          throw new Error(
+            `Bentrok jadwal kelas: sudah ada ${row.subject} (${row.start_time.slice(0, 5)}–${row.end_time.slice(0, 5)}).`
+          );
+        }
+        if (input.teacher_id && row.teacher_id === input.teacher_id) {
+          throw new Error(
+            `Bentrok jadwal guru: guru pengampu sudah mengajar ${row.subject} (${row.start_time.slice(0, 5)}–${row.end_time.slice(0, 5)}).`
+          );
+        }
+      }
+    },
+    [schedules]
+  );
+
+  const createSchedule = useCallback(
+    async (input: {
+      class_id: string;
+      subject: string;
+      day_of_week: number;
+      start_time: string;
+      end_time: string;
+      teacher_id: string | null;
+      room: string | null;
+    }): Promise<Schedule> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      if (!session.isDemo) {
+        const resp = await fetch('/api/schedules', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menambah jadwal pelajaran.');
+        const created = json.data as Schedule;
+        setSchedules((prev) => [...prev, created]);
+        notify('Jadwal pelajaran berhasil ditambahkan.', 'success');
+        return created;
+      }
+      checkScheduleOverlapDemo(input);
+      const created: Schedule = {
+        id: makeUuid(),
+        ...input,
+        start_time: input.start_time.slice(0, 5),
+        end_time: input.end_time.slice(0, 5),
+        created_at: new Date().toISOString(),
+      };
+      setSchedules((prev) => [...prev, created]);
+      appendDemoAuditLog('CREATE_SCHEDULE', 'schedules', created.id, { subject: created.subject });
+      notify('Mode Demo: jadwal pelajaran ditambahkan.', 'success');
+      return created;
+    },
+    [session, getAuthHeaders, checkScheduleOverlapDemo, appendDemoAuditLog, notify]
+  );
+
+  const updateSchedule = useCallback(
+    async (
+      scheduleId: string,
+      input: {
+        class_id: string;
+        subject: string;
+        day_of_week: number;
+        start_time: string;
+        end_time: string;
+        teacher_id: string | null;
+        room: string | null;
+      }
+    ): Promise<Schedule> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/schedules/${encodeURIComponent(scheduleId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui jadwal pelajaran.');
+        const updated = json.data as Schedule;
+        setSchedules((prev) => prev.map((s) => (s.id === scheduleId ? updated : s)));
+        notify('Jadwal pelajaran diperbarui.', 'success');
+        return updated;
+      }
+      checkScheduleOverlapDemo(input, scheduleId);
+      let updatedRow: Schedule | null = null;
+      setSchedules((prev) =>
+        prev.map((s) => {
+          if (s.id !== scheduleId) return s;
+          updatedRow = {
+            ...s,
+            ...input,
+            start_time: input.start_time.slice(0, 5),
+            end_time: input.end_time.slice(0, 5),
+          };
+          return updatedRow;
+        })
+      );
+      appendDemoAuditLog('UPDATE_SCHEDULE', 'schedules', scheduleId, { subject: input.subject });
+      notify('Mode Demo: jadwal pelajaran diperbarui.', 'success');
+      return (
+        updatedRow ?? {
+          id: scheduleId,
+          ...input,
+          created_at: new Date().toISOString(),
+        }
+      );
+    },
+    [session, getAuthHeaders, checkScheduleOverlapDemo, appendDemoAuditLog, notify]
+  );
+
+  const deleteSchedule = useCallback(
+    async (scheduleId: string) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/schedules/${encodeURIComponent(scheduleId)}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menghapus jadwal.');
+      }
+      setSchedules((prev) => prev.filter((s) => s.id !== scheduleId));
+      if (session.isDemo) {
+        appendDemoAuditLog('DELETE_SCHEDULE', 'schedules', scheduleId, null);
+      }
+      notify('Slot jadwal dihapus.', 'info');
+    },
+    [session, getAuthHeaders, appendDemoAuditLog, notify]
+  );
+
+  // --------------------------------------------------------------------------
+  // Modul 2D — E-Materi & Tugas Kelas CRUD
+  // --------------------------------------------------------------------------
+  const createMaterial = useCallback(
+    async (input: {
+      class_id: string;
+      subject: string;
+      title: string;
+      description?: string | null;
+      link_url?: string | null;
+      file?: File | null;
+    }): Promise<Material> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      let created: Material;
+      if (!session.isDemo) {
+        const resp = await fetch('/api/materials', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify({
+            class_id: input.class_id,
+            subject: input.subject,
+            title: input.title,
+            description: input.description ?? null,
+            link_url: input.link_url || null,
+          }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menyimpan materi.');
+        created = json.data as Material;
+      } else {
+        created = {
+          id: makeUuid(),
+          class_id: input.class_id,
+          subject: input.subject,
+          title: input.title,
+          description: input.description ?? null,
+          link_url: input.link_url || null,
+          file_key: null,
+          created_by: session.id,
+          created_at: new Date().toISOString(),
+        };
+      }
+
+      setMaterials((prev) => [created, ...prev]);
+
+      if (input.file) {
+        const fileKey = await uploadAndLinkFile({
+          file: input.file,
+          purpose: 'material_file',
+          entity_id: created.id,
+        });
+        created = { ...created, file_key: fileKey };
+      }
+
+      if (session.isDemo) {
+        appendDemoAuditLog('CREATE_MATERIAL', 'materials', created.id, { title: created.title });
+      }
+      notify('Materi ajar berhasil ditambahkan.', 'success');
+      return created;
+    },
+    [session, getAuthHeaders, uploadAndLinkFile, appendDemoAuditLog, notify]
+  );
+
+  const updateMaterial = useCallback(
+    async (
+      materialId: string,
+      input: {
+        class_id: string;
+        subject: string;
+        title: string;
+        description?: string | null;
+        link_url?: string | null;
+        file?: File | null;
+      }
+    ): Promise<Material> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      let updated: Material | null = null;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/materials/${encodeURIComponent(materialId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify({
+            class_id: input.class_id,
+            subject: input.subject,
+            title: input.title,
+            description: input.description ?? null,
+            link_url: input.link_url || null,
+          }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui materi.');
+        updated = json.data as Material;
+      }
+
+      setMaterials((prev) =>
+        prev.map((m) =>
+          m.id === materialId
+            ? updated ?? {
+                ...m,
+                class_id: input.class_id,
+                subject: input.subject,
+                title: input.title,
+                description: input.description ?? null,
+                link_url: input.link_url || null,
+              }
+            : m
+        )
+      );
+
+      if (input.file) {
+        const fileKey = await uploadAndLinkFile({
+          file: input.file,
+          purpose: 'material_file',
+          entity_id: materialId,
+        });
+        if (updated) updated = { ...updated, file_key: fileKey };
+      }
+
+      notify('Materi ajar berhasil diperbarui.', 'success');
+      return (
+        updated ??
+        materials.find((m) => m.id === materialId) ?? {
+          id: materialId,
+          class_id: input.class_id,
+          subject: input.subject,
+          title: input.title,
+          description: input.description ?? null,
+          link_url: input.link_url || null,
+          file_key: null,
+          created_by: session.id,
+          created_at: new Date().toISOString(),
+        }
+      );
+    },
+    [session, getAuthHeaders, uploadAndLinkFile, materials, notify]
+  );
+
+  const deleteMaterial = useCallback(
+    async (materialId: string) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/materials/${encodeURIComponent(materialId)}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menghapus materi.');
+      }
+      setMaterials((prev) => prev.filter((m) => m.id !== materialId));
+      setAssignments((prev) => prev.filter((a) => a.material_id !== materialId));
+      notify('Materi ajar dihapus.', 'info');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const createAssignment = useCallback(
+    async (input: {
+      material_id?: string | null;
+      class_id: string;
+      subject: string;
+      title: string;
+      instructions: string;
+      due_date?: string | null;
+    }): Promise<Assignment> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      if (!session.isDemo) {
+        const resp = await fetch('/api/assignments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal membuat tugas kelas.');
+        const created = json.data as Assignment;
+        setAssignments((prev) => [created, ...prev]);
+        notify('Tugas kelas berhasil dipublikasikan.', 'success');
+        return created;
+      }
+      const created: Assignment = {
+        id: makeUuid(),
+        material_id: input.material_id ?? null,
+        class_id: input.class_id,
+        subject: input.subject,
+        title: input.title,
+        instructions: input.instructions,
+        due_date: input.due_date ?? null,
+        created_by: session.id,
+        created_at: new Date().toISOString(),
+      };
+      setAssignments((prev) => [created, ...prev]);
+      appendDemoAuditLog('CREATE_ASSIGNMENT', 'assignments', created.id, { title: created.title });
+      notify('Mode Demo: tugas kelas dipublikasikan.', 'success');
+      return created;
+    },
+    [session, getAuthHeaders, appendDemoAuditLog, notify]
+  );
+
+  const deleteAssignment = useCallback(
+    async (assignmentId: string) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/assignments/${encodeURIComponent(assignmentId)}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menghapus tugas.');
+      }
+      setAssignments((prev) => prev.filter((a) => a.id !== assignmentId));
+      setAssignmentSubmissions((prev) => prev.filter((s) => s.assignment_id !== assignmentId));
+      notify('Tugas kelas dihapus.', 'info');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const submitAssignment = useCallback(
+    async (assignmentId: string, note?: string): Promise<AssignmentSubmission> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      const resp = await fetch(`/api/assignments/${encodeURIComponent(assignmentId)}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ note: note?.trim() || undefined }),
+      });
+      const json = await resp.json();
+      if (!resp.ok) throw new Error(json.error || 'Gagal menandai pengumpulan tugas.');
+      const saved = json.data as AssignmentSubmission;
+      setAssignmentSubmissions((prev) => {
+        const idx = prev.findIndex(
+          (s) => s.assignment_id === saved.assignment_id && s.student_id === saved.student_id
+        );
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = saved;
+          return next;
+        }
+        return [saved, ...prev];
+      });
+      notify('Tugas berhasil ditandai selesai dikumpulkan.', 'success');
+      return saved;
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  // --------------------------------------------------------------------------
+  // Modul 5C — Pengumuman Sekolah CRUD
+  // --------------------------------------------------------------------------
+  const createAnnouncement = useCallback(
+    async (input: {
+      title: string;
+      content: string;
+      target_roles: UserRole[];
+      is_active: boolean;
+    }): Promise<Announcement> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      if (!session.isDemo) {
+        const resp = await fetch('/api/announcements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menerbitkan pengumuman.');
+        const created = json.data as Announcement;
+        setAnnouncements((prev) => [created, ...prev]);
+        notify('Pengumuman sekolah berhasil diterbitkan.', 'success');
+        return created;
+      }
+      const created: Announcement = {
+        id: makeUuid(),
+        ...input,
+        published_by: session.id,
+        created_at: new Date().toISOString(),
+      };
+      setAnnouncements((prev) => [created, ...prev]);
+      appendDemoAuditLog('CREATE_ANNOUNCEMENT', 'announcements', created.id, { title: created.title });
+      notify('Mode Demo: pengumuman sekolah diterbitkan.', 'success');
+      return created;
+    },
+    [session, getAuthHeaders, appendDemoAuditLog, notify]
+  );
+
+  const updateAnnouncement = useCallback(
+    async (
+      announcementId: string,
+      input: {
+        title?: string;
+        content?: string;
+        target_roles?: UserRole[];
+        is_active?: boolean;
+      }
+    ): Promise<Announcement> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      let updated: Announcement | null = null;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/announcements/${encodeURIComponent(announcementId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui pengumuman.');
+        updated = json.data as Announcement;
+      }
+      setAnnouncements((prev) =>
+        prev.map((a) => (a.id === announcementId ? updated ?? { ...a, ...input } : a))
+      );
+      notify('Pengumuman diperbarui.', 'success');
+      return (
+        updated ??
+        announcements.find((a) => a.id === announcementId) ?? {
+          id: announcementId,
+          title: input.title || '',
+          content: input.content || '',
+          target_roles: input.target_roles || [],
+          is_active: input.is_active ?? true,
+          published_by: session.id,
+          created_at: new Date().toISOString(),
+        }
+      );
+    },
+    [session, getAuthHeaders, announcements, notify]
+  );
+
+  const deleteAnnouncement = useCallback(
+    async (announcementId: string) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/announcements/${encodeURIComponent(announcementId)}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menghapus pengumuman.');
+      }
+      setAnnouncements((prev) => prev.filter((a) => a.id !== announcementId));
+      notify('Pengumuman dihapus.', 'info');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  // --------------------------------------------------------------------------
+  // Phase 3 Modul 3 — Perpustakaan Digital
+  // --------------------------------------------------------------------------
+  const createLibraryBook = useCallback(
+    async (input: {
+      title: string;
+      author?: string | null;
+      isbn?: string | null;
+      category?: string | null;
+      total_copies: number;
+      available_copies?: number;
+    }): Promise<LibraryBook> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      const available =
+        input.available_copies !== undefined
+          ? Math.min(input.available_copies, input.total_copies)
+          : input.total_copies;
+      if (!session.isDemo) {
+        const resp = await fetch('/api/library/books', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify({ ...input, available_copies: available }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menambah buku.');
+        const created = json.data as LibraryBook;
+        setLibraryBooks((prev) => [created, ...prev]);
+        notify('Judul buku baru ditambahkan ke katalog.', 'success');
+        return created;
+      }
+      const created: LibraryBook = {
+        id: makeUuid(),
+        title: input.title,
+        author: input.author ?? null,
+        isbn: input.isbn ?? null,
+        category: input.category ?? null,
+        total_copies: input.total_copies,
+        available_copies: available,
+        cover_key: null,
+        created_at: new Date().toISOString(),
+      };
+      setLibraryBooks((prev) => [created, ...prev]);
+      appendDemoAuditLog('CREATE_BOOK', 'library_books', created.id, { title: created.title });
+      notify('Mode Demo: buku ditambahkan ke katalog.', 'success');
+      return created;
+    },
+    [session, getAuthHeaders, appendDemoAuditLog, notify]
+  );
+
+  const updateLibraryBook = useCallback(
+    async (
+      bookId: string,
+      input: Partial<{
+        title: string;
+        author: string | null;
+        isbn: string | null;
+        category: string | null;
+        total_copies: number;
+        available_copies: number;
+      }>
+    ) => {
+      if (!session) return;
+      let updated: LibraryBook | null = null;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/library/books/${encodeURIComponent(bookId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui data buku.');
+        updated = json.data as LibraryBook;
+      }
+      setLibraryBooks((prev) =>
+        prev.map((b) => (b.id === bookId ? updated ?? { ...b, ...input } : b))
+      );
+      notify('Data buku diperbarui.', 'success');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const deleteLibraryBook = useCallback(
+    async (bookId: string) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/library/books/${encodeURIComponent(bookId)}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menghapus buku.');
+      }
+      setLibraryBooks((prev) => prev.filter((b) => b.id !== bookId));
+      notify('Buku dihapus dari katalog.', 'info');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const borrowLibraryBook = useCallback(
+    async (input: {
+      book_id: string;
+      student_id: string;
+      due_at: string;
+      borrowed_at?: string;
+    }): Promise<LibraryLoan> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      const book = libraryBooks.find((b) => b.id === input.book_id);
+      if (!book || book.available_copies < 1) {
+        throw new Error('Stok buku tersedia sedang habis.');
+      }
+      if (!session.isDemo) {
+        const resp = await fetch('/api/library/loans', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal mencatat peminjaman buku.');
+        const loan = json.data as LibraryLoan;
+        setLibraryLoans((prev) => [loan, ...prev]);
+        setLibraryBooks((prev) =>
+          prev.map((b) =>
+            b.id === input.book_id
+              ? { ...b, available_copies: Math.max(0, b.available_copies - 1) }
+              : b
+          )
+        );
+        notify('Peminjaman buku berhasil dicatat.', 'success');
+        return loan;
+      }
+      const loan: LibraryLoan = {
+        id: makeUuid(),
+        book_id: input.book_id,
+        student_id: input.student_id,
+        borrowed_at: input.borrowed_at || new Date().toISOString().slice(0, 10),
+        due_at: input.due_at,
+        returned_at: null,
+        fine_amount: 0,
+        status: 'borrowed',
+        handled_by: session.id,
+        created_at: new Date().toISOString(),
+      };
+      setLibraryLoans((prev) => [loan, ...prev]);
+      setLibraryBooks((prev) =>
+        prev.map((b) =>
+          b.id === input.book_id
+            ? { ...b, available_copies: Math.max(0, b.available_copies - 1) }
+            : b
+        )
+      );
+      appendDemoAuditLog('BORROW_BOOK', 'library_loans', loan.id, input);
+      notify('Mode Demo: peminjaman buku berhasil dicatat.', 'success');
+      return loan;
+    },
+    [session, libraryBooks, getAuthHeaders, appendDemoAuditLog, notify]
+  );
+
+  const returnLibraryBook = useCallback(
+    async (loanId: string, returnedAt?: string): Promise<LibraryLoan> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      const targetLoan = libraryLoans.find((l) => l.id === loanId);
+      if (!targetLoan) throw new Error('Data peminjaman tidak ditemukan.');
+      const retDate = returnedAt || new Date().toISOString().slice(0, 10);
+
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/library/loans/${encodeURIComponent(loanId)}/return`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify({ returned_at: retDate }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memproses pengembalian.');
+        const updated = json.data as LibraryLoan;
+        setLibraryLoans((prev) => prev.map((l) => (l.id === loanId ? updated : l)));
+        setLibraryBooks((prev) =>
+          prev.map((b) =>
+            b.id === updated.book_id
+              ? { ...b, available_copies: Math.min(b.total_copies, b.available_copies + 1) }
+              : b
+          )
+        );
+        notify(
+          updated.fine_amount > 0
+            ? `Buku dikembalikan. Denda keterlambatan: Rp${updated.fine_amount.toLocaleString('id-ID')}.`
+            : 'Buku berhasil dikembalikan tepat waktu.',
+          'success'
+        );
+        return updated;
+      }
+
+      const lateDays = Math.max(
+        0,
+        Math.floor(
+          (new Date(`${retDate}T00:00:00Z`).getTime() -
+            new Date(`${targetLoan.due_at}T00:00:00Z`).getTime()) /
+            86400000
+        )
+      );
+      const fine = lateDays * 1000;
+      const updated: LibraryLoan = {
+        ...targetLoan,
+        returned_at: retDate,
+        fine_amount: fine,
+        status: 'returned',
+        handled_by: session.id,
+      };
+      setLibraryLoans((prev) => prev.map((l) => (l.id === loanId ? updated : l)));
+      setLibraryBooks((prev) =>
+        prev.map((b) =>
+          b.id === targetLoan.book_id
+            ? { ...b, available_copies: Math.min(b.total_copies, b.available_copies + 1) }
+            : b
+        )
+      );
+      appendDemoAuditLog('RETURN_BOOK', 'library_loans', loanId, { fine_amount: fine });
+      notify(
+        fine > 0
+          ? `Mode Demo: buku dikembalikan. Denda keterlambatan Rp${fine.toLocaleString('id-ID')}.`
+          : 'Mode Demo: buku berhasil dikembalikan.',
+        'success'
+      );
+      return updated;
+    },
+    [session, libraryLoans, getAuthHeaders, appendDemoAuditLog, notify]
+  );
+
+  // --------------------------------------------------------------------------
+  // Phase 3 Modul 4 — Ekstrakurikuler
+  // --------------------------------------------------------------------------
+  const createExtracurricular = useCallback(
+    async (input: {
+      name: string;
+      description?: string | null;
+      schedule_day?: number | null;
+      schedule_time?: string | null;
+      coach_id?: string | null;
+      capacity?: number | null;
+      is_active?: boolean;
+    }): Promise<Extracurricular> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      if (!session.isDemo) {
+        const resp = await fetch('/api/extracurriculars', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menambah ekstrakurikuler.');
+        const created = json.data as Extracurricular;
+        setExtracurriculars((prev) => [...prev, created]);
+        notify('Ekstrakurikuler baru ditambahkan.', 'success');
+        return created;
+      }
+      const created: Extracurricular = {
+        id: makeUuid(),
+        name: input.name,
+        description: input.description ?? null,
+        schedule_day: input.schedule_day ?? null,
+        schedule_time: input.schedule_time ?? null,
+        coach_id: input.coach_id ?? null,
+        capacity: input.capacity ?? null,
+        is_active: input.is_active ?? true,
+        created_at: new Date().toISOString(),
+      };
+      setExtracurriculars((prev) => [...prev, created]);
+      notify('Mode Demo: ekstrakurikuler ditambahkan.', 'success');
+      return created;
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const updateExtracurricular = useCallback(
+    async (
+      id: string,
+      input: Partial<{
+        name: string;
+        description: string | null;
+        schedule_day: number | null;
+        schedule_time: string | null;
+        coach_id: string | null;
+        capacity: number | null;
+        is_active: boolean;
+      }>
+    ) => {
+      if (!session) return;
+      let updated: Extracurricular | null = null;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/extracurriculars/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui ekstrakurikuler.');
+        updated = json.data as Extracurricular;
+      }
+      setExtracurriculars((prev) =>
+        prev.map((e) => (e.id === id ? updated ?? { ...e, ...input } : e))
+      );
+      notify('Data ekstrakurikuler diperbarui.', 'success');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const deleteExtracurricular = useCallback(
+    async (id: string) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/extracurriculars/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menghapus ekstrakurikuler.');
+      }
+      setExtracurriculars((prev) => prev.filter((e) => e.id !== id));
+      setExtracurricularMembers((prev) => prev.filter((m) => m.extracurricular_id !== id));
+      notify('Ekstrakurikuler dihapus.', 'info');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const joinExtracurricular = useCallback(
+    async (extracurricularId: string): Promise<ExtracurricularMember> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      const targetEkskul = extracurriculars.find((e) => e.id === extracurricularId);
+      const activeCount = extracurricularMembers.filter(
+        (m) => m.extracurricular_id === extracurricularId && m.status === 'active'
+      ).length;
+      if (targetEkskul?.capacity && activeCount >= targetEkskul.capacity) {
+        throw new Error('Kuota peserta ekstrakurikuler sudah penuh.');
+      }
+      if (!session.isDemo) {
+        const resp = await fetch(
+          `/api/extracurriculars/${encodeURIComponent(extracurricularId)}/join`,
+          {
+            method: 'POST',
+            headers: getAuthHeaders(),
+          }
+        );
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal mendaftar ekstrakurikuler.');
+        const member = json.data as ExtracurricularMember;
+        setExtracurricularMembers((prev) => [
+          ...prev.filter(
+            (m) =>
+              !(m.extracurricular_id === member.extracurricular_id && m.student_id === member.student_id)
+          ),
+          member,
+        ]);
+        notify(`Berhasil mendaftar ${targetEkskul?.name || 'ekstrakurikuler'}.`, 'success');
+        return member;
+      }
+      const stu = students.find((s) => s.profile_id === session.id);
+      if (!stu) throw new Error('Data siswa tidak ditemukan.');
+      const member: ExtracurricularMember = {
+        id: makeUuid(),
+        extracurricular_id: extracurricularId,
+        student_id: stu.id,
+        status: 'active',
+        joined_at: new Date().toISOString(),
+      };
+      setExtracurricularMembers((prev) => [
+        ...prev.filter(
+          (m) => !(m.extracurricular_id === extracurricularId && m.student_id === stu.id)
+        ),
+        member,
+      ]);
+      notify(`Mode Demo: terdaftar di ${targetEkskul?.name || 'ekstrakurikuler'}.`, 'success');
+      return member;
+    },
+    [session, extracurriculars, extracurricularMembers, students, getAuthHeaders, notify]
+  );
+
+  const leaveExtracurricular = useCallback(
+    async (extracurricularId: string) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch(
+          `/api/extracurriculars/${encodeURIComponent(extracurricularId)}/leave`,
+          {
+            method: 'DELETE',
+            headers: getAuthHeaders(),
+          }
+        );
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal keluar dari ekstrakurikuler.');
+      }
+      const stu = students.find((s) => s.profile_id === session.id);
+      if (stu) {
+        setExtracurricularMembers((prev) =>
+          prev.filter(
+            (m) => !(m.extracurricular_id === extracurricularId && m.student_id === stu.id)
+          )
+        );
+      }
+      notify('Keanggotaan ekstrakurikuler dibatalkan.', 'info');
+    },
+    [session, students, getAuthHeaders, notify]
+  );
+
+  const upsertExtracurricularAttendance = useCallback(
+    async (
+      extracurricularId: string,
+      date: string,
+      records: Array<{ member_id: string; status: AttendanceStatus }>
+    ) => {
+      if (!session || records.length === 0) return;
+      if (!session.isDemo) {
+        const resp = await fetch(
+          `/api/extracurriculars/${encodeURIComponent(extracurricularId)}/attendance`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+            body: JSON.stringify({ date, records }),
+          }
+        );
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menyimpan presensi ekskul.');
+        const saved = (json.data || []) as ExtracurricularAttendance[];
+        setExtracurricularAttendances((prev) => {
+          const next = [...prev];
+          for (const row of saved) {
+            const idx = next.findIndex(
+              (a) => a.member_id === row.member_id && a.date === row.date
+            );
+            if (idx >= 0) next[idx] = row;
+            else next.unshift(row);
+          }
+          return next;
+        });
+        notify('Presensi ekstrakurikuler disimpan.', 'success');
+        return;
+      }
+      setExtracurricularAttendances((prev) => {
+        const next = [...prev];
+        for (const rec of records) {
+          const idx = next.findIndex((a) => a.member_id === rec.member_id && a.date === date);
+          if (idx >= 0) {
+            next[idx] = { ...next[idx], status: rec.status, recorded_by: session.id };
+          } else {
+            next.unshift({
+              id: makeUuid(),
+              member_id: rec.member_id,
+              date,
+              status: rec.status,
+              recorded_by: session.id,
+            });
+          }
+        }
+        return next;
+      });
+      notify('Mode Demo: presensi ekstrakurikuler disimpan.', 'success');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  // --------------------------------------------------------------------------
+  // Phase 3 Modul 5 — Manajemen Aset Sarpras
+  // --------------------------------------------------------------------------
+  const createSchoolAsset = useCallback(
+    async (input: {
+      name: string;
+      category?: string | null;
+      code?: string | null;
+      location?: string | null;
+      condition: AssetCondition;
+      quantity: number;
+      purchase_date?: string | null;
+      purchase_price?: number | null;
+      notes?: string | null;
+      photoFile?: File | null;
+    }): Promise<SchoolAsset> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      const payload = {
+        name: input.name,
+        category: input.category ?? null,
+        code: input.code ?? null,
+        location: input.location ?? null,
+        condition: input.condition,
+        quantity: input.quantity,
+        purchase_date: input.purchase_date ?? null,
+        purchase_price: input.purchase_price ?? null,
+        notes: input.notes ?? null,
+      };
+      let created: SchoolAsset;
+      if (!session.isDemo) {
+        const resp = await fetch('/api/assets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(payload),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menambah aset sarpras.');
+        created = json.data as SchoolAsset;
+      } else {
+        created = {
+          id: makeUuid(),
+          ...payload,
+          photo_key: null,
+          created_at: new Date().toISOString(),
+        };
+      }
+      setSchoolAssets((prev) => [created, ...prev]);
+      if (input.photoFile) {
+        const photoKey = await uploadAndLinkFile({
+          file: input.photoFile,
+          purpose: 'asset_photo',
+          entity_id: created.id,
+        });
+        created = { ...created, photo_key: photoKey };
+      }
+      notify('Aset sarpras berhasil ditambahkan.', 'success');
+      return created;
+    },
+    [session, getAuthHeaders, uploadAndLinkFile, notify]
+  );
+
+  const updateSchoolAsset = useCallback(
+    async (
+      assetId: string,
+      input: Partial<{
+        name: string;
+        category: string | null;
+        code: string | null;
+        location: string | null;
+        condition: AssetCondition;
+        quantity: number;
+        purchase_date: string | null;
+        purchase_price: number | null;
+        notes: string | null;
+      }> & { photoFile?: File | null }
+    ) => {
+      if (!session) return;
+      const { photoFile, ...patch } = input;
+      let updated: SchoolAsset | null = null;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/assets/${encodeURIComponent(assetId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(patch),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui aset.');
+        updated = json.data as SchoolAsset;
+      }
+      setSchoolAssets((prev) =>
+        prev.map((a) => (a.id === assetId ? updated ?? { ...a, ...patch } : a))
+      );
+      if (photoFile) {
+        await uploadAndLinkFile({
+          file: photoFile,
+          purpose: 'asset_photo',
+          entity_id: assetId,
+        });
+      }
+      notify('Data aset diperbarui.', 'success');
+    },
+    [session, getAuthHeaders, uploadAndLinkFile, notify]
+  );
+
+  const deleteSchoolAsset = useCallback(
+    async (assetId: string) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/assets/${encodeURIComponent(assetId)}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menghapus aset.');
+      }
+      setSchoolAssets((prev) => prev.filter((a) => a.id !== assetId));
+      notify('Data aset dihapus.', 'info');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  // --------------------------------------------------------------------------
+  // Phase 3 Modul 6 — Disiplin & Prestasi Siswa
+  // --------------------------------------------------------------------------
+  const createStudentRecord = useCallback(
+    async (input: {
+      student_id: string;
+      record_type: StudentRecordType;
+      title: string;
+      description?: string | null;
+      points: number;
+      occurred_at: string;
+    }): Promise<StudentRecord> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      if (!session.isDemo) {
+        const resp = await fetch('/api/student-records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menyimpan catatan poin siswa.');
+        const created = json.data as StudentRecord;
+        setStudentRecords((prev) => [created, ...prev]);
+        notify('Catatan disiplin/prestasi disimpan.', 'success');
+        return created;
+      }
+      const created: StudentRecord = {
+        id: makeUuid(),
+        student_id: input.student_id,
+        record_type: input.record_type,
+        title: input.title,
+        description: input.description ?? null,
+        points: input.points,
+        recorded_by: session.id,
+        occurred_at: input.occurred_at,
+        created_at: new Date().toISOString(),
+      };
+      setStudentRecords((prev) => [created, ...prev]);
+      appendDemoAuditLog('CREATE_STUDENT_RECORD', 'student_records', created.id, {
+        record_type: created.record_type,
+        points: created.points,
+      });
+      notify('Mode Demo: catatan disiplin/prestasi disimpan.', 'success');
+      return created;
+    },
+    [session, getAuthHeaders, appendDemoAuditLog, notify]
+  );
+
+  const deleteStudentRecord = useCallback(
+    async (recordId: string) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/student-records/${encodeURIComponent(recordId)}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menghapus catatan.');
+      }
+      setStudentRecords((prev) => prev.filter((r) => r.id !== recordId));
+      notify('Catatan siswa dihapus.', 'info');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  // --------------------------------------------------------------------------
+  // Phase 3 Modul 7 — Kalender Akademik & Pengaturan Sekolah
+  // --------------------------------------------------------------------------
+  const createAcademicEvent = useCallback(
+    async (input: {
+      title: string;
+      description?: string | null;
+      event_type: AcademicEventType;
+      start_date: string;
+      end_date: string;
+      target_roles: UserRole[];
+    }): Promise<AcademicEvent> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      if (!session.isDemo) {
+        const resp = await fetch('/api/academic-events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menambah agenda kalender.');
+        const created = json.data as AcademicEvent;
+        setAcademicEvents((prev) => [...prev, created]);
+        notify('Agenda kalender akademik ditambahkan.', 'success');
+        return created;
+      }
+      const created: AcademicEvent = {
+        id: makeUuid(),
+        title: input.title,
+        description: input.description ?? null,
+        event_type: input.event_type,
+        start_date: input.start_date,
+        end_date: input.end_date,
+        target_roles: input.target_roles,
+        created_by: session.id,
+        created_at: new Date().toISOString(),
+      };
+      setAcademicEvents((prev) => [...prev, created]);
+      notify('Mode Demo: agenda kalender ditambahkan.', 'success');
+      return created;
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const updateAcademicEvent = useCallback(
+    async (
+      eventId: string,
+      input: Partial<{
+        title: string;
+        description: string | null;
+        event_type: AcademicEventType;
+        start_date: string;
+        end_date: string;
+        target_roles: UserRole[];
+      }>
+    ) => {
+      if (!session) return;
+      let updated: AcademicEvent | null = null;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/academic-events/${encodeURIComponent(eventId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui agenda.');
+        updated = json.data as AcademicEvent;
+      }
+      setAcademicEvents((prev) =>
+        prev.map((e) => (e.id === eventId ? updated ?? { ...e, ...input } : e))
+      );
+      notify('Agenda kalender diperbarui.', 'success');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const deleteAcademicEvent = useCallback(
+    async (eventId: string) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch(`/api/academic-events/${encodeURIComponent(eventId)}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal menghapus agenda.');
+      }
+      setAcademicEvents((prev) => prev.filter((e) => e.id !== eventId));
+      notify('Agenda dihapus.', 'info');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const updateSchoolSettings = useCallback(
+    async (input: {
+      school_name: string;
+      school_address?: string | null;
+      school_phone?: string | null;
+      school_email?: string | null;
+      headmaster_name?: string | null;
+      motto?: string | null;
+      active_academic_year?: string | null;
+      logoFile?: File | null;
+    }): Promise<SchoolSettings> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      const { logoFile, ...payload } = input;
+      let nextSettings: SchoolSettings;
+      if (!session.isDemo) {
+        const resp = await fetch('/api/school-settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify({ ...payload, logo_key: schoolSettings.logo_key }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui profil sekolah.');
+        nextSettings = json.data as SchoolSettings;
+      } else {
+        nextSettings = {
+          ...schoolSettings,
+          ...payload,
+          id: 1,
+          updated_at: new Date().toISOString(),
+        };
+      }
+      setSchoolSettings(nextSettings);
+
+      if (logoFile) {
+        const logoKey = await uploadAndLinkFile({
+          file: logoFile,
+          purpose: 'school_logo',
+          entity_id: 'school-1',
+        });
+        nextSettings = { ...nextSettings, logo_key: logoKey };
+      }
+      notify('Profil & pengaturan sekolah berhasil disimpan.', 'success');
+      return nextSettings;
+    },
+    [session, schoolSettings, getAuthHeaders, uploadAndLinkFile, notify]
+  );
+
+  // --------------------------------------------------------------------------
+  // Phase 3 Modul 8 — Kehadiran Guru
+  // --------------------------------------------------------------------------
+  const checkInTeacher = useCallback(
+    async (note?: string): Promise<TeacherAttendance> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      const today = new Date().toISOString().slice(0, 10);
+      if (teacherAttendances.some((a) => a.teacher_id === session.id && a.date === today && a.check_in)) {
+        throw new Error('Anda sudah melakukan Check-In hari ini.');
+      }
+      if (!session.isDemo) {
+        const resp = await fetch('/api/teacher-attendances/check-in', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify({ note: note?.trim() || undefined }),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal mencatat Check-In.');
+        const saved = json.data as TeacherAttendance;
+        setTeacherAttendances((prev) => [
+          saved,
+          ...prev.filter((a) => !(a.teacher_id === saved.teacher_id && a.date === saved.date)),
+        ]);
+        notify('Check-In harian berhasil dicatat.', 'success');
+        return saved;
+      }
+      const saved: TeacherAttendance = {
+        id: makeUuid(),
+        teacher_id: session.id,
+        date: today,
+        check_in: new Date().toISOString(),
+        check_out: null,
+        status: 'hadir',
+        note: note?.trim() || null,
+      };
+      setTeacherAttendances((prev) => [
+        saved,
+        ...prev.filter((a) => !(a.teacher_id === saved.teacher_id && a.date === saved.date)),
+      ]);
+      notify('Mode Demo: Check-In harian dicatat.', 'success');
+      return saved;
+    },
+    [session, teacherAttendances, getAuthHeaders, notify]
+  );
+
+  const checkOutTeacher = useCallback(async (): Promise<TeacherAttendance> => {
+    if (!session) throw new Error('Sesi tidak ditemukan.');
+    const today = new Date().toISOString().slice(0, 10);
+    const existing = teacherAttendances.find(
+      (a) => a.teacher_id === session.id && a.date === today
+    );
+    if (!existing || !existing.check_in) {
+      throw new Error('Silakan Check-In terlebih dahulu sebelum Check-Out.');
+    }
+    if (existing.check_out) {
+      throw new Error('Anda sudah melakukan Check-Out hari ini.');
+    }
+    if (!session.isDemo) {
+      const resp = await fetch('/api/teacher-attendances/check-out', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      });
+      const json = await resp.json();
+      if (!resp.ok) throw new Error(json.error || 'Gagal mencatat Check-Out.');
+      const saved = json.data as TeacherAttendance;
+      setTeacherAttendances((prev) =>
+        prev.map((a) => (a.teacher_id === saved.teacher_id && a.date === saved.date ? saved : a))
+      );
+      notify('Check-Out harian berhasil dicatat.', 'success');
+      return saved;
+    }
+    const saved: TeacherAttendance = {
+      ...existing,
+      check_out: new Date().toISOString(),
+    };
+    setTeacherAttendances((prev) =>
+      prev.map((a) => (a.teacher_id === saved.teacher_id && a.date === saved.date ? saved : a))
+    );
+    notify('Mode Demo: Check-Out harian dicatat.', 'success');
+    return saved;
+  }, [session, teacherAttendances, getAuthHeaders, notify]);
+
+  const upsertTeacherAttendance = useCallback(
+    async (input: {
+      teacher_id: string;
+      date: string;
+      status: TeacherAttendanceStatus;
+      note?: string | null;
+    }) => {
+      if (!session) return;
+      if (!session.isDemo) {
+        const resp = await fetch('/api/teacher-attendances/upsert', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify(input),
+        });
+        const json = await resp.json();
+        if (!resp.ok) throw new Error(json.error || 'Gagal memperbarui kehadiran guru.');
+        const saved = json.data as TeacherAttendance;
+        setTeacherAttendances((prev) => {
+          const idx = prev.findIndex(
+            (a) => a.teacher_id === saved.teacher_id && a.date === saved.date
+          );
+          if (idx >= 0) {
+            const next = [...prev];
+            next[idx] = saved;
+            return next;
+          }
+          return [saved, ...prev];
+        });
+        notify('Status kehadiran guru diperbarui.', 'success');
+        return;
+      }
+      setTeacherAttendances((prev) => {
+        const idx = prev.findIndex(
+          (a) => a.teacher_id === input.teacher_id && a.date === input.date
+        );
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = { ...next[idx], status: input.status, note: input.note ?? null };
+          return next;
+        }
+        return [
+          {
+            id: makeUuid(),
+            teacher_id: input.teacher_id,
+            date: input.date,
+            check_in: null,
+            check_out: null,
+            status: input.status,
+            note: input.note ?? null,
+          },
+          ...prev,
+        ];
+      });
+      notify('Mode Demo: status kehadiran guru diperbarui.', 'success');
+    },
+    [session, getAuthHeaders, notify]
+  );
+
   return (
     <EduCoreContext.Provider
       value={{
@@ -1638,16 +4277,33 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         classes,
         students,
         attendances,
+        gradeEntries,
         invoices,
         cbtExams,
         cbtQuestions,
         cbtAttempts,
         cbtAnswers,
         tickets,
+        ticketReplies,
         ticketAttachments,
         briefings,
         auditLogs,
         assets,
+        schedules,
+        materials,
+        assignments,
+        assignmentSubmissions,
+        announcements,
+        libraryBooks,
+        libraryLoans,
+        extracurriculars,
+        extracurricularMembers,
+        extracurricularAttendances,
+        schoolAssets,
+        studentRecords,
+        academicEvents,
+        schoolSettings,
+        teacherAttendances,
         toasts,
         notify,
         dismissToast,
@@ -1661,23 +4317,70 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         updateClass,
         deleteClass,
         addStudent,
+        linkExistingStudentProfile,
         updateStudent,
+        updateProfileByAdmin,
+        importStudentsBatch,
         createAdminUser,
         addAsset,
         upsertAttendances,
+        upsertGradeEntries,
         generateBulkInvoices,
         uploadAndLinkFile,
         verifyInvoice,
         createCbtExam,
+        updateCbtExam,
         togglePublishExam,
         addCbtQuestion,
+        addBatchCbtQuestions,
+        editCbtQuestion,
+        deleteCbtQuestion,
+        reorderCbtQuestions,
+        generateAiQuestions,
+        resetCbtAttempt,
         startCbtAttempt,
         saveCbtAnswer,
         recordTabSwitch,
         submitCbtAttempt,
         submitServiceTicket,
         updateTicketByStaff,
+        addTicketReply,
         generateWeeklyBriefing,
+        createSchedule,
+        updateSchedule,
+        deleteSchedule,
+        createMaterial,
+        updateMaterial,
+        deleteMaterial,
+        createAssignment,
+        deleteAssignment,
+        submitAssignment,
+        createAnnouncement,
+        updateAnnouncement,
+        deleteAnnouncement,
+        createLibraryBook,
+        updateLibraryBook,
+        deleteLibraryBook,
+        borrowLibraryBook,
+        returnLibraryBook,
+        createExtracurricular,
+        updateExtracurricular,
+        deleteExtracurricular,
+        joinExtracurricular,
+        leaveExtracurricular,
+        upsertExtracurricularAttendance,
+        createSchoolAsset,
+        updateSchoolAsset,
+        deleteSchoolAsset,
+        createStudentRecord,
+        deleteStudentRecord,
+        createAcademicEvent,
+        updateAcademicEvent,
+        deleteAcademicEvent,
+        updateSchoolSettings,
+        checkInTeacher,
+        checkOutTeacher,
+        upsertTeacherAttendance,
       }}
     >
       {children}

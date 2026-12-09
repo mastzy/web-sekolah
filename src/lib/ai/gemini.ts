@@ -71,6 +71,29 @@ function getSelectedModel(): string {
   return process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 }
 
+async function generateContentWithFallback(
+  ai: GoogleGenAI,
+  request: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>
+) {
+  const primary = getSelectedModel();
+  try {
+    return await ai.models.generateContent({ model: primary, ...request });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const isModelUnavailable =
+      msg.includes('no longer available') ||
+      msg.includes('NOT_FOUND') ||
+      msg.includes('"code":404');
+    if (isModelUnavailable && primary !== 'gemini-3.5-flash-lite') {
+      return await ai.models.generateContent({
+        model: 'gemini-3.5-flash-lite',
+        ...request,
+      });
+    }
+    throw err;
+  }
+}
+
 export function ruleBasedTriageFallback(
   title: string,
   description: string,
@@ -117,8 +140,7 @@ export async function triageTicketWithGemini(params: {
       setTimeout(() => reject(new Error('Gemini triage timeout')), 10000)
     );
 
-    const apiPromise = ai.models.generateContent({
-      model: getSelectedModel(),
+    const apiPromise = generateContentWithFallback(ai, {
       contents: prompt,
       config: {
         systemInstruction: SYSTEM_INSTRUCTION_TRIAGE,
@@ -169,6 +191,134 @@ export interface BriefingMetricsInput {
   tickets_darurat: number;
   tickets_penting: number;
   tickets_normal: number;
+  cbt_attempts_completed_week?: number;
+  cbt_avg_score_week?: number | null;
+}
+
+export class GeminiUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GeminiUnavailableError';
+  }
+}
+
+export class GeminiSchemaError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GeminiSchemaError';
+  }
+}
+
+export const GeneratedQuestionItemSchema = z.object({
+  question_text: z.string().trim().min(5),
+  options: z.object({
+    A: z.string().trim().min(1),
+    B: z.string().trim().min(1),
+    C: z.string().trim().min(1),
+    D: z.string().trim().min(1),
+  }),
+  correct_option: z.enum(['A', 'B', 'C', 'D']),
+  explanation: z.string().trim().optional().default(''),
+});
+
+export const GeneratedQuestionsResponseSchema = z.object({
+  questions: z.array(GeneratedQuestionItemSchema).min(1).max(15),
+});
+
+export type GeneratedQuestionItem = z.infer<typeof GeneratedQuestionItemSchema>;
+
+export async function generateCbtQuestionsWithGemini(params: {
+  subject: string;
+  grade_level: string;
+  topic: string;
+  source_material?: string;
+  question_count: number;
+  difficulty: 'mudah' | 'sedang' | 'sulit' | 'campuran';
+}): Promise<GeneratedQuestionItem[]> {
+  const ai = getGeminiClient();
+  if (!ai) {
+    throw new GeminiUnavailableError(
+      'GEMINI_API_KEY belum dikonfigurasi pada server untuk generator soal AI.'
+    );
+  }
+
+  const prompt = [
+    `Buat tepat ${params.question_count} soal pilihan ganda (A, B, C, D) dalam Bahasa Indonesia baku untuk ujian CBT sekolah.`,
+    `Mata Pelajaran: ${params.subject}`,
+    `Tingkat/Kelas: ${params.grade_level}`,
+    `Topik Utama: ${params.topic}`,
+    `Tingkat Kesulitan: ${params.difficulty}`,
+    params.source_material?.trim()
+      ? `Materi Referensi:\n${params.source_material.trim().slice(0, 6000)}`
+      : '',
+    'Pastikan setiap soal memiliki 1 kunci jawaban yang benar dan pembahasan singkat.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  let rawText = '';
+  try {
+    const response = await generateContentWithFallback(ai, {
+      contents: prompt,
+      config: {
+        systemInstruction:
+          'Anda adalah penyusun soal ujian sekolah profesional (Kurikulum Merdeka). Hasilkan hanya JSON sesuai skema { questions: [{ question_text, options: { A, B, C, D }, correct_option, explanation }] }.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            questions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  question_text: { type: Type.STRING },
+                  options: {
+                    type: Type.OBJECT,
+                    properties: {
+                      A: { type: Type.STRING },
+                      B: { type: Type.STRING },
+                      C: { type: Type.STRING },
+                      D: { type: Type.STRING },
+                    },
+                    required: ['A', 'B', 'C', 'D'],
+                  },
+                  correct_option: {
+                    type: Type.STRING,
+                    enum: ['A', 'B', 'C', 'D'],
+                  },
+                  explanation: { type: Type.STRING },
+                },
+                required: ['question_text', 'options', 'correct_option', 'explanation'],
+              },
+            },
+          },
+          required: ['questions'],
+        },
+      },
+    });
+    rawText = (response.text ?? '').trim();
+  } catch (err) {
+    throw new GeminiUnavailableError(
+      err instanceof Error
+        ? `Layanan Gemini AI gagal merespons: ${err.message}`
+        : 'Layanan Gemini AI tidak tersedia.'
+    );
+  }
+
+  if (!rawText) {
+    throw new GeminiSchemaError('Model Gemini tidak mengembalikan payload JSON soal.');
+  }
+
+  try {
+    const parsedJson = JSON.parse(rawText);
+    const validated = GeneratedQuestionsResponseSchema.parse(parsedJson);
+    return validated.questions.slice(0, params.question_count);
+  } catch {
+    throw new GeminiSchemaError(
+      'Format JSON soal dari Gemini tidak sesuai skema yang diharapkan.'
+    );
+  }
 }
 
 export async function generateExecutiveBriefing(
@@ -176,21 +326,27 @@ export async function generateExecutiveBriefing(
 ): Promise<string> {
   const ai = getGeminiClient();
   if (!ai) {
-    throw new Error(
+    throw new GeminiUnavailableError(
       'GEMINI_API_KEY belum dikonfigurasi pada server untuk menghasilkan AI Weekly Briefing.'
     );
   }
+
+  const cbtSummary =
+    typeof metrics.cbt_attempts_completed_week === 'number'
+      ? `\n- CBT Selesai Minggu Ini: ${metrics.cbt_attempts_completed_week} pengerjaan (rata-rata skor: ${
+          metrics.cbt_avg_score_week ?? '-'
+        })`
+      : '';
 
   const prompt = `Periode: ${metrics.week_start} s.d. ${metrics.week_end}
 Data Agregat Sekolah (tanpa data pribadi siswa):
 - Tingkat kehadiran minggu ini: ${metrics.attendance_rate_pct}% (${metrics.total_attendance_records} catatan presensi)
 - Tagihan SPP Lunas: ${metrics.invoices_paid}, Menunggu Verifikasi: ${metrics.invoices_pending}, Belum Dibayar: ${metrics.invoices_unpaid}
-- Tiket Layanan/Konseling Terbuka per Urgensi: Darurat=${metrics.tickets_darurat}, Penting=${metrics.tickets_penting}, Normal=${metrics.tickets_normal}
+- Tiket Layanan/Konseling Terbuka per Urgensi: Darurat=${metrics.tickets_darurat}, Penting=${metrics.tickets_penting}, Normal=${metrics.tickets_normal}${cbtSummary}
 
 Tuliskan SATU paragraf rekomendasi tindakan eksekutif yang ringkas, objektif, dan dapat langsung ditindaklanjuti Kepala Sekolah dalam Bahasa Indonesia baku.`;
 
-  const response = await ai.models.generateContent({
-    model: getSelectedModel(),
+  const response = await generateContentWithFallback(ai, {
     contents: prompt,
     config: {
       systemInstruction:

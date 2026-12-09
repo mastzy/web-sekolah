@@ -40,6 +40,9 @@ export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
 export type CbtOptionKey = 'A' | 'B' | 'C' | 'D';
 
+export const GRADE_COMPONENTS = ['tugas', 'uts', 'uas'] as const;
+export type GradeComponent = (typeof GRADE_COMPONENTS)[number];
+
 export interface Profile {
   id: string;
   role: UserRole;
@@ -73,6 +76,18 @@ export interface Attendance {
   class_id: string;
   date: string; // YYYY-MM-DD
   status: AttendanceStatus;
+  note?: string | null;
+  recorded_by: string;
+  created_at: string;
+}
+
+export interface GradeEntry {
+  id: string;
+  student_id: string;
+  class_id: string;
+  subject: string;
+  component: GradeComponent;
+  score: number;
   recorded_by: string;
   created_at: string;
 }
@@ -198,3 +213,217 @@ export interface SarprasAssetItem {
   condition: 'Baik' | 'Perlu Perbaikan' | 'Dipinjam';
   quantity: number;
 }
+
+export interface ServiceTicketReply {
+  id: string;
+  ticket_id: string;
+  author_id: string | null;
+  is_internal: boolean;
+  message: string;
+  created_at: string;
+}
+
+export interface GeneratedQuestionDraft {
+  id: string;
+  question_text: string;
+  options: Record<CbtOptionKey, string>;
+  correct_option: CbtOptionKey;
+  explanation: string;
+}
+
+export interface Schedule {
+  id: string;
+  class_id: string;
+  subject: string;
+  day_of_week: number; // 1=Senin .. 6=Sabtu
+  start_time: string; // HH:MM or HH:MM:SS
+  end_time: string;
+  teacher_id: string | null;
+  room: string | null;
+  created_at: string;
+}
+
+export interface Material {
+  id: string;
+  class_id: string;
+  subject: string;
+  title: string;
+  description: string | null;
+  link_url: string | null;
+  file_key: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface Assignment {
+  id: string;
+  material_id: string | null;
+  class_id: string;
+  subject: string;
+  title: string;
+  instructions: string;
+  due_date: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface AssignmentSubmission {
+  id: string;
+  assignment_id: string;
+  student_id: string;
+  status: 'pending' | 'submitted';
+  submitted_at: string | null;
+  note: string | null;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  target_roles: UserRole[];
+  is_active: boolean;
+  published_by: string;
+  created_at: string;
+}
+
+export interface CbtQuestionAnalyticsRow {
+  question_id: string;
+  order_index: number;
+  question_text: string;
+  correct_option: CbtOptionKey;
+  total_answers: number;
+  correct_answers: number;
+  correct_pct: number;
+}
+
+export type LibraryLoanStatus = 'borrowed' | 'returned' | 'overdue' | 'lost';
+
+export interface LibraryBook {
+  id: string;
+  title: string;
+  author: string | null;
+  isbn: string | null;
+  category: string | null;
+  total_copies: number;
+  available_copies: number;
+  cover_key: string | null;
+  created_at: string;
+}
+
+export interface LibraryLoan {
+  id: string;
+  book_id: string;
+  student_id: string;
+  borrowed_at: string; // YYYY-MM-DD
+  due_at: string; // YYYY-MM-DD
+  returned_at: string | null;
+  fine_amount: number;
+  status: LibraryLoanStatus;
+  handled_by: string | null;
+  created_at: string;
+}
+
+export interface Extracurricular {
+  id: string;
+  name: string;
+  description: string | null;
+  schedule_day: number | null; // 1..6
+  schedule_time: string | null; // HH:MM
+  coach_id: string | null;
+  capacity: number | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface ExtracurricularMember {
+  id: string;
+  extracurricular_id: string;
+  student_id: string;
+  status: 'active' | 'inactive';
+  joined_at: string;
+}
+
+export interface ExtracurricularAttendance {
+  id: string;
+  member_id: string;
+  date: string; // YYYY-MM-DD
+  status: AttendanceStatus;
+  recorded_by: string | null;
+}
+
+export type AssetCondition = 'baik' | 'rusak_ringan' | 'rusak_berat';
+
+export interface SchoolAsset {
+  id: string;
+  name: string;
+  category: string | null;
+  code: string | null;
+  location: string | null;
+  condition: AssetCondition;
+  quantity: number;
+  purchase_date: string | null;
+  purchase_price: number | null;
+  photo_key: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export type StudentRecordType = 'pelanggaran' | 'prestasi';
+
+export interface StudentRecord {
+  id: string;
+  student_id: string;
+  record_type: StudentRecordType;
+  title: string;
+  description: string | null;
+  points: number;
+  recorded_by: string;
+  occurred_at: string; // YYYY-MM-DD
+  created_at: string;
+}
+
+export type AcademicEventType = 'umum' | 'ujian' | 'libur' | 'kegiatan';
+
+export interface AcademicEvent {
+  id: string;
+  title: string;
+  description: string | null;
+  event_type: AcademicEventType;
+  start_date: string; // YYYY-MM-DD
+  end_date: string; // YYYY-MM-DD
+  target_roles: UserRole[];
+  created_by: string;
+  created_at: string;
+}
+
+export interface SchoolSettings {
+  id: number;
+  school_name: string;
+  school_address: string | null;
+  school_phone: string | null;
+  school_email: string | null;
+  headmaster_name: string | null;
+  logo_key: string | null;
+  motto: string | null;
+  active_academic_year: string | null;
+  updated_at: string;
+}
+
+export type TeacherAttendanceStatus =
+  | 'hadir'
+  | 'sakit'
+  | 'izin'
+  | 'dinas_luar'
+  | 'alpha';
+
+export interface TeacherAttendance {
+  id: string;
+  teacher_id: string;
+  date: string; // YYYY-MM-DD
+  check_in: string | null;
+  check_out: string | null;
+  status: TeacherAttendanceStatus;
+  note: string | null;
+}
+
+

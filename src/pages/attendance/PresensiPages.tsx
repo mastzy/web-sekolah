@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Save } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Download, Save } from 'lucide-react';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { useEduCore } from '../../context/EduCoreContext';
-import type { AttendanceStatus } from '../../types/educore';
+import { exportMonthlyAttendanceMatrixCsv } from '../../lib/csv';
+import type { Attendance, AttendanceStatus } from '../../types/educore';
 
 const STATUS_OPTIONS: Array<{
   value: AttendanceStatus;
@@ -31,6 +32,23 @@ const STATUS_OPTIONS: Array<{
   },
 ];
 
+const MONTH_NAMES_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+const WEEKDAYS_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
 export function GuruPresensiPage() {
   const {
     session,
@@ -55,6 +73,7 @@ export function GuruPresensiPage() {
     new Date().toISOString().slice(0, 10)
   );
   const [draftMap, setDraftMap] = useState<Record<string, AttendanceStatus>>({});
+  const [noteMap, setNoteMap] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   const classStudents = useMemo(
@@ -79,14 +98,17 @@ export function GuruPresensiPage() {
   }, [homeroomClasses, selectedClassId]);
 
   useEffect(() => {
-    const nextMap: Record<string, AttendanceStatus> = {};
+    const nextStatusMap: Record<string, AttendanceStatus> = {};
+    const nextNoteMap: Record<string, string> = {};
     for (const stu of classStudents) {
       const existing = attendances.find(
         (a) => a.student_id === stu.id && a.date === selectedDate
       );
-      nextMap[stu.id] = existing ? existing.status : 'hadir';
+      nextStatusMap[stu.id] = existing ? existing.status : 'hadir';
+      nextNoteMap[stu.id] = existing?.note || '';
     }
-    setDraftMap(nextMap);
+    setDraftMap(nextStatusMap);
+    setNoteMap(nextNoteMap);
   }, [classStudents, attendances, selectedDate]);
 
   const markAllPresent = () => {
@@ -106,6 +128,7 @@ export function GuruPresensiPage() {
         class_id: selectedClassId,
         date: selectedDate,
         status: draftMap[stu.id] || 'hadir',
+        note: noteMap[stu.id]?.trim() || null,
       }));
       await upsertAttendances(payload);
     } catch (err) {
@@ -115,10 +138,24 @@ export function GuruPresensiPage() {
     }
   };
 
+  const handleExportMonthlyCsv = () => {
+    const cls = classes.find((c) => c.id === selectedClassId);
+    if (!cls) return;
+    const [yrStr, moStr] = selectedDate.split('-');
+    exportMonthlyAttendanceMatrixCsv({
+      className: cls.name,
+      month: Number(moStr) || new Date().getMonth() + 1,
+      year: Number(yrStr) || new Date().getFullYear(),
+      students: classStudents,
+      attendances,
+    });
+    notify(`Rekap presensi ${cls.name} (${moStr}/${yrStr}) diunduh.`, 'success');
+  };
+
   return (
     <DashboardLayout
       title="Presensi Cepat Wali Kelas"
-      subtitle="Pilih kelas perwalian dan tanggal untuk mencatat atau memperbarui kehadiran harian siswa."
+      subtitle="Pilih kelas perwalian dan tanggal untuk mencatat status kehadiran beserta catatan sakit/izin siswa."
     >
       <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-wrap items-end gap-4">
@@ -151,7 +188,16 @@ export function GuruPresensiPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={classStudents.length === 0}
+            onClick={handleExportMonthlyCsv}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap"
+          >
+            <Download className="h-4 w-4" />
+            <span>Ekspor CSV Bulan Ini</span>
+          </button>
           <button
             type="button"
             onClick={markAllPresent}
@@ -179,13 +225,14 @@ export function GuruPresensiPage() {
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
                 <th className="py-3 px-4">Siswa</th>
                 <th className="py-3 px-4">NISN</th>
+                <th className="py-3 px-4">Catatan (Sakit / Izin / Keterangan)</th>
                 <th className="py-3 px-4 text-right">Status Kehadiran</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 text-sm">
               {classStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="py-10 px-4 text-center text-slate-500">
+                  <td colSpan={4} className="py-10 px-4 text-center text-slate-500">
                     Belum ada siswa aktif di kelas ini.
                   </td>
                 </tr>
@@ -194,11 +241,29 @@ export function GuruPresensiPage() {
                   const currentStatus = draftMap[stu.id] || 'hadir';
                   return (
                     <tr key={stu.id} className="hover:bg-slate-50/60">
-                      <td className="py-3 px-4 font-medium text-slate-900">
+                      <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">
                         {stu.full_name}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                      <td className="py-3 px-4 font-mono tabular-nums text-slate-600 whitespace-nowrap">
                         {stu.nisn}
+                      </td>
+                      <td className="py-3 px-4 min-w-[220px]">
+                        <input
+                          type="text"
+                          value={noteMap[stu.id] || ''}
+                          onChange={(e) =>
+                            setNoteMap((prev) => ({
+                              ...prev,
+                              [stu.id]: e.target.value,
+                            }))
+                          }
+                          placeholder={
+                            currentStatus === 'hadir'
+                              ? 'Catatan opsional...'
+                              : 'Tulis alasan sakit / izin / keterangan...'
+                          }
+                          className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex justify-end gap-1.5">
@@ -237,120 +302,421 @@ export function GuruPresensiPage() {
 
 export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
   const { session, students, profiles, classes, attendances } = useEduCore();
+  const now = new Date();
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+  const [selectedDayStr, setSelectedDayStr] = useState<string | null>(null);
 
   const targetStudents = useMemo(() => {
     if (!session) return [];
-    if (mode === 'siswa') {
-      return students.filter((s) => s.profile_id === session.id);
+    const matched =
+      mode === 'siswa'
+        ? students.filter((s) => s.profile_id === session.id)
+        : students.filter((s) => s.guardian_id === session.id);
+
+    return matched.map((s) => {
+      const prof = profiles.find((p) => p.id === s.profile_id);
+      const cls = classes.find((c) => c.id === s.class_id);
+      return {
+        ...s,
+        full_name: prof?.full_name || 'Siswa',
+        class_name: cls?.name || '-',
+      };
+    });
+  }, [students, profiles, classes, session, mode]);
+
+  useEffect(() => {
+    if (targetStudents.length > 0 && !targetStudents.some((s) => s.id === selectedStudentId)) {
+      setSelectedStudentId(targetStudents[0].id);
     }
-    return students.filter((s) => s.guardian_id === session.id);
-  }, [students, session, mode]);
+  }, [targetStudents, selectedStudentId]);
 
-  const targetIds = useMemo(
-    () => new Set(targetStudents.map((s) => s.id)),
-    [targetStudents]
+  const activeStudent =
+    targetStudents.find((s) => s.id === selectedStudentId) || targetStudents[0] || null;
+
+  const studentAttendances = useMemo(() => {
+    if (!activeStudent) return [];
+    return attendances
+      .filter((a) => a.student_id === activeStudent.id)
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [attendances, activeStudent]);
+
+  const monthPrefix = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-`;
+  const monthAttendances = useMemo(
+    () => studentAttendances.filter((a) => a.date.startsWith(monthPrefix)),
+    [studentAttendances, monthPrefix]
   );
 
-  const myAttendances = useMemo(
-    () =>
-      attendances
-        .filter((a) => targetIds.has(a.student_id))
-        .sort((a, b) => b.date.localeCompare(a.date)),
-    [attendances, targetIds]
-  );
+  const monthCounts = useMemo(() => {
+    const hadir = monthAttendances.filter((a) => a.status === 'hadir').length;
+    const sakit = monthAttendances.filter((a) => a.status === 'sakit').length;
+    const izin = monthAttendances.filter((a) => a.status === 'izin').length;
+    const alpha = monthAttendances.filter((a) => a.status === 'alpha').length;
+    const total = hadir + sakit + izin + alpha;
+    const pct = total > 0 ? Math.round((hadir / total) * 100) : 0;
+    return { hadir, sakit, izin, alpha, total, pct };
+  }, [monthAttendances]);
 
-  const counts = useMemo(() => {
-    return {
-      hadir: myAttendances.filter((a) => a.status === 'hadir').length,
-      sakit: myAttendances.filter((a) => a.status === 'sakit').length,
-      izin: myAttendances.filter((a) => a.status === 'izin').length,
-      alpha: myAttendances.filter((a) => a.status === 'alpha').length,
-    };
-  }, [myAttendances]);
+  // Last 3 months statistics (relative to selectedMonth/selectedYear)
+  const threeMonthStats = useMemo(() => {
+    const buckets: Array<{
+      label: string;
+      hadir: number;
+      sakit: number;
+      izin: number;
+      alpha: number;
+      total: number;
+      pct: number;
+    }> = [];
+    for (let offset = 2; offset >= 0; offset -= 1) {
+      const d = new Date(selectedYear, selectedMonth - 1 - offset, 1);
+      const yr = d.getFullYear();
+      const mo = d.getMonth() + 1;
+      const prefix = `${yr}-${String(mo).padStart(2, '0')}-`;
+      const items = studentAttendances.filter((a) => a.date.startsWith(prefix));
+      const hadir = items.filter((a) => a.status === 'hadir').length;
+      const sakit = items.filter((a) => a.status === 'sakit').length;
+      const izin = items.filter((a) => a.status === 'izin').length;
+      const alpha = items.filter((a) => a.status === 'alpha').length;
+      const total = hadir + sakit + izin + alpha;
+      buckets.push({
+        label: `${MONTH_NAMES_ID[mo - 1]} ${yr}`,
+        hadir,
+        sakit,
+        izin,
+        alpha,
+        total,
+        pct: total > 0 ? Math.round((hadir / total) * 100) : 0,
+      });
+    }
+    return buckets;
+  }, [selectedYear, selectedMonth, studentAttendances]);
+
+  const calendarCells = useMemo(() => {
+    const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+    const firstDayJs = new Date(selectedYear, selectedMonth - 1, 1).getDay(); // 0=Sun..6=Sat
+    const leadingEmpty = (firstDayJs + 6) % 7; // Mon=0..Sun=6
+    const attByDate = new Map<string, Attendance>();
+    for (const att of monthAttendances) {
+      attByDate.set(att.date, att);
+    }
+
+    const cells: Array<{
+      key: string;
+      day: number | null;
+      dateStr: string | null;
+      record: Attendance | null;
+    }> = [];
+
+    for (let i = 0; i < leadingEmpty; i += 1) {
+      cells.push({ key: `empty-${i}`, day: null, dateStr: null, record: null });
+    }
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      const dateStr = `${monthPrefix}${String(d).padStart(2, '0')}`;
+      cells.push({
+        key: dateStr,
+        day: d,
+        dateStr,
+        record: attByDate.get(dateStr) || null,
+      });
+    }
+    return cells;
+  }, [selectedYear, selectedMonth, monthPrefix, monthAttendances]);
+
+  const shiftMonth = (delta: number) => {
+    const d = new Date(selectedYear, selectedMonth - 1 + delta, 1);
+    setSelectedYear(d.getFullYear());
+    setSelectedMonth(d.getMonth() + 1);
+    setSelectedDayStr(null);
+  };
+
+  const selectedDayRecord = selectedDayStr
+    ? monthAttendances.find((a) => a.date === selectedDayStr) || null
+    : null;
 
   return (
     <DashboardLayout
       title={mode === 'siswa' ? 'Riwayat Presensi Saya' : 'Riwayat Presensi Anak'}
-      subtitle="Rekap kehadiran harian yang tercatat oleh wali kelas (hanya baca)."
+      subtitle="Kalender kehadiran bulanan, statistik 3 bulan terakhir, dan catatan wali kelas."
     >
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+      {/* Header Controls: Child selector + Month navigator */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          {mode === 'wali' && targetStudents.length > 1 ? (
+            <select
+              value={activeStudent?.id || ''}
+              onChange={(e) => setSelectedStudentId(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              {targetStudents.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.full_name} ({s.class_name})
+                </option>
+              ))}
+            </select>
+          ) : activeStudent ? (
+            <div className="text-sm">
+              <span className="font-semibold text-slate-900">{activeStudent.full_name}</span>
+              <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
+              <span className="text-slate-600">Kelas {activeStudent.class_name}</span>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => shiftMonth(-1)}
+            className="p-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            aria-label="Bulan sebelumnya"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900 min-w-[155px] justify-center">
+            <CalendarDays className="h-3.5 w-3.5 text-indigo-600" />
+            <span>
+              {MONTH_NAMES_ID[selectedMonth - 1]} {selectedYear}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => shiftMonth(1)}
+            className="p-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            aria-label="Bulan berikutnya"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Bulan Berjalan Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-6">
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500">Kehadiran Bulan Ini</p>
+          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-slate-900">
+            {monthCounts.pct}%
+          </p>
+        </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <p className="text-xs font-medium text-slate-500">Hadir</p>
           <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-emerald-700">
-            {counts.hadir}
+            {monthCounts.hadir}
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <p className="text-xs font-medium text-slate-500">Sakit</p>
           <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-amber-700">
-            {counts.sakit}
+            {monthCounts.sakit}
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <p className="text-xs font-medium text-slate-500">Izin</p>
           <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-indigo-700">
-            {counts.izin}
+            {monthCounts.izin}
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <p className="text-xs font-medium text-slate-500">Alpha</p>
           <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-red-700">
-            {counts.alpha}
+            {monthCounts.alpha}
           </p>
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
-              <th className="py-3 px-4">Tanggal</th>
-              {mode === 'wali' && <th className="py-3 px-4">Nama Siswa</th>}
-              <th className="py-3 px-4">Kelas</th>
-              <th className="py-3 px-4">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200 text-sm">
-            {myAttendances.length === 0 ? (
-              <tr>
-                <td colSpan={mode === 'wali' ? 4 : 3} className="py-10 px-4 text-center text-slate-500">
-                  Belum ada catatan presensi yang tersimpan.
-                </td>
-              </tr>
-            ) : (
-              myAttendances.map((att) => {
-                const stu = targetStudents.find((s) => s.id === att.student_id);
-                const prof = profiles.find((p) => p.id === stu?.profile_id);
-                const cls = classes.find((c) => c.id === att.class_id);
-                const statusColor =
-                  att.status === 'hadir'
-                    ? 'text-emerald-700'
-                    : att.status === 'alpha'
-                      ? 'text-red-700'
-                      : att.status === 'sakit'
-                        ? 'text-amber-700'
-                        : 'text-indigo-700';
+      {/* Kalender Bulanan + Ringkasan 3 Bulan Terakhir */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6 items-start">
+        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Kalender Kehadiran — {MONTH_NAMES_ID[selectedMonth - 1]} {selectedYear}
+            </h2>
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium">
+              <span className="text-emerald-700">■ Hadir</span>
+              <span className="text-amber-700">■ Sakit</span>
+              <span className="text-indigo-700">■ Izin</span>
+              <span className="text-red-700">■ Alpha</span>
+            </div>
+          </div>
 
-                return (
-                  <tr key={att.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono tabular-nums text-slate-700">
-                      {att.date}
-                    </td>
-                    {mode === 'wali' && (
-                      <td className="py-3 px-4 font-medium text-slate-900">
-                        {prof?.full_name || 'Siswa'}
+          <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-medium text-slate-500 mb-2">
+            {WEEKDAYS_ID.map((w) => (
+              <div key={w} className="py-1">
+                {w}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5">
+            {calendarCells.map((cell) => {
+              if (!cell.day) {
+                return <div key={cell.key} className="h-16 rounded-lg bg-slate-50/60" />;
+              }
+              const st = cell.record?.status;
+              const styleClass =
+                st === 'hadir'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : st === 'sakit'
+                    ? 'border-amber-200 bg-amber-50 text-amber-900'
+                    : st === 'izin'
+                      ? 'border-indigo-200 bg-indigo-50 text-indigo-900'
+                      : st === 'alpha'
+                        ? 'border-red-200 bg-red-50 text-red-900'
+                        : 'border-slate-200 bg-white text-slate-700';
+
+              const isSelected = selectedDayStr === cell.dateStr;
+
+              return (
+                <button
+                  key={cell.key}
+                  type="button"
+                  onClick={() =>
+                    setSelectedDayStr(
+                      isSelected ? null : cell.dateStr
+                    )
+                  }
+                  title={cell.record?.note || undefined}
+                  className={`h-16 p-1.5 rounded-lg border text-left flex flex-col justify-between transition-colors ${styleClass} ${
+                    isSelected ? 'ring-2 ring-indigo-600' : 'hover:border-slate-300'
+                  }`}
+                >
+                  <span className="font-mono tabular-nums text-xs font-semibold">
+                    {cell.day}
+                  </span>
+                  {st ? (
+                    <span className="text-[10px] font-semibold uppercase tracking-wide truncate">
+                      {st}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-slate-400">-</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedDayStr && (
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+              <p className="font-medium text-slate-900 font-mono tabular-nums">
+                Tanggal {selectedDayStr}
+              </p>
+              {selectedDayRecord ? (
+                <p className="mt-1 text-slate-700">
+                  Status: <span className="font-semibold uppercase">{selectedDayRecord.status}</span>
+                  {selectedDayRecord.note
+                    ? ` · Catatan: ${selectedDayRecord.note}`
+                    : ' · Tidak ada catatan tambahan.'}
+                </p>
+              ) : (
+                <p className="mt-1 text-slate-500">
+                  Tidak ada catatan presensi pada tanggal ini.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Statistik 3 Bulan Terakhir */}
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <h2 className="text-sm font-semibold text-slate-900">
+            Statistik 3 Bulan Terakhir
+          </h2>
+          <div className="space-y-3">
+            {threeMonthStats.map((bucket) => (
+              <div
+                key={bucket.label}
+                className="rounded-lg border border-slate-200 p-3 space-y-2"
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-slate-800">{bucket.label}</span>
+                  <span className="font-mono tabular-nums font-semibold text-slate-900">
+                    {bucket.pct}% hadir
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-600 rounded-full transition-all"
+                    style={{ width: `${bucket.pct}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500">
+                  <span>H: {bucket.hadir}</span>
+                  <span>S: {bucket.sakit}</span>
+                  <span>I: {bucket.izin}</span>
+                  <span>A: {bucket.alpha}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Tabel Riwayat Lengkap + Catatan */}
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70">
+          <h2 className="text-xs font-semibold text-slate-700">
+            Daftar Riwayat Presensi & Catatan
+          </h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                <th className="py-3 px-4">Tanggal</th>
+                {mode === 'wali' && <th className="py-3 px-4">Nama Siswa</th>}
+                <th className="py-3 px-4">Kelas</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4">Catatan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 text-sm">
+              {studentAttendances.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={mode === 'wali' ? 5 : 4}
+                    className="py-10 px-4 text-center text-slate-500"
+                  >
+                    Belum ada catatan presensi yang tersimpan.
+                  </td>
+                </tr>
+              ) : (
+                studentAttendances.map((att) => {
+                  const cls = classes.find((c) => c.id === att.class_id);
+                  const statusColor =
+                    att.status === 'hadir'
+                      ? 'text-emerald-700'
+                      : att.status === 'alpha'
+                        ? 'text-red-700'
+                        : att.status === 'sakit'
+                          ? 'text-amber-700'
+                          : 'text-indigo-700';
+
+                  return (
+                    <tr key={att.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                        {att.date}
                       </td>
-                    )}
-                    <td className="py-3 px-4 text-slate-600">{cls?.name || '-'}</td>
-                    <td className={`py-3 px-4 font-medium capitalize ${statusColor}`}>
-                      {att.status}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                      {mode === 'wali' && (
+                        <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">
+                          {activeStudent?.full_name || 'Siswa'}
+                        </td>
+                      )}
+                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                        {cls?.name || '-'}
+                      </td>
+                      <td className={`py-3 px-4 font-medium capitalize ${statusColor}`}>
+                        {att.status}
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 text-xs">
+                        {att.note || '-'}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </DashboardLayout>
   );

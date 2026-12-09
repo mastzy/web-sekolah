@@ -1,27 +1,42 @@
 import type { UserRole } from '../types/educore';
 
+export type NavIconName =
+  | 'Home'
+  | 'Database'
+  | 'Wallet'
+  | 'Wrench'
+  | 'Package'
+  | 'ClipboardCheck'
+  | 'FileCheck2'
+  | 'Ticket'
+  | 'ShieldAlert'
+  | 'BarChart3'
+  | 'Sparkles'
+  | 'Award'
+  | 'Calendar'
+  | 'BookOpen'
+  | 'Megaphone'
+  | 'Library'
+  | 'Trophy'
+  | 'CalendarDays'
+  | 'Settings'
+  | 'UserCheck'
+  | 'FileSpreadsheet'
+  | 'Flag';
+
 export interface RoleNavItem {
   label: string;
   path: string;
-  iconName:
-    | 'Database'
-    | 'Wallet'
-    | 'Wrench'
-    | 'Package'
-    | 'ClipboardCheck'
-    | 'FileCheck2'
-    | 'Ticket'
-    | 'ShieldAlert'
-    | 'BarChart3'
-    | 'Sparkles';
+  iconName: NavIconName;
+  group?: string;
 }
 
 export const ROLE_DASHBOARD_HOME: Record<UserRole, string> = {
   super_admin: '/dashboard/admin',
-  guru: '/dashboard/guru/presensi',
-  guru_bk: '/dashboard/bk/tiket',
-  siswa: '/dashboard/siswa/presensi',
-  wali_murid: '/dashboard/wali/presensi',
+  guru: '/dashboard/guru',
+  guru_bk: '/dashboard/bk',
+  siswa: '/dashboard/siswa',
+  wali_murid: '/dashboard/wali',
   kepala_sekolah: '/dashboard/kepsek',
 };
 
@@ -45,35 +60,77 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 export const ROLE_MENUS: Record<UserRole, RoleNavItem[]> = {
   super_admin: [
-    { label: 'Master Data', path: '/dashboard/admin', iconName: 'Database' },
-    { label: 'Keuangan', path: '/dashboard/admin/keuangan', iconName: 'Wallet' },
-    { label: 'Tiket Sarpras', path: '/dashboard/admin/tiket-sarpras', iconName: 'Wrench' },
-    { label: 'Aset', path: '/dashboard/admin/aset', iconName: 'Package' },
+    { label: 'Ringkasan', path: '/dashboard/admin', iconName: 'Home', group: 'Utama' },
+    { label: 'Master Data', path: '/dashboard/admin/master', iconName: 'Database', group: 'Utama' },
+    { label: 'Jadwal Pelajaran', path: '/dashboard/admin/jadwal', iconName: 'Calendar', group: 'Akademik' },
+    { label: 'Kalender Akademik', path: '/dashboard/admin/kalender', iconName: 'CalendarDays', group: 'Akademik' },
+    { label: 'Perpustakaan', path: '/dashboard/admin/perpustakaan', iconName: 'Library', group: 'Akademik' },
+    { label: 'Ekstrakurikuler', path: '/dashboard/admin/ekstrakurikuler', iconName: 'Trophy', group: 'Kesiswaan' },
+    { label: 'Disiplin & Prestasi', path: '/dashboard/admin/disiplin', iconName: 'Flag', group: 'Kesiswaan' },
+    { label: 'Keuangan SPP', path: '/dashboard/admin/keuangan', iconName: 'Wallet', group: 'Operasional' },
+    { label: 'Kehadiran Guru', path: '/dashboard/admin/kehadiran-guru', iconName: 'UserCheck', group: 'Operasional' },
+    { label: 'Tiket Sarpras', path: '/dashboard/admin/tiket-sarpras', iconName: 'Wrench', group: 'Operasional' },
+    { label: 'Aset Sarpras', path: '/dashboard/admin/aset', iconName: 'Package', group: 'Operasional' },
+    { label: 'Laporan Terpadu', path: '/dashboard/admin/laporan', iconName: 'FileSpreadsheet', group: 'Operasional' },
+    { label: 'Pengumuman', path: '/dashboard/admin/pengumuman', iconName: 'Megaphone', group: 'Sistem' },
+    { label: 'Pengaturan Sekolah', path: '/dashboard/admin/pengaturan', iconName: 'Settings', group: 'Sistem' },
   ],
   guru: [
-    { label: 'Presensi', path: '/dashboard/guru/presensi', iconName: 'ClipboardCheck' },
-    { label: 'CBT', path: '/dashboard/guru/cbt', iconName: 'FileCheck2' },
-    { label: 'Tiket Saya', path: '/dashboard/guru/tiket', iconName: 'Ticket' },
+    { label: 'Ringkasan', path: '/dashboard/guru', iconName: 'Home', group: 'Utama' },
+    { label: 'Check-In Harian', path: '/dashboard/guru/kehadiran', iconName: 'UserCheck', group: 'Utama' },
+    { label: 'Jadwal Mengajar', path: '/dashboard/guru/jadwal', iconName: 'Calendar', group: 'Utama' },
+    { label: 'Presensi Kelas', path: '/dashboard/guru/presensi', iconName: 'ClipboardCheck', group: 'Pembelajaran' },
+    { label: 'Materi & Tugas', path: '/dashboard/guru/materi', iconName: 'BookOpen', group: 'Pembelajaran' },
+    { label: 'Penilaian', path: '/dashboard/guru/nilai', iconName: 'Award', group: 'Pembelajaran' },
+    { label: 'Ujian CBT', path: '/dashboard/guru/cbt', iconName: 'FileCheck2', group: 'Pembelajaran' },
+    { label: 'Ekstrakurikuler', path: '/dashboard/guru/ekstrakurikuler', iconName: 'Trophy', group: 'Pembinaan' },
+    { label: 'Perpustakaan', path: '/dashboard/guru/perpustakaan', iconName: 'Library', group: 'Layanan' },
+    { label: 'Kalender Akademik', path: '/dashboard/guru/kalender', iconName: 'CalendarDays', group: 'Layanan' },
+    { label: 'Tiket Saya', path: '/dashboard/guru/tiket', iconName: 'Ticket', group: 'Layanan' },
   ],
   guru_bk: [
-    { label: 'Tiket Konseling', path: '/dashboard/bk/tiket', iconName: 'ShieldAlert' },
+    { label: 'Ringkasan', path: '/dashboard/bk', iconName: 'Home', group: 'Utama' },
+    { label: 'Tiket Konseling', path: '/dashboard/bk/tiket', iconName: 'ShieldAlert', group: 'Konseling' },
+    { label: 'Disiplin & Prestasi', path: '/dashboard/bk/disiplin', iconName: 'Flag', group: 'Pembinaan' },
+    { label: 'Kalender Akademik', path: '/dashboard/bk/kalender', iconName: 'CalendarDays', group: 'Informasi' },
   ],
   siswa: [
-    { label: 'Presensi Saya', path: '/dashboard/siswa/presensi', iconName: 'ClipboardCheck' },
-    { label: 'CBT', path: '/dashboard/siswa/cbt', iconName: 'FileCheck2' },
-    { label: 'Ajukan Tiket', path: '/dashboard/siswa/tiket', iconName: 'Ticket' },
+    { label: 'Ringkasan', path: '/dashboard/siswa', iconName: 'Home', group: 'Utama' },
+    { label: 'Jadwal Kelas', path: '/dashboard/siswa/jadwal', iconName: 'Calendar', group: 'Utama' },
+    { label: 'Presensi Saya', path: '/dashboard/siswa/presensi', iconName: 'ClipboardCheck', group: 'Akademik' },
+    { label: 'Materi & Tugas', path: '/dashboard/siswa/materi', iconName: 'BookOpen', group: 'Akademik' },
+    { label: 'Rapor Sementara', path: '/dashboard/siswa/rapor', iconName: 'Award', group: 'Akademik' },
+    { label: 'Ujian CBT', path: '/dashboard/siswa/cbt', iconName: 'FileCheck2', group: 'Akademik' },
+    { label: 'Perpustakaan', path: '/dashboard/siswa/perpustakaan', iconName: 'Library', group: 'Kesiswaan' },
+    { label: 'Ekstrakurikuler', path: '/dashboard/siswa/ekstrakurikuler', iconName: 'Trophy', group: 'Kesiswaan' },
+    { label: 'Catatan & Prestasi', path: '/dashboard/siswa/disiplin', iconName: 'Flag', group: 'Kesiswaan' },
+    { label: 'Kalender Akademik', path: '/dashboard/siswa/kalender', iconName: 'CalendarDays', group: 'Layanan' },
+    { label: 'Ajukan Tiket', path: '/dashboard/siswa/tiket', iconName: 'Ticket', group: 'Layanan' },
   ],
   wali_murid: [
-    { label: 'Presensi Anak', path: '/dashboard/wali/presensi', iconName: 'ClipboardCheck' },
-    { label: 'Tagihan SPP', path: '/dashboard/wali/tagihan', iconName: 'Wallet' },
+    { label: 'Ringkasan', path: '/dashboard/wali', iconName: 'Home', group: 'Utama' },
+    { label: 'Jadwal Anak', path: '/dashboard/wali/jadwal', iconName: 'Calendar', group: 'Pemantauan' },
+    { label: 'Presensi Anak', path: '/dashboard/wali/presensi', iconName: 'ClipboardCheck', group: 'Pemantauan' },
+    { label: 'Materi & Tugas', path: '/dashboard/wali/materi', iconName: 'BookOpen', group: 'Pemantauan' },
+    { label: 'Rapor Anak', path: '/dashboard/wali/rapor', iconName: 'Award', group: 'Pemantauan' },
+    { label: 'Disiplin & Prestasi', path: '/dashboard/wali/disiplin', iconName: 'Flag', group: 'Pemantauan' },
+    { label: 'Tagihan SPP', path: '/dashboard/wali/tagihan', iconName: 'Wallet', group: 'Keuangan & Info' },
+    { label: 'Perpustakaan', path: '/dashboard/wali/perpustakaan', iconName: 'Library', group: 'Keuangan & Info' },
+    { label: 'Kalender Akademik', path: '/dashboard/wali/kalender', iconName: 'CalendarDays', group: 'Keuangan & Info' },
   ],
   kepala_sekolah: [
-    { label: 'KPI', path: '/dashboard/kepsek', iconName: 'BarChart3' },
-    { label: 'AI Briefing', path: '/dashboard/kepsek/briefing', iconName: 'Sparkles' },
+    { label: 'KPI & Ringkasan', path: '/dashboard/kepsek', iconName: 'BarChart3', group: 'Eksekutif' },
+    { label: 'AI Briefing', path: '/dashboard/kepsek/briefing', iconName: 'Sparkles', group: 'Eksekutif' },
+    { label: 'Laporan Terpadu', path: '/dashboard/kepsek/laporan', iconName: 'FileSpreadsheet', group: 'Eksekutif' },
+    { label: 'Kehadiran Guru', path: '/dashboard/kepsek/kehadiran-guru', iconName: 'UserCheck', group: 'Monitoring' },
+    { label: 'Disiplin & Prestasi', path: '/dashboard/kepsek/disiplin', iconName: 'Flag', group: 'Monitoring' },
+    { label: 'Kalender Akademik', path: '/dashboard/kepsek/kalender', iconName: 'CalendarDays', group: 'Informasi' },
+    { label: 'Pengumuman', path: '/dashboard/kepsek/pengumuman', iconName: 'Megaphone', group: 'Informasi' },
   ],
 };
 
 export function isRouteAllowedForRole(pathname: string, role: UserRole): boolean {
+  if (pathname === '/pengumuman') return true;
   const prefixes = ROLE_ALLOWED_PREFIXES[role] || [];
   return prefixes.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)

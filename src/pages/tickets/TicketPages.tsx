@@ -1,10 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Paperclip, Send, ShieldAlert, Sparkles } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  Lock,
+  MessageSquare,
+  Paperclip,
+  Search,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  XCircle,
+} from 'lucide-react';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { TurnstileWidget } from '../../components/TurnstileWidget';
+import { EmptyState } from '../../components/UiStates';
 import { useEduCore } from '../../context/EduCoreContext';
 import type {
   ServiceTicket,
+  ServiceTicketReply,
   TicketStatus,
   TicketType,
   TicketUrgency,
@@ -55,19 +68,277 @@ const URGENCY_RANK: Record<TicketUrgency, number> = {
   normal: 2,
 };
 
-function getUrgencyClass(urgency: TicketUrgency): string {
+function getUrgencyBadge(urgency: TicketUrgency): { label: string; className: string } {
   switch (urgency) {
     case 'darurat':
-      return 'text-red-700 font-semibold';
+      return {
+        label: 'DARURAT',
+        className: 'bg-red-50 text-red-700 border-red-200 font-semibold',
+      };
     case 'penting':
-      return 'text-amber-700 font-semibold';
+      return {
+        label: 'PENTING',
+        className: 'bg-amber-50 text-amber-700 border-amber-200 font-semibold',
+      };
     default:
-      return 'text-slate-700 font-medium';
+      return {
+        label: 'NORMAL',
+        className: 'bg-slate-100 text-slate-700 border-slate-200 font-medium',
+      };
   }
 }
 
+function TicketStatusTimeline({
+  status,
+  createdAt,
+  updatedAt,
+}: {
+  status: TicketStatus;
+  createdAt: string;
+  updatedAt: string;
+}) {
+  const steps: Array<{ key: TicketStatus; label: string }> = [
+    { key: 'open', label: 'Masuk (Open)' },
+    { key: 'in_progress', label: 'Diproses' },
+    {
+      key: status === 'rejected' ? 'rejected' : status === 'closed' ? 'closed' : 'resolved',
+      label:
+        status === 'rejected'
+          ? 'Ditolak'
+          : status === 'closed'
+            ? 'Ditutup (Closed)'
+            : 'Selesai (Resolved)',
+    },
+  ];
+
+  const activeIndex =
+    status === 'open'
+      ? 0
+      : status === 'in_progress'
+        ? 1
+        : 2;
+
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+      <div className="flex items-center justify-between text-[11px] text-slate-500 mb-2.5">
+        <span className="font-medium text-slate-700">Timeline Penanganan</span>
+        <span className="font-mono tabular-nums">
+          Dibuat {new Date(createdAt).toLocaleDateString('id-ID')} · Diperbarui{' '}
+          {new Date(updatedAt).toLocaleDateString('id-ID')}
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {steps.map((step, idx) => {
+          const isReached = idx <= activeIndex;
+          const isRejectedStep = idx === 2 && status === 'rejected';
+          return (
+            <div
+              key={step.key}
+              className={`rounded-md border px-2.5 py-2 flex items-center gap-1.5 text-xs ${
+                isRejectedStep
+                  ? 'border-red-200 bg-red-50 text-red-700 font-medium'
+                  : isReached
+                    ? 'border-indigo-200 bg-indigo-50 text-indigo-800 font-medium'
+                    : 'border-slate-200 bg-white text-slate-400'
+              }`}
+            >
+              {isRejectedStep ? (
+                <XCircle className="h-3.5 w-3.5 shrink-0" />
+              ) : isReached ? (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Clock className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span className="truncate">{step.label}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TicketRepliesThread({
+  ticket,
+  canWriteInternal,
+}: {
+  ticket: ServiceTicket;
+  canWriteInternal: boolean;
+}) {
+  const {
+    session,
+    profiles,
+    ticketReplies,
+    getAuthHeaders,
+    addTicketReply,
+    notify,
+  } = useEduCore();
+
+  const [fetchedReplies, setFetchedReplies] = useState<ServiceTicketReply[] | null>(null);
+  const [loadingReplies, setLoadingReplies] = useState(false);
+  const [message, setMessage] = useState('');
+  const [isInternal, setIsInternal] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setFetchedReplies(null);
+    if (!session || session.isDemo) return;
+    setLoadingReplies(true);
+    fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/replies`, {
+      headers: getAuthHeaders(),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (active && Array.isArray(json?.data)) {
+          setFetchedReplies(json.data as ServiceTicketReply[]);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingReplies(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [ticket.id, session, getAuthHeaders]);
+
+  const visibleReplies = useMemo(() => {
+    const base =
+      session?.isDemo || fetchedReplies === null
+        ? ticketReplies.filter((r) => r.ticket_id === ticket.id)
+        : fetchedReplies;
+    return base
+      .filter((r) => (canWriteInternal ? true : !r.is_internal))
+      .sort(
+        (a, b) =>
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      );
+  }, [session?.isDemo, fetchedReplies, ticketReplies, ticket.id, canWriteInternal]);
+
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    setSending(true);
+    try {
+      const created = await addTicketReply({
+        ticketId: ticket.id,
+        message: trimmed,
+        is_internal: canWriteInternal ? isInternal : false,
+      });
+      setFetchedReplies((prev) => (prev ? [...prev, created] : null));
+      setMessage('');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Gagal mengirim balasan.', 'error');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="pt-5 border-t border-slate-200 space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
+          <MessageSquare className="h-4 w-4 text-indigo-600" />
+          <span>Thread Tindak Lanjut & Balasan ({visibleReplies.length})</span>
+        </div>
+        {loadingReplies && (
+          <span className="text-[11px] text-slate-400">Memuat balasan...</span>
+        )}
+      </div>
+
+      {visibleReplies.length === 0 ? (
+        <p className="text-xs text-slate-500 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center">
+          Belum ada balasan pada tiket ini.
+        </p>
+      ) : (
+        <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+          {visibleReplies.map((reply) => {
+            const author = reply.author_id
+              ? profiles.find((p) => p.id === reply.author_id)
+              : null;
+            return (
+              <div
+                key={reply.id}
+                className={`rounded-lg border p-3 text-xs ${
+                  reply.is_internal
+                    ? 'border-amber-200 bg-amber-50/70'
+                    : 'border-slate-200 bg-slate-50/50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-900">
+                      {author?.full_name ||
+                        (reply.author_id === session?.id ? session?.full_name : 'Petugas')}
+                    </span>
+                    {reply.is_internal && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-medium">
+                        <Lock className="h-2.5 w-2.5" />
+                        <span>Catatan Internal</span>
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[10px] text-slate-400">
+                    {new Date(reply.created_at).toLocaleString('id-ID')}
+                  </span>
+                </div>
+                <p className="text-slate-700 whitespace-pre-line leading-relaxed">
+                  {reply.message}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <form onSubmit={handleSendReply} className="space-y-2.5">
+        <textarea
+          rows={2}
+          required
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder={
+            canWriteInternal && isInternal
+              ? 'Tulis catatan internal (hanya terlihat oleh petugas berwenang)...'
+              : 'Tulis balasan atau pembaruan untuk tiket ini...'
+          }
+          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {canWriteInternal ? (
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isInternal}
+                onChange={(e) => setIsInternal(e.target.checked)}
+                className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+              />
+              <span>Simpan sebagai Catatan Internal (privat petugas)</span>
+            </label>
+          ) : (
+            <span className="text-[11px] text-slate-500">
+              Balasan dapat dibaca oleh petugas penanggung jawab tiket.
+            </span>
+          )}
+
+          <button
+            type="submit"
+            disabled={sending || !message.trim()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <Send className="h-3.5 w-3.5" />
+            <span>{sending ? 'Mengirim...' : 'Kirim Balasan'}</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export function SubmitTicketPage() {
-  const { session, tickets, submitServiceTicket, notify } = useEduCore();
+  const { session, tickets, ticketReplies, submitServiceTicket, notify } = useEduCore();
 
   const [ticketType, setTicketType] = useState<TicketType>('sarpras');
   const [title, setTitle] = useState('');
@@ -77,6 +348,7 @@ export function SubmitTicketPage() {
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [selectedMyTicketId, setSelectedMyTicketId] = useState<string>('');
 
   const handleTurnstile = useCallback((token: string) => {
     setTurnstileToken(token);
@@ -87,6 +359,9 @@ export function SubmitTicketPage() {
     return tickets.filter((t) => t.submitted_by === session.id);
   }, [tickets, session]);
 
+  const activeTicket =
+    myTickets.find((t) => t.id === selectedMyTicketId) || myTickets[0] || null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (ticketType === 'konseling' && isAnonymous && !turnstileToken) {
@@ -96,7 +371,7 @@ export function SubmitTicketPage() {
 
     setSubmitting(true);
     try {
-      await submitServiceTicket({
+      const created = await submitServiceTicket({
         ticket_type: ticketType,
         title: title.trim(),
         description: description.trim(),
@@ -108,6 +383,9 @@ export function SubmitTicketPage() {
       setDescription('');
       setAttachmentFile(null);
       setTurnstileReset((n) => n + 1);
+      if (!created.is_anonymous) {
+        setSelectedMyTicketId(created.id);
+      }
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Gagal mengirim tiket.', 'error');
     } finally {
@@ -246,40 +524,92 @@ export function SubmitTicketPage() {
           </button>
         </form>
 
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 mb-4">
-            Riwayat Tiket Saya ({myTickets.length})
-          </h2>
-          {myTickets.length === 0 ? (
-            <p className="text-sm text-slate-500 py-8 text-center">
-              Belum ada tiket non-anonim yang dikirim dari akun ini.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-200">
-              {myTickets.map((t) => (
-                <div key={t.id} className="py-4 first:pt-0 last:pb-0">
-                  <div className="flex items-center justify-between gap-4">
-                    <p className="font-medium text-sm text-slate-900">{t.title}</p>
-                    <span className={`text-xs uppercase ${getUrgencyClass(t.urgency)}`}>
-                      {t.urgency}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500 capitalize">
-                    {t.ticket_type} · Status: {t.status.replace('_', ' ')} ·{' '}
-                    {new Date(t.created_at).toLocaleDateString('id-ID')}
-                  </p>
-                  {t.ai_summary && (
-                    <p className="mt-2 text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-2 border border-slate-100">
-                      Ringkasan Triase: {t.ai_summary}
-                    </p>
-                  )}
-                  {t.rejection_reason && (
-                    <p className="mt-2 text-xs text-red-700">
-                      Alasan Penolakan: {t.rejection_reason}
-                    </p>
-                  )}
+        <div className="lg:col-span-7 space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-6">
+            <h2 className="text-base font-semibold text-slate-900 mb-4">
+              Riwayat Tiket Saya ({myTickets.length})
+            </h2>
+            {myTickets.length === 0 ? (
+              <EmptyState
+                title="Belum ada tiket non-anonim"
+                description="Tiket sarpras, peminjaman, atau konseling non-anonim yang Anda kirim akan muncul di sini beserta status dan balasannya."
+              />
+            ) : (
+              <div className="divide-y divide-slate-200">
+                {myTickets.map((t) => {
+                  const badge = getUrgencyBadge(t.urgency);
+                  const publicRepliesCount = ticketReplies.filter(
+                    (r) => r.ticket_id === t.id && !r.is_internal
+                  ).length;
+                  const isSelected = activeTicket?.id === t.id;
+
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setSelectedMyTicketId(t.id)}
+                      className={`w-full text-left py-3.5 px-3 -mx-3 rounded-lg transition-colors ${
+                        isSelected ? 'bg-indigo-50/70' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-4">
+                        <p className="font-medium text-sm text-slate-900">{t.title}</p>
+                        <span
+                          className={`px-2 py-0.5 rounded border text-[10px] ${badge.className}`}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500 capitalize">
+                        {t.ticket_type} · Status: {t.status.replace('_', ' ')} ·{' '}
+                        {new Date(t.created_at).toLocaleDateString('id-ID')}
+                        {publicRepliesCount > 0 ? ` · ${publicRepliesCount} balasan` : ''}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {activeTicket && (
+            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+              <div>
+                <span className="text-xs font-medium text-indigo-600 capitalize">
+                  {activeTicket.ticket_type}
+                </span>
+                <h3 className="text-base font-semibold text-slate-900 mt-0.5">
+                  {activeTicket.title}
+                </h3>
+                <p className="mt-2 text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+                  {activeTicket.description}
+                </p>
+              </div>
+
+              <TicketStatusTimeline
+                status={activeTicket.status}
+                createdAt={activeTicket.created_at}
+                updatedAt={activeTicket.updated_at}
+              />
+
+              {activeTicket.ai_summary && (
+                <p className="text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-2 border border-slate-100">
+                  Ringkasan Triase: {activeTicket.ai_summary}
+                </p>
+              )}
+
+              {activeTicket.rejection_reason && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  Alasan Penolakan: {activeTicket.rejection_reason}
                 </div>
-              ))}
+              )}
+
+              {!activeTicket.is_anonymous && (
+                <TicketRepliesThread
+                  ticket={activeTicket}
+                  canWriteInternal={false}
+                />
+              )}
             </div>
           )}
         </div>
@@ -298,13 +628,29 @@ export function BkTiketPage() {
     notify,
   } = useEduCore();
 
-  const counselingTickets = useMemo(
-    () =>
-      tickets
-        .filter((t) => t.ticket_type === 'konseling')
-        .sort((a, b) => URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency]),
-    [tickets]
-  );
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | TicketStatus>('all');
+
+  const counselingTickets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return tickets
+      .filter((t) => {
+        if (t.ticket_type !== 'konseling') return false;
+        if (statusFilter !== 'all' && t.status !== statusFilter) return false;
+        if (q) {
+          const submitter = t.submitted_by
+            ? profiles.find((p) => p.id === t.submitted_by)?.full_name || ''
+            : '';
+          const match =
+            t.title.toLowerCase().includes(q) ||
+            t.description.toLowerCase().includes(q) ||
+            submitter.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency]);
+  }, [tickets, profiles, searchQuery, statusFilter]);
 
   const [selectedId, setSelectedId] = useState<string>(
     counselingTickets[0]?.id || ''
@@ -366,18 +712,47 @@ export function BkTiketPage() {
       title="Tiket Konseling BK"
       subtitle="Terurut otomatis dari urgensi tertinggi (Darurat → Penting → Normal). Catatan internal bersifat privat khusus Guru BK."
     >
+      {/* Search & Status Filter */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari judul, deskripsi, atau pelapor..."
+            className="w-full rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as 'all' | TicketStatus)}
+          aria-label="Filter status tiket konseling"
+          className="rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        >
+          <option value="all">Semua Status</option>
+          <option value="open">Open</option>
+          <option value="in_progress">In Progress</option>
+          <option value="resolved">Resolved</option>
+          <option value="rejected">Rejected</option>
+          <option value="closed">Closed</option>
+        </select>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl divide-y divide-slate-200 overflow-hidden">
           {counselingTickets.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">
-              Belum ada tiket konseling masuk.
-            </div>
+            <EmptyState
+              title="Tidak ada tiket konseling"
+              description="Belum ada laporan konseling yang cocok dengan filter atau pencarian saat ini."
+            />
           ) : (
             counselingTickets.map((t) => {
               const submitter = t.submitted_by
                 ? profiles.find((p) => p.id === t.submitted_by)?.full_name
                 : null;
               const isSelected = selected?.id === t.id;
+              const badge = getUrgencyBadge(t.urgency);
 
               return (
                 <button
@@ -389,14 +764,16 @@ export function BkTiketPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className={`text-xs uppercase ${getUrgencyClass(t.urgency)}`}>
-                      {t.urgency}
+                    <span
+                      className={`px-2 py-0.5 rounded border text-[10px] ${badge.className}`}
+                    >
+                      {badge.label}
                     </span>
                     <span className="text-xs text-slate-500 capitalize">
                       {t.status.replace('_', ' ')}
                     </span>
                   </div>
-                  <p className="mt-1 font-medium text-sm text-slate-900">
+                  <p className="mt-1.5 font-medium text-sm text-slate-900">
                     {t.title}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
@@ -417,133 +794,146 @@ export function BkTiketPage() {
               Pilih tiket konseling di sebelah kiri untuk meninjau detail.
             </div>
           ) : (
-            <form
-              onSubmit={handleSave}
-              className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
-            >
-              <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-900">
-                    {selected.title}
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {selected.is_anonymous
-                      ? 'Pengirim Anonim (submitted_by = null)'
-                      : profiles.find((p) => p.id === selected.submitted_by)
-                          ?.full_name || 'Pengguna'}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <span className={`text-xs uppercase ${getUrgencyClass(selected.urgency)}`}>
-                    {selected.urgency}
-                  </span>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    {selected.ai_fallback_used ? 'Rule-Based Fallback' : 'Gemini AI Triage'}
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium text-slate-500 mb-1">
-                  Isi Laporan
-                </p>
-                <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">
-                  {selected.description}
-                </p>
-              </div>
-
-              {selected.ai_summary && (
-                <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3.5">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-indigo-800 mb-1">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>Ringkasan Triase Objektif</span>
+            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+              <form onSubmit={handleSave} className="space-y-5">
+                <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-900">
+                      {selected.title}
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {selected.is_anonymous
+                        ? 'Pengirim Anonim (submitted_by = null)'
+                        : profiles.find((p) => p.id === selected.submitted_by)
+                            ?.full_name || 'Pengguna'}
+                    </p>
                   </div>
-                  <p className="text-xs text-indigo-950 leading-relaxed">
-                    {selected.ai_summary}
+                  <div className="text-right">
+                    <span
+                      className={`inline-block px-2 py-0.5 rounded border text-[11px] ${
+                        getUrgencyBadge(selected.urgency).className
+                      }`}
+                    >
+                      {getUrgencyBadge(selected.urgency).label}
+                    </span>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {selected.ai_fallback_used
+                        ? 'Rule-Based Fallback'
+                        : 'Gemini AI Triage'}
+                    </p>
+                  </div>
+                </div>
+
+                <TicketStatusTimeline
+                  status={selected.status}
+                  createdAt={selected.created_at}
+                  updatedAt={selected.updated_at}
+                />
+
+                <div>
+                  <p className="text-xs font-medium text-slate-500 mb-1">
+                    Isi Laporan
+                  </p>
+                  <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">
+                    {selected.description}
                   </p>
                 </div>
-              )}
 
-              {ticketAttachments[selected.id] && (
-                <TicketAttachmentViewer
-                  objectKey={ticketAttachments[selected.id]}
-                  getAuthHeaders={getAuthHeaders}
-                />
-              )}
+                {selected.ai_summary && (
+                  <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-indigo-800 mb-1">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Ringkasan Triase Objektif</span>
+                    </div>
+                    <p className="text-xs text-indigo-950 leading-relaxed">
+                      {selected.ai_summary}
+                    </p>
+                  </div>
+                )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Urgensi (Manual Override)
-                  </label>
-                  <select
-                    value={urgency}
-                    onChange={(e) => setUrgency(e.target.value as TicketUrgency)}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="darurat">Darurat</option>
-                    <option value="penting">Penting</option>
-                    <option value="normal">Normal</option>
-                  </select>
+                {ticketAttachments[selected.id] && (
+                  <TicketAttachmentViewer
+                    objectKey={ticketAttachments[selected.id]}
+                    getAuthHeaders={getAuthHeaders}
+                  />
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Urgensi (Manual Override)
+                    </label>
+                    <select
+                      value={urgency}
+                      onChange={(e) => setUrgency(e.target.value as TicketUrgency)}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="darurat">Darurat</option>
+                      <option value="penting">Penting</option>
+                      <option value="normal">Normal</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Status Penanganan
+                    </label>
+                    <select
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value as TicketStatus)}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="open">Open</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="resolved">Resolved</option>
+                      <option value="rejected">Rejected</option>
+                      <option value="closed">Closed</option>
+                    </select>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Status Penanganan
-                  </label>
-                  <select
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value as TicketStatus)}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="open">Open</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="resolved">Resolved</option>
-                    <option value="rejected">Rejected</option>
-                    <option value="closed">Closed</option>
-                  </select>
-                </div>
-              </div>
 
-              <div>
-                <div className="flex items-center gap-1.5 mb-1">
-                  <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-                  <label className="text-xs font-medium text-slate-700">
-                    Catatan Internal Privat (Hanya Terlihat oleh Guru BK)
-                  </label>
-                </div>
-                <textarea
-                  rows={3}
-                  value={internalNote}
-                  onChange={(e) => setInternalNote(e.target.value)}
-                  placeholder="Catatan asesmen konselor BK..."
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              {status === 'rejected' && (
                 <div>
-                  <label className="block text-xs font-medium text-red-700 mb-1">
-                    Alasan Penolakan (Wajib)
-                  </label>
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
+                    <label className="text-xs font-medium text-slate-700">
+                      Catatan Internal Privat (Hanya Terlihat oleh Guru BK)
+                    </label>
+                  </div>
                   <textarea
-                    rows={2}
-                    required
-                    value={rejectionReason}
-                    onChange={(e) => setRejectionReason(e.target.value)}
-                    placeholder="Jelaskan alasan penolakan tiket..."
-                    className="w-full rounded-lg border border-red-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                    rows={3}
+                    value={internalNote}
+                    onChange={(e) => setInternalNote(e.target.value)}
+                    placeholder="Catatan asesmen konselor BK..."
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
-              )}
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60"
-              >
-                {saving ? 'Menyimpan...' : 'Simpan Tindak Lanjut BK'}
-              </button>
-            </form>
+                {status === 'rejected' && (
+                  <div>
+                    <label className="block text-xs font-medium text-red-700 mb-1">
+                      Alasan Penolakan (Wajib)
+                    </label>
+                    <textarea
+                      rows={2}
+                      required
+                      value={rejectionReason}
+                      onChange={(e) => setRejectionReason(e.target.value)}
+                      placeholder="Jelaskan alasan penolakan tiket..."
+                      className="w-full rounded-lg border border-red-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  {saving ? 'Menyimpan...' : 'Simpan Tindak Lanjut BK'}
+                </button>
+              </form>
+
+              <TicketRepliesThread ticket={selected} canWriteInternal={true} />
+            </div>
           )}
         </div>
       </div>
@@ -561,16 +951,32 @@ export function AdminTiketSarprasPage() {
     notify,
   } = useEduCore();
 
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | TicketStatus>('all');
+
   // Strictly sarpras & peminjaman only (never konseling)
-  const facilityTickets = useMemo(
-    () =>
-      tickets
-        .filter(
-          (t) => t.ticket_type === 'sarpras' || t.ticket_type === 'peminjaman'
-        )
-        .sort((a, b) => URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency]),
-    [tickets]
-  );
+  const facilityTickets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return tickets
+      .filter((t) => {
+        if (t.ticket_type !== 'sarpras' && t.ticket_type !== 'peminjaman') {
+          return false;
+        }
+        if (statusFilter !== 'all' && t.status !== statusFilter) return false;
+        if (q) {
+          const submitter = t.submitted_by
+            ? profiles.find((p) => p.id === t.submitted_by)?.full_name || ''
+            : '';
+          const match =
+            t.title.toLowerCase().includes(q) ||
+            t.description.toLowerCase().includes(q) ||
+            submitter.toLowerCase().includes(q);
+          if (!match) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency]);
+  }, [tickets, profiles, searchQuery, statusFilter]);
 
   const [selectedId, setSelectedId] = useState<string>(
     facilityTickets[0]?.id || ''
@@ -618,17 +1024,46 @@ export function AdminTiketSarprasPage() {
       title="Tiket Sarpras & Peminjaman"
       subtitle="Kelola laporan kerusakan sarana prasarana dan permohonan peminjaman barang sekolah."
     >
+      {/* Search & Status Filter */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari laporan sarpras atau peminjaman..."
+            className="w-full rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as 'all' | TicketStatus)}
+          aria-label="Filter status tiket sarpras"
+          className="rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        >
+          <option value="all">Semua Status</option>
+          <option value="open">Open</option>
+          <option value="in_progress">In Progress</option>
+          <option value="resolved">Resolved</option>
+          <option value="rejected">Rejected</option>
+          <option value="closed">Closed</option>
+        </select>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl divide-y divide-slate-200 overflow-hidden">
           {facilityTickets.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">
-              Belum ada tiket sarpras atau peminjaman.
-            </div>
+            <EmptyState
+              title="Tidak ada tiket sarpras"
+              description="Belum ada tiket sarpras atau peminjaman yang cocok dengan filter saat ini."
+            />
           ) : (
             facilityTickets.map((t) => {
               const submitter = t.submitted_by
                 ? profiles.find((p) => p.id === t.submitted_by)?.full_name
                 : 'Pengguna';
+              const badge = getUrgencyBadge(t.urgency);
               return (
                 <button
                   key={t.id}
@@ -642,11 +1077,13 @@ export function AdminTiketSarprasPage() {
                     <span className="text-xs font-medium text-indigo-700 capitalize">
                       {t.ticket_type}
                     </span>
-                    <span className={`text-xs uppercase ${getUrgencyClass(t.urgency)}`}>
-                      {t.urgency}
+                    <span
+                      className={`px-2 py-0.5 rounded border text-[10px] ${badge.className}`}
+                    >
+                      {badge.label}
                     </span>
                   </div>
-                  <p className="mt-1 font-medium text-sm text-slate-900">
+                  <p className="mt-1.5 font-medium text-sm text-slate-900">
                     {t.title}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
@@ -664,82 +1101,98 @@ export function AdminTiketSarprasPage() {
               Pilih tiket untuk menindaklanjuti.
             </div>
           ) : (
-            <form
-              onSubmit={handleSave}
-              className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
-            >
-              <div className="pb-4 border-b border-slate-200">
-                <span className="text-xs font-medium text-indigo-600 capitalize">
-                  {selected.ticket_type}
-                </span>
-                <h2 className="mt-1 text-lg font-semibold text-slate-900">
-                  {selected.title}
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  Pelapor:{' '}
-                  {profiles.find((p) => p.id === selected.submitted_by)
-                    ?.full_name || 'Pengguna'}
-                </p>
-              </div>
-
-              <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">
-                {selected.description}
-              </p>
-
-              {selected.ai_summary && (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
-                  Ringkasan AI: {selected.ai_summary}
+            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+              <form onSubmit={handleSave} className="space-y-5">
+                <div className="pb-4 border-b border-slate-200 flex items-start justify-between gap-4">
+                  <div>
+                    <span className="text-xs font-medium text-indigo-600 capitalize">
+                      {selected.ticket_type}
+                    </span>
+                    <h2 className="mt-1 text-lg font-semibold text-slate-900">
+                      {selected.title}
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Pelapor:{' '}
+                      {profiles.find((p) => p.id === selected.submitted_by)
+                        ?.full_name || 'Pengguna'}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded border text-[11px] ${
+                      getUrgencyBadge(selected.urgency).className
+                    }`}
+                  >
+                    {getUrgencyBadge(selected.urgency).label}
+                  </span>
                 </div>
-              )}
 
-              {ticketAttachments[selected.id] && (
-                <TicketAttachmentViewer
-                  objectKey={ticketAttachments[selected.id]}
-                  getAuthHeaders={getAuthHeaders}
+                <TicketStatusTimeline
+                  status={selected.status}
+                  createdAt={selected.created_at}
+                  updatedAt={selected.updated_at}
                 />
-              )}
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Status Tindak Lanjut TU
-                </label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as TicketStatus)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                >
-                  <option value="open">Open</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="resolved">Resolved</option>
-                  <option value="rejected">Rejected</option>
-                  <option value="closed">Closed</option>
-                </select>
-              </div>
+                <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">
+                  {selected.description}
+                </p>
 
-              {status === 'rejected' && (
-                <div>
-                  <label className="block text-xs font-medium text-red-700 mb-1">
-                    Alasan Penolakan (Wajib)
-                  </label>
-                  <textarea
-                    rows={2}
-                    required
-                    value={rejectionReason}
-                    onChange={(e) => setRejectionReason(e.target.value)}
-                    placeholder="Contoh: Barang sedang digunakan kegiatan sekolah lain"
-                    className="w-full rounded-lg border border-red-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                {selected.ai_summary && (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                    Ringkasan AI: {selected.ai_summary}
+                  </div>
+                )}
+
+                {ticketAttachments[selected.id] && (
+                  <TicketAttachmentViewer
+                    objectKey={ticketAttachments[selected.id]}
+                    getAuthHeaders={getAuthHeaders}
                   />
-                </div>
-              )}
+                )}
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60"
-              >
-                {saving ? 'Menyimpan...' : 'Perbarui Status Tiket'}
-              </button>
-            </form>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Status Tindak Lanjut TU
+                  </label>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as TicketStatus)}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="open">Open</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="closed">Closed</option>
+                  </select>
+                </div>
+
+                {status === 'rejected' && (
+                  <div>
+                    <label className="block text-xs font-medium text-red-700 mb-1">
+                      Alasan Penolakan (Wajib)
+                    </label>
+                    <textarea
+                      rows={2}
+                      required
+                      value={rejectionReason}
+                      onChange={(e) => setRejectionReason(e.target.value)}
+                      placeholder="Contoh: Barang sedang digunakan kegiatan sekolah lain"
+                      className="w-full rounded-lg border border-red-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  {saving ? 'Menyimpan...' : 'Perbarui Status Tiket'}
+                </button>
+              </form>
+
+              <TicketRepliesThread ticket={selected} canWriteInternal={true} />
+            </div>
           )}
         </div>
       </div>

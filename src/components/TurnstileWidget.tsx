@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ShieldCheck } from 'lucide-react';
+import { env } from '../lib/env';
 
 interface TurnstileWidgetProps {
   onVerify: (token: string) => void;
@@ -23,7 +24,7 @@ declare global {
 }
 
 export function TurnstileWidget({ onVerify, resetSignal = 0 }: TurnstileWidgetProps) {
-  const siteKey = (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '').trim();
+  const siteKey = env.turnstileSiteKey;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);

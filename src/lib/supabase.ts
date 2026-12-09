@@ -1,30 +1,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Profile } from '../types/educore';
+import { env, isSupabaseConfigured } from './env';
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
-
-function isValidSupabaseUrl(value: string): boolean {
-  if (!value || /^MY_/i.test(value) || value.includes('placeholder')) return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
-function isRealKey(value: string): boolean {
-  return Boolean(value && !/^MY_/i.test(value) && !value.includes('placeholder'));
-}
-
-export function isSupabaseConfigured(): boolean {
-  return isValidSupabaseUrl(supabaseUrl) && isRealKey(supabaseAnonKey);
-}
+export { isSupabaseConfigured };
 
 // Single browser singleton client (never instantiated per component)
 export const supabase: SupabaseClient | null = isSupabaseConfigured()
-  ? createClient(supabaseUrl, supabaseAnonKey, {
+  ? createClient(env.supabaseUrl, env.supabaseAnonKey, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -34,6 +16,15 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured()
   : null;
 
 export function createBrowserClient(): SupabaseClient | null {
+  return supabase;
+}
+
+export function getSupabase(): SupabaseClient {
+  if (!supabase) {
+    throw new Error(
+      'Supabase belum dikonfigurasi. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di environment, lalu reload.'
+    );
+  }
   return supabase;
 }
 

@@ -1,25 +1,55 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Activity,
+  Award,
   BarChart3,
+  BookOpen,
+  Calendar,
+  CalendarDays,
+  ChevronDown,
   ClipboardCheck,
   Database,
   FileCheck2,
+  FileSpreadsheet,
+  Flag,
   GraduationCap,
+  Home,
+  Library,
   LogOut,
+  Megaphone,
   Menu,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  Settings,
   ShieldAlert,
   Sparkles,
   Ticket,
+  Trophy,
+  User,
+  UserCheck,
   Wallet,
   Wrench,
   X,
 } from 'lucide-react';
 import { useEduCore } from '../context/EduCoreContext';
-import { ROLE_LABELS, ROLE_MENUS, type RoleNavItem } from '../lib/rbac';
+import {
+  ROLE_DASHBOARD_HOME,
+  ROLE_LABELS,
+  ROLE_MENUS,
+  type NavIconName,
+  type RoleNavItem,
+} from '../lib/rbac';
+import { AnnouncementBanner } from '../pages/announcements/PengumumanPages';
+import { CommandPalette } from './CommandPalette';
+import { ConnectionStatusBadge } from './ConnectionStatusBadge';
+import { NotificationBell } from './NotificationBell';
+import { Avatar, Breadcrumbs, Dropdown, Modal, ThemeToggle } from './ui';
 
-const ICON_MAP: Record<RoleNavItem['iconName'], React.ComponentType<{ className?: string }>> = {
+const ICON_MAP: Record<NavIconName, React.ComponentType<{ className?: string }>> = {
+  Home,
   Database,
   Wallet,
   Wrench,
@@ -30,219 +60,411 @@ const ICON_MAP: Record<RoleNavItem['iconName'], React.ComponentType<{ className?
   ShieldAlert,
   BarChart3,
   Sparkles,
+  Award,
+  Calendar,
+  BookOpen,
+  Megaphone,
+  Library,
+  Trophy,
+  CalendarDays,
+  Settings,
+  UserCheck,
+  FileSpreadsheet,
+  Flag,
 };
 
 interface DashboardLayoutProps {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  actions?: React.ReactNode;
 }
 
-export function DashboardLayout({ title, subtitle, children }: DashboardLayoutProps) {
-  const { session, dataError, refreshLiveData, logout, toasts, dismissToast } =
-    useEduCore();
+export function DashboardLayout({ title, subtitle, children, actions }: DashboardLayoutProps) {
+  const { session, dataError, refreshLiveData, logout, schoolSettings } = useEduCore();
   const location = useLocation();
   const navigate = useNavigate();
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const menuItems = useMemo(
+    () => (session ? ROLE_MENUS[session.role] || [] : []),
+    [session]
+  );
+
+  const groupedMenus = useMemo(() => {
+    const groups: Array<{ name: string; items: RoleNavItem[] }> = [];
+    for (const item of menuItems) {
+      const groupName = item.group || 'Menu';
+      let bucket = groups.find((g) => g.name === groupName);
+      if (!bucket) {
+        bucket = { name: groupName, items: [] };
+        groups.push(bucket);
+      }
+      bucket.items.push(item);
+    }
+    return groups;
+  }, [menuItems]);
 
   if (!session) return null;
 
-  const menuItems = ROLE_MENUS[session.role] || [];
+  const homePath = ROLE_DASHBOARD_HOME[session.role];
 
   const handleLogout = async () => {
     await logout();
     navigate('/login');
   };
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {session.isDemo && (
-        <div className="no-print bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-xs font-medium text-amber-900">
-          Mode Demo — perubahan tidak disimpan
-        </div>
-      )}
+  const checkItemActive = (item: RoleNavItem) => {
+    if (location.pathname === item.path) return true;
+    if (item.path === homePath) return false;
+    if (item.path === '/dashboard/siswa/rapor' && location.pathname.startsWith('/dashboard/siswa/nilai')) {
+      return true;
+    }
+    if (item.path === '/dashboard/wali/rapor' && location.pathname.startsWith('/dashboard/wali/nilai')) {
+      return true;
+    }
+    return location.pathname.startsWith(`${item.path}/`);
+  };
 
-      <div className="flex flex-1 min-h-0">
-        {/* Desktop Sidebar (256px) */}
-        <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col border-r border-slate-200 bg-white shrink-0">
-          <div className="h-16 px-6 flex items-center gap-2.5 border-b border-slate-200">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
-              <GraduationCap className="h-4 w-4" />
-            </div>
-            <span className="font-semibold tracking-tight text-slate-900 whitespace-nowrap">
-              EduCore SIM
-            </span>
-          </div>
-
-          <nav className="flex-1 px-3 py-5 space-y-1">
-            {menuItems.map((item) => {
+  const renderNavGroups = (collapsed: boolean, onNavigate?: () => void) => (
+    <div className="space-y-4">
+      {groupedMenus.map((group) => (
+        <div key={group.name}>
+          {!collapsed && (
+            <p className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
+              {group.name}
+            </p>
+          )}
+          <div className="space-y-0.5">
+            {group.items.map((item) => {
               const Icon = ICON_MAP[item.iconName];
-              const isActive =
-                location.pathname === item.path ||
-                (item.path !== '/dashboard/admin' &&
-                  item.path !== '/dashboard/kepsek' &&
-                  location.pathname.startsWith(`${item.path}/`));
+              const isActive = checkItemActive(item);
               return (
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                  onClick={onNavigate}
+                  title={collapsed ? item.label : undefined}
+                  className={`flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-colors whitespace-nowrap ${
+                    collapsed ? 'justify-center px-2' : ''
+                  } ${
                     isActive
-                      ? 'bg-indigo-50 text-indigo-700'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-400'
+                      : 'text-neutral-600 dark:text-neutral-300 hover:bg-surface-subtle hover:text-neutral-900 dark:hover:text-neutral-50'
                   }`}
                 >
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      isActive ? 'text-indigo-600' : 'text-slate-400'
+                      isActive ? 'text-primary-600 dark:text-primary-400' : 'text-neutral-400'
                     }`}
                   />
-                  <span>{item.label}</span>
+                  {!collapsed && <span className="truncate">{item.label}</span>}
                 </Link>
               );
             })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  const dropdownItems = [
+    {
+      label: 'Profil Akun',
+      icon: User,
+      onClick: () => setProfileOpen(true),
+    },
+    ...(session.role === 'super_admin'
+      ? [
+          {
+            label: 'Pengaturan Sekolah',
+            icon: Settings,
+            onClick: () => navigate('/dashboard/admin/pengaturan'),
+          },
+        ]
+      : []),
+    {
+      label: 'Status Sistem',
+      icon: Activity,
+      onClick: () => navigate('/status'),
+    },
+    {
+      label: 'Keluar',
+      icon: LogOut,
+      danger: true,
+      onClick: () => {
+        void handleLogout();
+      },
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-surface-bg text-neutral-900 dark:text-neutral-100 flex flex-col">
+      {session.isDemo && (
+        <div className="no-print bg-warning-50 dark:bg-warning-500/10 border-b border-warning-200 dark:border-warning-700/40 px-4 py-1.5 text-center text-xs font-medium text-warning-800 dark:text-warning-500">
+          Mode Demo Aktif — perubahan hanya disimpan sementara di browser Anda
+        </div>
+      )}
+
+      <div className="flex flex-1 min-h-0">
+        {/* Desktop & Tablet Sidebar */}
+        <aside
+          className={`no-print hidden md:flex md:flex-col border-r border-border-subtle bg-surface-card shrink-0 transition-all duration-200 ${
+            sidebarCollapsed ? 'md:w-[72px]' : 'md:w-[260px]'
+          }`}
+        >
+          <div
+            className={`h-16 flex items-center border-b border-border-subtle ${
+              sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'
+            }`}
+          >
+            {!sidebarCollapsed && (
+              <Link to={homePath} className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-600 text-white shrink-0 shadow-xs">
+                  <GraduationCap className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <span className="block font-display font-semibold tracking-tight text-sm text-neutral-900 dark:text-neutral-50 truncate">
+                    {schoolSettings.school_name || 'EduCore SIM'}
+                  </span>
+                  <span className="block text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
+                    TA {schoolSettings.active_academic_year || '2026/2027'}
+                  </span>
+                </div>
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((c) => !c)}
+              className="p-1.5 rounded-lg text-neutral-400 hover:bg-surface-subtle hover:text-neutral-700 dark:hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring-focus"
+              aria-label={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+              title={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+
+          <nav className="flex-1 overflow-y-auto px-2.5 py-4">
+            {renderNavGroups(sidebarCollapsed)}
           </nav>
 
-          <div className="p-4 border-t border-slate-200 text-xs text-slate-500">
-            <p className="font-medium text-slate-700 truncate">{session.full_name}</p>
-            <p className="mt-0.5 text-slate-500">{ROLE_LABELS[session.role]}</p>
-          </div>
+          {!sidebarCollapsed && (
+            <div className="p-3.5 border-t border-border-subtle space-y-2.5">
+              <ConnectionStatusBadge />
+              <div className="text-xs">
+                <p className="font-semibold text-neutral-800 dark:text-neutral-100 truncate">
+                  {session.full_name}
+                </p>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  {ROLE_LABELS[session.role]}
+                </p>
+              </div>
+            </div>
+          )}
         </aside>
 
-        {/* Mobile Drawer */}
+        {/* Mobile Drawer (< 768px) */}
         {mobileMenuOpen && (
-          <div className="no-print fixed inset-0 z-40 flex lg:hidden">
+          <div className="no-print fixed inset-0 z-50 flex md:hidden">
             <div
-              className="fixed inset-0 bg-slate-900/30"
+              className="fixed inset-0 bg-neutral-950/45 backdrop-blur-xs"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <aside className="relative w-64 max-w-[80vw] bg-white border-r border-slate-200 flex flex-col z-50">
-              <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200">
-                <span className="font-semibold text-slate-900">EduCore SIM</span>
+            <aside className="relative w-72 max-w-[82vw] bg-surface-card border-r border-border-subtle flex flex-col z-50">
+              <div className="h-16 px-4 flex items-center justify-between border-b border-border-subtle">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-600 text-white shrink-0">
+                    <GraduationCap className="h-4 w-4" />
+                  </div>
+                  <span className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-50 truncate">
+                    {schoolSettings.school_name || 'EduCore SIM'}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-2 text-slate-500 hover:text-slate-900"
+                  className="p-2 rounded-lg text-neutral-500 hover:bg-surface-subtle hover:text-neutral-900 dark:hover:text-neutral-100"
                   aria-label="Tutup menu"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <nav className="flex-1 px-3 py-4 space-y-1">
-                {menuItems.map((item) => {
-                  const Icon = ICON_MAP[item.iconName];
-                  const isActive = location.pathname === item.path;
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium ${
-                        isActive
-                          ? 'bg-indigo-50 text-indigo-700'
-                          : 'text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
+              <nav className="flex-1 overflow-y-auto px-3 py-4">
+                {renderNavGroups(false, () => setMobileMenuOpen(false))}
               </nav>
+              <div className="p-4 border-t border-border-subtle space-y-2">
+                <ConnectionStatusBadge />
+                <div className="text-xs">
+                  <p className="font-medium text-neutral-800 dark:text-neutral-100 truncate">
+                    {session.full_name}
+                  </p>
+                  <p className="text-neutral-500 dark:text-neutral-400">
+                    {ROLE_LABELS[session.role]}
+                  </p>
+                </div>
+              </div>
             </aside>
           </div>
         )}
 
         {/* Main Workspace */}
         <div className="flex-1 flex flex-col min-w-0">
-          {/* 3-Zone Top Bar */}
-          <header className="no-print h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0">
+          <header className="no-print sticky top-0 z-30 h-16 bg-surface-card/90 backdrop-blur-md border-b border-border-subtle px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100"
+                className="md:hidden p-2 -ml-2 rounded-xl text-neutral-600 dark:text-neutral-300 hover:bg-surface-subtle"
                 aria-label="Buka navigasi"
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <div className="flex items-center gap-2 text-sm min-w-0">
-                <span className="text-slate-500 whitespace-nowrap hidden sm:inline">
-                  {ROLE_LABELS[session.role]}
-                </span>
-                <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
-                  /
-                </span>
-                <h1 className="font-semibold text-slate-900 truncate">{title}</h1>
+              <div className="min-w-0">
+                <Breadcrumbs
+                  items={[
+                    { label: ROLE_LABELS[session.role], to: homePath },
+                    { label: title },
+                  ]}
+                />
               </div>
             </div>
 
-            <div className="flex items-center gap-4 shrink-0">
-              <div className="hidden md:flex items-center gap-2 text-xs text-slate-600">
-                <span className="font-medium text-slate-800">{session.full_name}</span>
-                <span aria-hidden="true">·</span>
-                <span>{ROLE_LABELS[session.role]}</span>
-              </div>
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
               <button
                 type="button"
-                onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+                onClick={() => setPaletteOpen(true)}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border-subtle bg-surface-subtle hover:border-border-strong text-xs text-neutral-500 dark:text-neutral-300 transition-colors"
+                title="Pencarian Cepat (Cmd/Ctrl + K)"
               >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Keluar</span>
+                <Search className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Cari cepat...</span>
+                <kbd className="hidden md:inline-block rounded border border-border-subtle bg-surface-card px-1.5 py-0.5 text-[10px] font-mono text-neutral-400">
+                  ⌘K
+                </kbd>
               </button>
+
+              <ThemeToggle />
+              <NotificationBell />
+
+              <Dropdown
+                items={dropdownItems}
+                trigger={
+                  <span className="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-2 py-1 hover:bg-surface-subtle transition-colors">
+                    <Avatar name={session.full_name} size="sm" />
+                    <span className="hidden lg:block text-left max-w-[130px]">
+                      <span className="block text-xs font-semibold text-neutral-800 dark:text-neutral-100 truncate">
+                        {session.full_name}
+                      </span>
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-neutral-400 hidden sm:block" />
+                  </span>
+                }
+              />
             </div>
           </header>
 
           {/* Content Container */}
-          <main className="flex-1 p-4 sm:p-8 max-w-[1200px] w-full mx-auto">
+          <main className="flex-1 p-4 sm:p-8 max-w-[1280px] w-full mx-auto">
             {!session.isDemo && dataError && (
-              <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 flex items-center justify-between gap-4">
+              <div className="mb-5 rounded-xl border border-danger-200 dark:border-danger-700/50 bg-danger-50 dark:bg-danger-500/10 px-4 py-3 text-xs text-danger-800 dark:text-danger-200 flex items-center justify-between gap-4">
                 <span>Gagal memuat data Supabase: {dataError}</span>
                 <button
                   type="button"
                   onClick={() => refreshLiveData()}
-                  className="px-3 py-1 rounded-md bg-white border border-red-200 font-medium text-red-700 hover:bg-red-100 whitespace-nowrap"
+                  className="px-3 py-1 rounded-lg bg-surface-card border border-danger-200 font-medium text-danger-700 dark:text-danger-300 hover:bg-danger-100 whitespace-nowrap"
                 >
                   Muat Ulang
                 </button>
               </div>
             )}
-            {subtitle && (
-              <p className="mb-6 text-sm text-slate-600">{subtitle}</p>
-            )}
+
+            <AnnouncementBanner />
+
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-50">
+                  {title}
+                </h1>
+                {subtitle && (
+                  <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400 max-w-3xl">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
+              {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+            </div>
+
             {children}
           </main>
         </div>
       </div>
 
-      {/* Non-blocking Toasts */}
-      {toasts.length > 0 && (
-        <div className="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm">
-          {toasts.map((toast) => (
-            <div
-              key={toast.id}
-              className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm shadow-sm bg-white ${
-                toast.tone === 'error'
-                  ? 'border-red-200 text-red-800'
-                  : toast.tone === 'success'
-                    ? 'border-emerald-200 text-emerald-800'
-                    : 'border-slate-200 text-slate-800'
-              }`}
-            >
-              <span>{toast.message}</span>
-              <button
-                type="button"
-                onClick={() => dismissToast(toast.id)}
-                className="text-slate-400 hover:text-slate-600"
-                aria-label="Tutup notifikasi"
-              >
-                <X className="h-4 w-4" />
-              </button>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+      <Modal
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        title="Profil Akun EduCore SIM"
+        description="Informasi akun aktif dan status lingkungan sesi saat ini."
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-3.5">
+            <Avatar name={session.full_name} size="lg" />
+            <div>
+              <p className="font-semibold text-neutral-900 dark:text-neutral-50">
+                {session.full_name}
+              </p>
+              <p className="text-xs text-primary-600 dark:text-primary-400 font-medium">
+                {ROLE_LABELS[session.role]}
+              </p>
             </div>
-          ))}
+          </div>
+          <dl className="rounded-xl border border-border-subtle bg-surface-subtle p-3.5 space-y-2 text-xs">
+            <div className="flex justify-between gap-4">
+              <dt className="text-neutral-500">Mode Sesi</dt>
+              <dd className="font-semibold text-neutral-900 dark:text-neutral-100">
+                {session.isDemo ? 'Mode Demo 1-Klik' : 'Live Supabase Auth'}
+              </dd>
+            </div>
+            {session.nisn && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-neutral-500">NISN</dt>
+                <dd className="font-mono tabular-nums">{session.nisn}</dd>
+              </div>
+            )}
+            {session.nip && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-neutral-500">NIP</dt>
+                <dd className="font-mono tabular-nums">{session.nip}</dd>
+              </div>
+            )}
+            <div className="flex justify-between gap-4">
+              <dt className="text-neutral-500">Sekolah</dt>
+              <dd className="font-medium text-right">{schoolSettings.school_name}</dd>
+            </div>
+          </dl>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

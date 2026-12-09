@@ -1,36 +1,63 @@
 # EduCore SIM
 
-Sistem Informasi Manajemen Sekolah terpadu berbasis **React + Vite + TypeScript + Tailwind CSS + Express + Supabase PostgreSQL** dengan dukungan 6 role (`super_admin`, `guru`, `guru_bk`, `siswa`, `wali_murid`, `kepala_sekolah`), verifikasi kuitansi SPP publik ber-QR (`/verify/:receipt_code`), ujian CBT anti-cheat ber-timer server, tiket layanan & konseling anonim dengan triase **Gemini AI**, penyimpanan bukti terproteksi **Cloudflare R2**, proteksi bot **Cloudflare Turnstile**, serta **Mode Demo 1-Klik** untuk pengujian instan.
+Sistem Informasi Manajemen Sekolah terpadu berbasis **React + Vite + TypeScript + Tailwind CSS + Express + Supabase PostgreSQL** dengan dukungan 6 role (`super_admin`, `guru`, `guru_bk`, `siswa`, `wali_murid`, `kepala_sekolah`), verifikasi kuitansi SPP publik ber-QR (`/verify/:receipt_code`), ujian CBT anti-cheat ber-timer server + **AI Question Generator**, penilaian rapor bobot server + cetak PDF, tiket layanan & konseling anonim dengan triase **Gemini AI** & thread balasan, penyimpanan bukti terproteksi **Cloudflare R2**, proteksi bot **Cloudflare Turnstile**, serta **Mode Demo 1-Klik** untuk pengujian instan.
 
 ---
 
 ## 1. Tech Stack & Struktur Proyek
 
-- **Frontend**: React 19, Vite 8, TypeScript, Tailwind CSS v4, React Router v7, Lucide Icons
+- **Frontend**: React 19, Vite 8, TypeScript, Tailwind CSS v4, React Router v7, Lucide Icons, PapaParse (CSV)
 - **Backend API**: Express 4 (`src/server/app.ts`) dijalankan via `server.ts` (lokal/dev) dan `api/index.ts` (Vercel Serverless Function)
-- **Database & Auth**: Supabase PostgreSQL (12 tabel + RLS) & Supabase Auth
-- **Object Storage**: Cloudflare R2 (`@aws-sdk/client-s3` + presigned URLs)
+- **Database & Auth**: Supabase PostgreSQL (12 tabel inti + 2 migrasi additive) & Supabase Auth
+- **Object Storage**: Cloudflare R2 (`@aws-sdk/client-s3` + presigned URLs untuk bukti SPP, gambar CBT, lampiran tiket, dan berkas e-materi PDF/gambar)
 - **AI & Anti-Bot**: Google Gemini (`@google/genai`, default `gemini-2.5-flash`) & Cloudflare Turnstile
 
 ---
 
-## 2. Pengaturan Supabase (Database, RLS & Akun Awal)
+## 2. Fitur Utama (Modul 1–6)
+
+- **Modul 1 — Master Data, Presensi, Jadwal, Penilaian & Rapor Print-Ready**:
+  - CRUD & Impor CSV Master Data Kelas, Siswa, Guru, Guru BK, dan Wali Murid (PIN `scrypt` otomatis) di `/dashboard/admin/master`.
+  - **Jadwal Pelajaran Mingguan** (`/dashboard/admin/jadwal`, `/dashboard/guru/jadwal`, `/dashboard/siswa/jadwal`, `/dashboard/wali/jadwal`): grid Senin–Sabtu dengan validasi bentrok kelas & guru di server (`HTTP 409`).
+  - **E-Materi & Tugas Kelas** (`/dashboard/guru/materi`, `/dashboard/guru/materi/:materialId/tugas`, `/dashboard/siswa/materi`, `/dashboard/wali/materi`): upload berkas PDF/gambar `≤ 2 MB` ke Cloudflare R2 (`material_file`), batas waktu tugas, lencana `Terlambat`, dan konfirmasi pengumpulan siswa (*Tandai Selesai*).
+  - Presensi harian per kelas dengan catatan (`attendances.note`) & ekspor CSV (`/dashboard/guru/presensi`).
+  - Penilaian batch inline Tugas (30%), UTS (30%), UAS (40%) dengan formula terpadu (`src/lib/grading.ts`), perhitungan nilai akhir sisi server (`GET /api/grades/summary`), serta cetak rapor sementara tanpa sidebar lengkap dengan blok tanda tangan **Wali Kelas** & **Kepala Sekolah** (`/dashboard/siswa/rapor/print` & `/dashboard/wali/rapor/print`).
+- **Modul 2 — CBT Online, AI Question Generator & Analisis Butir Soal**:
+  - Bank soal CRUD, reorder soal, upload gambar soal ke R2, validasi publish minimal 1 soal, dan monitor hasil real-time `/dashboard/guru/cbt/:examId/hasil`.
+  - **Analisis 5 Butir Soal Tersulit** (`GET /api/cbt/:examId/analytics`) serta **Reset Attempt Non-Destruktif** (menghapus `cbt_answers` dan me-reset skor/tab-switch di baris `cbt_attempts` tanpa menghapus riwayat ID).
+  - **AI Question Generator** berbasis Gemini 2.5 Flash (`POST /api/ai/generate-questions`, 3–10 soal) dengan pratinjau/edit soal sebelum disimpan (*human-in-the-loop*), fallback draf di Mode Demo, serta **rate limit server 3 request/guru/hari**.
+- **Modul 3 — Keuangan SPP, Ekspor CSV & Kuitansi QR**:
+  - Ringkasan pemasukan/tunggakan (`GET /api/invoices/summary`), filter kelas/periode/status, pencarian, paginasi, tombol **Ekspor CSV** (`papaparse`), serta modal **Pratinjau → Konfirmasi** tagihan massal (`POST /api/invoices/bulk-generate`).
+  - Pratinjau gambar & validasi format/ukuran (`≤ 2 MB`) di browser sebelum upload ke R2 (`/dashboard/wali/tagihan`), penolakan dengan alasan wajib, dan cetak kuitansi QR dinamis (`env.appUrl` + `/verify/:receipt_code`).
+- **Modul 4 — Layanan Terpadu, Konseling BK, Pengumuman Sekolah & Kepsek AI Suite**:
+  - Filter status & pencarian tiket, timeline status, serta thread balasan (`service_ticket_replies`) yang memisahkan balasan publik dan catatan internal privat petugas.
+  - **Pengumuman Sekolah** (`/dashboard/kepsek/pengumuman`, `/dashboard/admin/pengumuman`, banner otomatis per role di dashboard, serta arsip lengkap `/pengumuman`).
+  - KPI Kepala Sekolah mencakup statistik ujian CBT mingguan, tombol salin ke clipboard, dan cetak briefing (`/dashboard/kepsek/briefing/:briefingId/print`).
+- **Modul 5 — Notifikasi Pintar & UX Polish**:
+  - Notifikasi lonceng per-role di header (termasuk tugas belum dikumpulkan untuk Siswa, peringatan anak `alpha` 7 hari terakhir untuk Wali Murid, dan pengingat AI Weekly Briefing mingguan untuk Kepala Sekolah), sidebar desktop *collapsible*, mobile drawer `< 768px`, dan state loading/kosong/error yang konsisten.
+  - Konfigurasi TypeScript `vite/client` terstandar (`src/vite-env.d.ts` + `tsconfig.json`) tanpa galat `TS2688`.
+- **Modul 6 — Full Enterprise Upgrade & Modern UI/UX Redesign (Phase 3)**:
+  - **Design System & Theme Tokens** (`src/styles/theme.css`): Light/Dark mode dengan deteksi preferensi sistem (`educore-theme`), `@custom-variant dark`, animasi halus, dan UI kit terpadu (`KpiCard` animated count-up, inline SVG charts `SvgLineChart`, `SvgBarChart`, `SvgDonutChart`).
+  - **Global Command Palette (`⌘K` / `Ctrl+K`)**: pencarian kilat ter-debounce 300ms untuk navigasi halaman, data siswa, tagihan SPP, tiket layanan, dan buku perpustakaan.
+  - **Perpustakaan Digital** (`library_books`, `library_loans`): katalog buku, pencarian & filter kategori, sirkulasi peminjaman dengan perhitungan denda otomatis Rp1.000/hari saat melewati tanggal jatuh tempo.
+  - **Ekstrakurikuler** (`extracurriculars`, `extracurricular_members`, `extracurricular_attendance`): pendaftaran siswa mandiri dengan validasi kuota kapasitas, monitoring pembina, serta presensi kehadiran anggota per tanggal kegiatan.
+  - **Manajemen Aset & Sarpras** (`assets`): inventarisasi sarana/prasarana sekolah, 4 kartu ringkasan kondisi (Baik, Rusak Ringan, Rusak Berat), filter multi-kategori, ekspor CSV, dan unggah foto dokumentasi ke R2.
+  - **Disiplin & Prestasi Siswa** (`student_records`): akumulasi poin pelanggaran dengan klasifikasi tingkat pembinaan (0–25 Aman, 26–50 Peringatan BK, >50 Panggilan Orang Tua) serta cetak surat keterangan disiplin print-ready.
+  - **Kalender Akademik** (`academic_events`): kalender interaktif bulanan 7-kolom dengan penanda agenda kegiatan, ujian evaluasi, dan hari libur nasional.
+  - **Pengaturan Profil Sekolah** (`school_settings`): manajemen kop surat dinamis (nama sekolah, alamat, telepon, nama kepala sekolah, tahun ajaran aktif, dan logo) yang terhubung ke seluruh dokumen print (Rapor, Kuitansi SPP, Laporan, Surat Disiplin, dan AI Briefing).
+  - **Kehadiran Guru** (`teacher_attendances`): Check-In & Check-Out harian sekali per hari oleh guru, monitoring kepala sekolah, serta rekapitulasi dan override manual oleh Tata Usaha.
+  - **Laporan Terpadu** (`GET /api/reports/summary`): laporan eksekutif komprehensif dengan pilihan rentang tanggal, filter jenis data, ekspor CSV, dan pratinjau cetak resmi.
+
+---
+
+## 3. Pengaturan Supabase (Database, RLS & Akun Awal)
 
 1. Buat project baru di [Supabase Dashboard](https://supabase.com).
 2. Jalankan skema SQL 12 tabel utama (`profiles`, `classes`, `students`, `attendances`, `invoices`, `cbt_exams`, `cbt_questions`, `cbt_attempts`, `cbt_answers`, `service_tickets`, `ai_briefings`, `audit_logs`) beserta enum dan kebijakan **Row Level Security (RLS)** melalui **SQL Editor**.
-3. Tambahkan tabel pendamping untuk penyimpanan hash PIN Wali Murid (`scrypt`) agar login `NISN + PIN` berjalan aman di mode live:
-
-```sql
-create table if not exists public.parent_access (
-  guardian_id uuid primary key references public.profiles(id) on delete cascade,
-  pin_hash    text not null,
-  updated_at  timestamptz not null default now()
-);
-
-alter table public.parent_access enable row level security;
--- Akses hanya melalui Service Role Key di backend Express (/api/auth/parent & /api/admin/users)
-```
-
+3. Jalankan migrasi additive pada tiga berkas SQL berikut di **SQL Editor** secara berurutan:
+   - `supabase/migrations/20261208_feature_upgrade.sql` (kolom `attendances.note`, tabel `grade_entries`, `parent_access`, dan `service_ticket_replies` beserta RLS)
+   - `supabase/migrations/20261209_enterprise_upgrade.sql` (tabel `schedules`, `materials`, `assignments`, `assignment_submissions`, `announcements` beserta indeks dan policy RLS idempoten)
+   - `supabase/migrations/20261210_phase3_upgrade.sql` (tabel `library_books`, `library_loans`, `extracurriculars`, `extracurricular_members`, `extracurricular_attendance`, `assets`, `student_records`, `academic_events`, `school_settings`, `teacher_attendances` beserta indeks dan policy RLS idempoten)
 4. **Membuat Super Admin / TU Pertama**:
    - Buka **Authentication → Users → Add User** di Supabase Dashboard, buat akun (mis. `tu@sekolah.my.id`) dan centang *Auto Confirm User*.
    - Salin `User UID`, lalu jalankan di **SQL Editor**:
@@ -40,11 +67,11 @@ insert into public.profiles (id, role, full_name, nip)
 values ('<USER_UID_DARI_AUTH>', 'super_admin', 'Kepala Tata Usaha', '198501012010011001');
 ```
 
-5. Setelah login sebagai `super_admin`, Anda dapat menambahkan akun **Guru**, **Guru BK**, **Siswa**, dan **Wali Murid** (beserta PIN `scrypt` otomatis) langsung dari menu **Master Data Sekolah** di aplikasi.
+5. Setelah login sebagai `super_admin`, Anda dapat menambahkan/mengedit **Kelas**, **Siswa** (termasuk impor massal CSV & penautan profil), **Guru**, **Guru BK**, dan **Wali Murid** langsung dari menu **Master Data Sekolah** (`/dashboard/admin/master`).
 
 ---
 
-## 3. Mode Demo 1-Klik
+## 4. Mode Demo 1-Klik
 
 Jika variabel `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` belum diisi, atau saat Anda ingin menguji fitur tanpa menulis ke database produksi:
 - Klik salah satu dari 6 kartu **Masuk Mode Demo** di halaman `/login`:
@@ -54,47 +81,71 @@ Jika variabel `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` belum diisi, atau
   - `Siswa` (`siswa`)
   - `Wali Murid` (`wali_murid`) — juga dapat diuji pada tab *Wali Murid* dengan NISN `0094812301` & PIN `123456`
   - `Kepala Sekolah` (`kepala_sekolah`)
-- Banner *"Mode Demo — perubahan tidak disimpan"* tampil di atas aplikasi. Seluruh perubahan tetap berada di memori client dan tidak menyentuh Supabase live.
+- Banner *"Mode Demo — perubahan tidak disimpan"* tampil di atas aplikasi. Seluruh perubahan berada di memori client dan di-reset bersih saat keluar (*logout*).
 
 ---
 
-## 4. Menjalankan Secara Lokal
+## 5. Konfigurasi Environment (AI Studio Preview, Vercel, dan Lokal)
 
+Vite menanamkan variabel berprefix `VITE_*` **saat proses build/bundling**, bukan saat runtime. Setiap kali menambah atau mengubah variabel `VITE_*`, preview atau deployment wajib di-rebuild/restart.
+
+### A. Google AI Studio Build Mode (Preview)
+1. Buka panel pengaturan environment pada AI Studio (**Settings → Environment Variables**, **Secrets panel**, atau **App Settings → Env**).
+2. Tambahkan variabel **PUBLIC** untuk preview:
+   - `VITE_SUPABASE_URL` (contoh: `https://xxxxx.supabase.co`)
+   - `VITE_SUPABASE_ANON_KEY` (public anon key, mulai dengan `eyJ...`)
+   - `VITE_APP_URL` (opsional; URL preview AI Studio atau `http://localhost:3000`)
+   - `VITE_TURNSTILE_SITE_KEY` (opsional untuk preview)
+3. Tambahkan variabel **SERVER-ONLY** (jika menguji Gemini / R2 / login wali live):
+   - `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `TURNSTILE_SECRET_KEY`.
+4. Simpan lalu lakukan **Restart Preview** dan hard reload browser (`Ctrl+Shift+R`) agar `import.meta.env` ter-rebuild. Anda juga dapat memeriksa status di rute `/status`.
+
+### B. Pengembangan Lokal
 ```bash
-cp .env.example .env
+cp .env.example .env.local
+# Isi seluruh nilai pada .env.local (tanpa tanda kutip atau spasi berlebih)
 npm install
 npm run dev
 ```
-
 Aplikasi berjalan di `http://localhost:3000`.
+
+### C. Catatan Keamanan
+- Vite **hanya** mengekspos variabel dengan prefix `VITE_` ke browser.
+- **Jangan pernah** menambahkan prefix `VITE_` untuk rahasia server (`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `TURNSTILE_SECRET_KEY`).
+- Jangan commit `.env` atau `.env.local` ke Git (sudah di-ignore di `.gitignore`, hanya `.env.example` yang disimpan di repo).
 
 ---
 
-## 5. Deploy ke Vercel & Environment Variables
+## 6. Deploy ke Vercel & Environment Variables
 
 Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint `api/index.ts`.
 
 1. Hubungkan repositori ke **Vercel** (Framework Preset: **Vite**, Build Command: `npm run build`, Output Directory: `dist`).
-2. Tambahkan seluruh **Environment Variables** berikut di **Vercel Project Settings → Environment Variables**:
+2. Tambahkan seluruh **Environment Variables** berikut di **Vercel Project Settings → Environment Variables** untuk scope **Production** dan **Preview**:
 
 | Variabel | Scope | Keterangan |
 | --- | --- | --- |
 | `VITE_SUPABASE_URL` | Public (Client & Server) | Project URL Supabase (`https://xxxx.supabase.co`) |
-| `VITE_SUPABASE_ANON_KEY` | Public (Client & Server) | Anon/Publishable key Supabase |
+| `VITE_SUPABASE_ANON_KEY` | Public (Client & Server) | Anon/Publishable key Supabase (`eyJ...`) |
+| `VITE_APP_URL` | Public (Client) | URL domain aplikasi (`https://sekolah.toikzakiyudin.my.id`) |
+| `VITE_PUBLIC_APP_URL` | Public (Client) | URL domain produksi untuk target QR kuitansi (`https://sekolah.toikzakiyudin.my.id`) |
 | `VITE_TURNSTILE_SITE_KEY` | Public (Client) | Site key publik Cloudflare Turnstile |
+| `VITE_SHOW_STATUS_BADGE` | Public (Client, Opsional) | Default `true` di preview, `false` di production |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Server-Only** | Service role key Supabase (JANGAN pakai prefix `VITE_`) |
-| `GEMINI_API_KEY` | **Server-Only** | API key Google Gemini untuk triase tiket & briefing |
+| `GEMINI_API_KEY` | **Server-Only** | API key Google Gemini untuk triase tiket, generator soal CBT, & briefing |
 | `GEMINI_MODEL` | **Server-Only** | Default: `gemini-2.5-flash` |
 | `R2_ACCOUNT_ID` | **Server-Only** | Account ID Cloudflare R2 |
 | `R2_ACCESS_KEY_ID` | **Server-Only** | Access Key ID token S3 Cloudflare R2 |
 | `R2_SECRET_ACCESS_KEY` | **Server-Only** | Secret Access Key Cloudflare R2 |
 | `R2_BUCKET_NAME` | **Server-Only** | Nama bucket R2 (default: `educore-uploads`) |
 | `TURNSTILE_SECRET_KEY` | **Server-Only** | Secret key Cloudflare Turnstile untuk verifikasi server |
-| `APP_URL` | **Server-Only** | Domain produksi (mis. `https://sim.sekolahanda.my.id`) |
+| `APP_URL` | **Server-Only** | Domain produksi untuk CORS & tautan server (`https://sekolah.toikzakiyudin.my.id`) |
+
+3. Setelah menambahkan atau memperbarui env, lakukan **Redeploy** manual dari dashboard Vercel (**Deployments → Redeploy**) agar nilai `VITE_*` yang baru ikut ter-bundle.
 
 ---
 
-## 6. Konfigurasi Cloudflare R2, Turnstile & Domain `.my.id`
+## 7. Konfigurasi Cloudflare R2, Turnstile & Domain `.my.id`
 
 ### A. Cloudflare R2 (Upload Bukti SPP, Soal CBT & Lampiran Tiket)
 1. Buat bucket bernama `educore-uploads` di **Cloudflare Dashboard → R2**.
@@ -102,7 +153,7 @@ Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint `a
 ```json
 [
   {
-    "AllowedOrigins": ["https://sim.sekolahanda.my.id", "http://localhost:3000"],
+    "AllowedOrigins": ["https://sekolah.toikzakiyudin.my.id", "http://localhost:3000"],
     "AllowedMethods": ["GET", "PUT", "HEAD"],
     "AllowedHeaders": ["Content-Type"],
     "MaxAgeSeconds": 3600
@@ -117,11 +168,11 @@ Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint `a
 3. Salin **Site Key** ke `VITE_TURNSTILE_SITE_KEY` dan **Secret Key** ke `TURNSTILE_SECRET_KEY`.
 
 ### C. Pengaturan Domain `.my.id` (Cloudflare DNS & Tunnel Opsional)
-- **Deploy di Vercel**: Arahkan record DNS di Cloudflare (mis. `CNAME` `sim` → `cname.vercel-dns.com` dengan mode *DNS only* atau *Proxied SSL Full Strict*), lalu tambahkan domain tersebut di **Vercel → Settings → Domains**.
+- **Deploy di Vercel**: Arahkan record DNS di Cloudflare (mis. `CNAME` `sekolah` → `cname.vercel-dns.com` dengan mode *DNS only* atau *Proxied SSL Full Strict*), lalu tambahkan domain tersebut di **Vercel → Settings → Domains**.
 - **Self-Hosting Lokal via Cloudflare Tunnel (Opsional)**:
   ```bash
   cloudflared tunnel create educore-sim
-  cloudflared tunnel route dns educore-sim sim.sekolahanda.my.id
+  cloudflared tunnel route dns educore-sim sekolah.toikzakiyudin.my.id
   cloudflared tunnel run --url http://localhost:3000 educore-sim
   ```
-- Pastikan `APP_URL` diisi dengan URL lengkap `https://sim.sekolahanda.my.id` agar CORS dan QR Code verifikasi kuitansi menggunakan domain resmi sekolah.
+- Pastikan `APP_URL` dan `VITE_PUBLIC_APP_URL` diisi dengan URL lengkap `https://sekolah.toikzakiyudin.my.id` agar CORS dan QR Code verifikasi kuitansi menggunakan domain resmi sekolah.

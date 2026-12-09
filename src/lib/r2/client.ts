@@ -12,17 +12,28 @@ export const ALLOWED_UPLOAD_MIME_TYPES = [
   'image/webp',
 ] as const;
 
+export const ALLOWED_MATERIAL_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
+
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
 
 export type UploadPurpose =
   | 'invoice_proof'
   | 'question_image'
-  | 'ticket_attachment';
+  | 'ticket_attachment'
+  | 'material_file'
+  | 'asset_photo'
+  | 'school_logo';
 
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
+  'application/pdf': 'pdf',
 };
 
 function getBucketName(): string {
