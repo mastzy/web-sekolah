@@ -547,6 +547,8 @@ export interface BackupRecord {
   filename: string;
   size_bytes: number;
   tables: BackupTableArtifact[];
+  zip_object_key?: string | null;
+  zip_filename?: string | null;
   checksum: string;
   encrypted: boolean;
   storage_mode: 'r2' | 'preview_local';
@@ -563,3 +565,195 @@ export interface BackupScheduleRecord {
   last_run_at: string | null;
   updated_at: string;
 }
+
+// ============================================================================
+// Phase 10 — Modul 7 (Gamification 2.0) & Modul 8 (Wellbeing Tracker)
+// ============================================================================
+export type GamificationCriterionType =
+  | 'attendance_pct'
+  | 'avg_grade'
+  | 'books_read'
+  | 'cbt_completed'
+  | 'submit_assignments'
+  | 'prestasi_count';
+
+export interface GamificationCriteria {
+  type: GamificationCriterionType;
+  threshold?: number;
+  count?: number;
+  period?: 'week' | 'month' | 'semester' | string;
+}
+
+export interface GamificationBadge {
+  id: string;
+  name: string;
+  description: string | null;
+  icon: string | null;
+  criteria: GamificationCriteria;
+  points: number;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface StudentBadgeRecord {
+  id: string;
+  student_id: string;
+  badge_id: string;
+  awarded_at: string;
+}
+
+export interface GamificationQuest {
+  id: string;
+  name: string;
+  description: string | null;
+  criteria: GamificationCriteria;
+  reward_points: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface StudentQuestRecord {
+  id: string;
+  student_id: string;
+  quest_id: string;
+  progress: number;
+  completed_at: string | null;
+}
+
+export interface PointTransactionRecord {
+  id: string;
+  student_id: string;
+  delta: number;
+  reason: string;
+  reference_type: string | null;
+  reference_id: string | null;
+  created_at: string;
+}
+
+export interface GamificationLeaderboardEntry {
+  rank: number;
+  student_id: string;
+  student_name: string;
+  class_name: string;
+  total_points: number;
+  badge_count: number;
+  completed_quests_count: number;
+}
+
+export interface WellbeingCheckin {
+  id: string;
+  student_id: string;
+  checkin_date: string;
+  mood: number;
+  stress: number;
+  sleep_hours: number;
+  notes: string | null;
+  is_private: boolean;
+  created_at: string;
+}
+
+export interface WellbeingClassAggregate {
+  class_id: string;
+  class_name: string;
+  checkin_count: number;
+  avg_mood: number;
+  avg_stress: number;
+  avg_sleep_hours: number;
+}
+
+export interface WellbeingDailyPoint {
+  date: string;
+  label: string;
+  avg_mood: number;
+  avg_stress: number;
+  avg_sleep_hours: number;
+  checkin_count: number;
+}
+
+export interface WellbeingAnomalyAlert {
+  class_id: string;
+  class_name: string;
+  severity: 'warning' | 'high';
+  title: string;
+  detail: string;
+  recommendation: string;
+}
+
+// ============================================================================
+// Phase 10 Part 2 — Modul 9 (Budget & Expense) & Modul 10 (Collab Documents)
+// ============================================================================
+export interface BudgetCategoryRecord {
+  id: string;
+  name: string;
+  parent_id: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface BudgetRecord {
+  id: string;
+  category_id: string;
+  fiscal_year: string;
+  period_month: number | null;
+  planned_amount: number;
+  notes: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export type ExpenseStatus = 'pending' | 'approved' | 'rejected' | 'paid';
+
+export interface ExpenseRecord {
+  id: string;
+  category_id: string;
+  fiscal_year: string;
+  expense_date: string;
+  amount: number;
+  description: string;
+  vendor: string | null;
+  receipt_key: string | null;
+  transfer_proof_key?: string | null;
+  procurement_request_id?: string | null;
+  status: ExpenseStatus;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejection_reason: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface ProcurementReceivedCandidate {
+  id: string;
+  item_name: string;
+  vendor: string | null;
+  total_amount: number;
+  received_at: string;
+  linked_expense_id: string | null;
+}
+
+export type CollabDocType = 'note' | 'minutes' | 'letter_draft' | 'material_draft';
+
+export interface CollabDocumentRecord {
+  id: string;
+  title: string;
+  content_markdown: string;
+  doc_type: CollabDocType;
+  collaborators: string[];
+  is_readonly: boolean;
+  last_edited_by?: string | null;
+  created_by: string;
+  updated_at: string;
+  created_at: string;
+}
+
+export interface CollabPresenceRecord {
+  id: string;
+  document_id: string;
+  user_id: string;
+  user_name?: string;
+  user_role?: UserRole;
+  last_seen: string;
+}
+

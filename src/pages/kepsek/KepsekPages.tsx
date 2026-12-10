@@ -19,6 +19,7 @@ import { SvgBarChart, SvgDonutChart, SvgLineChart } from '../../components/chart
 import { EmptyState } from '../../components/UiStates';
 import { Card, CardBody, CardHeader, KpiCard } from '../../components/ui';
 import { useEduCore } from '../../context/EduCoreContext';
+import { KepsekWellbeingSummaryCard } from '../wellbeing/WellbeingPages';
 
 interface ServerKpiPayload {
   attendance_rate_pct: number;
@@ -327,6 +328,8 @@ export function KepsekDashboardPage() {
           </CardBody>
         </Card>
       </div>
+
+      <KepsekWellbeingSummaryCard />
 
       {/* Generator Control */}
       <div className="bg-surface-card border border-border-subtle rounded-2xl p-6 mb-6 shadow-card">

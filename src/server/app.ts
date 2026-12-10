@@ -6,6 +6,7 @@ import express, {
   type Request,
   type Response,
 } from 'express';
+import JSZip from 'jszip';
 import { z } from 'zod';
 import { nanoid } from 'nanoid';
 import {
@@ -28,13 +29,16 @@ import {
   putObjectBuffer,
   verifyLocalPreviewSignature,
 } from '../lib/r2/client';
-import { getTodayWIBIso } from '../lib/datetime';
+import { addDaysWIBIso, getTodayWIBIso } from '../lib/datetime';
 import { verifyTurnstileToken } from '../lib/turnstile';
 import {
   GeminiSchemaError,
   GeminiUnavailableError,
+  cosineSimilarity,
   generateCbtQuestionsWithGemini,
   generateExecutiveBriefing,
+  generateTextEmbedding768,
+  generateWellbeingInsight,
   triageTicketWithGemini,
 } from '../lib/ai/gemini';
 import {
@@ -43,11 +47,16 @@ import {
   INITIAL_ASSIGNMENT_SUBMISSIONS,
   INITIAL_ASSIGNMENTS,
   INITIAL_ATTENDANCES,
+  INITIAL_BADGES,
+  INITIAL_BUDGET_CATEGORIES,
+  INITIAL_BUDGETS,
   INITIAL_CBT_ANSWERS,
   INITIAL_CBT_ATTEMPTS,
   INITIAL_CBT_EXAMS,
   INITIAL_CBT_QUESTIONS,
   INITIAL_CLASSES,
+  INITIAL_COLLAB_DOCUMENTS,
+  INITIAL_EXPENSES,
   INITIAL_EXTRACURRICULAR_ATTENDANCE,
   INITIAL_EXTRACURRICULAR_MEMBERS,
   INITIAL_EXTRACURRICULARS,
@@ -56,15 +65,21 @@ import {
   INITIAL_LIBRARY_BOOKS,
   INITIAL_LIBRARY_LOANS,
   INITIAL_MATERIALS,
+  INITIAL_POINT_TRANSACTIONS,
+  INITIAL_PROCUREMENT_RECEIVED,
   INITIAL_PROFILES,
+  INITIAL_QUESTS,
   INITIAL_SCHEDULES,
   INITIAL_SCHOOL_ASSETS,
   INITIAL_SCHOOL_SETTINGS,
+  INITIAL_STUDENT_BADGES,
+  INITIAL_STUDENT_QUESTS,
   INITIAL_STUDENT_RECORDS,
   INITIAL_STUDENTS,
   INITIAL_TEACHER_ATTENDANCES,
   INITIAL_TICKET_REPLIES,
   INITIAL_TICKETS,
+  INITIAL_WELLBEING_CHECKINS,
   maskStudentName,
 } from '../lib/demoData';
 import { computeWeightedFinalScore } from '../lib/grading';
@@ -76,13 +91,32 @@ import {
   type BackupRecord,
   type BackupScheduleRecord,
   type BackupTableArtifact,
+  type BudgetCategoryRecord,
+  type BudgetRecord,
+  type CollabDocType,
+  type CollabDocumentRecord,
+  type CollabPresenceRecord,
+  type ExpenseRecord,
+  type ExpenseStatus,
+  type GamificationBadge,
+  type GamificationCriterionType,
+  type GamificationLeaderboardEntry,
+  type GamificationQuest,
   type GlobalSearchResultItem,
   type GradeComponent,
+  type PointTransactionRecord,
+  type ProcurementReceivedCandidate,
   type SearchEntityType,
+  type StudentBadgeRecord,
+  type StudentQuestRecord,
   type UserRole,
   type WebhookDeliveryRecord,
   type WebhookEventType,
   type WebhookRecord,
+  type WellbeingAnomalyAlert,
+  type WellbeingCheckin,
+  type WellbeingClassAggregate,
+  type WellbeingDailyPoint,
 } from '../types/educore';
 
 const SERVER_PROCESS_STARTED_AT = new Date().toISOString();
@@ -107,6 +141,47 @@ const demoWebhookDeliveriesStore: WebhookDeliveryRecord[] = [];
 let demoWebhookDeliverySeq = 1;
 
 const demoBackupsStore: BackupRecord[] = [];
+
+const demoBadgesStore: GamificationBadge[] = INITIAL_BADGES.map((b) => ({
+  ...b,
+  criteria: { ...b.criteria },
+}));
+const demoStudentBadgesStore: StudentBadgeRecord[] = INITIAL_STUDENT_BADGES.map((sb) => ({
+  ...sb,
+}));
+const demoQuestsStore: GamificationQuest[] = INITIAL_QUESTS.map((q) => ({
+  ...q,
+  criteria: { ...q.criteria },
+}));
+const demoStudentQuestsStore: StudentQuestRecord[] = INITIAL_STUDENT_QUESTS.map((sq) => ({
+  ...sq,
+}));
+const demoPointTransactionsStore: PointTransactionRecord[] = INITIAL_POINT_TRANSACTIONS.map((pt) => ({
+  ...pt,
+}));
+const demoWellbeingCheckinsStore: WellbeingCheckin[] = INITIAL_WELLBEING_CHECKINS.map((w) => ({
+  ...w,
+}));
+const wellbeingAiDailyQuotaMap = new Map<string, number>();
+
+const demoBudgetCategoriesStore: BudgetCategoryRecord[] = INITIAL_BUDGET_CATEGORIES.map((c) => ({
+  ...c,
+}));
+const demoBudgetsStore: BudgetRecord[] = INITIAL_BUDGETS.map((b) => ({
+  ...b,
+}));
+const demoExpensesStore: ExpenseRecord[] = INITIAL_EXPENSES.map((e) => ({
+  ...e,
+}));
+const demoProcurementReceivedStore: ProcurementReceivedCandidate[] = INITIAL_PROCUREMENT_RECEIVED.map(
+  (p) => ({ ...p })
+);
+const demoCollabDocumentsStore: CollabDocumentRecord[] = INITIAL_COLLAB_DOCUMENTS.map((d) => ({
+  ...d,
+  collaborators: [...d.collaborators],
+}));
+const demoCollabPresenceMap = new Map<string, CollabPresenceRecord>();
+
 let demoBackupSchedule: BackupScheduleRecord = {
   id: 1,
   is_enabled: false,
@@ -139,6 +214,93 @@ const demoAiUsageMap = new Map<
   string,
   { usage_date: string; feature: string; request_count: number; fallback_count: number }
 >();
+
+const demoSemanticEmbeddingsCache = new Map<
+  string,
+  {
+    entityType: SearchEntityType;
+    entityId: string;
+    contentHash: string;
+    embedding: number[];
+  }
+>();
+
+async function upsertEntityEmbedding(params: {
+  entityType: SearchEntityType;
+  entityId: string;
+  text: string;
+  isDemo: boolean;
+  ticketType?: string | null;
+  isAnonymous?: boolean | null;
+}): Promise<'indexed' | 'skipped' | 'unavailable'> {
+  // STRICT PRIVACY: never generate/store embeddings for counseling or anonymous tickets
+  if (
+    params.entityType === 'tiket' &&
+    (params.ticketType === 'konseling' || params.isAnonymous)
+  ) {
+    return 'skipped';
+  }
+  const cleanText = params.text.trim();
+  if (!cleanText) return 'skipped';
+
+  const contentHash = crypto.createHash('sha256').update(cleanText).digest('hex');
+  const cacheKey = `${params.entityType}:${params.entityId}`;
+
+  if (params.isDemo) {
+    const existing = demoSemanticEmbeddingsCache.get(cacheKey);
+    if (existing && existing.contentHash === contentHash) {
+      return 'skipped';
+    }
+    const vec = await generateTextEmbedding768(cleanText);
+    if (!vec) return 'unavailable';
+    demoSemanticEmbeddingsCache.set(cacheKey, {
+      entityType: params.entityType,
+      entityId: params.entityId,
+      contentHash,
+      embedding: vec,
+    });
+    recordAiUsageMetric('semantic_search', false);
+    return 'indexed';
+  }
+
+  const adminClient = createServerAdminClient();
+  if (!adminClient) return 'unavailable';
+
+  try {
+    const { data: existing, error: selErr } = await adminClient
+      .from('embeddings')
+      .select('content_hash')
+      .eq('entity_type', params.entityType)
+      .eq('entity_id', params.entityId)
+      .maybeSingle();
+
+    if (selErr) {
+      return 'unavailable';
+    }
+    if (existing && existing.content_hash === contentHash) {
+      return 'skipped';
+    }
+
+    const vec = await generateTextEmbedding768(cleanText);
+    if (!vec) return 'unavailable';
+
+    const { error: upsertErr } = await adminClient.from('embeddings').upsert(
+      {
+        entity_type: params.entityType,
+        entity_id: params.entityId,
+        content_hash: contentHash,
+        embedding: `[${vec.join(',')}]`,
+      },
+      { onConflict: 'entity_type,entity_id' }
+    );
+    if (upsertErr) return 'unavailable';
+
+    recordAiUsageMetric('semantic_search', false);
+    return 'indexed';
+  } catch {
+    return 'unavailable';
+  }
+}
 
 function maskWebhookSecret(secret: string): string {
   if (!secret || secret.length < 10) return 'whsec_****';
@@ -255,7 +417,12 @@ function normalizeEndpointPath(rawPath: string): string {
 }
 
 function recordAiUsageMetric(
-  feature: 'generate_questions' | 'ticket_triage' | 'weekly_briefing',
+  feature:
+    | 'generate_questions'
+    | 'ticket_triage'
+    | 'weekly_briefing'
+    | 'semantic_search'
+    | 'wellbeing_insight',
   usedFallback: boolean
 ) {
   const today = getTodayWIBIso();
@@ -531,6 +698,8 @@ const ALLOWED_UPLOAD_ROLES_BY_PURPOSE: Record<string, UserRole[]> = {
   material_file: ['guru', 'super_admin'],
   asset_photo: ['super_admin'],
   school_logo: ['super_admin'],
+  expense_receipt: ['super_admin'],
+  expense_transfer_proof: ['super_admin'],
 };
 
 interface RequestIdentity {
@@ -743,6 +912,8 @@ const UploadRequestSchema = z.object({
     'material_file',
     'asset_photo',
     'school_logo',
+    'expense_receipt',
+    'expense_transfer_proof',
   ]),
   entity_id: z.string().min(1).max(128),
   content_type: z.enum(ALLOWED_MATERIAL_MIME_TYPES),
@@ -757,6 +928,8 @@ const UploadLinkSchema = z.object({
     'material_file',
     'asset_photo',
     'school_logo',
+    'expense_receipt',
+    'expense_transfer_proof',
   ]),
   entity_id: z.string().min(1).max(128),
   object_key: z.string().min(5).max(512),
@@ -2397,8 +2570,12 @@ export function createApiApp() {
 
       const { purpose, entity_id, content_type, file_size_bytes } = parsed.data;
 
+      const allowsPdf =
+        purpose === 'material_file' ||
+        purpose === 'expense_receipt' ||
+        purpose === 'expense_transfer_proof';
       if (
-        purpose !== 'material_file' &&
+        !allowsPdf &&
         !ALLOWED_UPLOAD_MIME_TYPES.includes(
           content_type as (typeof ALLOWED_UPLOAD_MIME_TYPES)[number]
         )
@@ -2692,7 +2869,51 @@ export function createApiApp() {
               .from('school_settings')
               .update({ logo_key: object_key, updated_at: new Date().toISOString() })
               .eq('id', 1);
+          } else if (purpose === 'expense_receipt') {
+            const { data: expRow } = await adminClient
+              .from('expenses')
+              .select('id')
+              .eq('id', entity_id)
+              .maybeSingle();
+            if (!expRow) {
+              res.status(404).json({ error: 'Pengeluaran anggaran tidak ditemukan.' });
+              return;
+            }
+            const { error: expErr } = await adminClient
+              .from('expenses')
+              .update({ receipt_key: object_key })
+              .eq('id', entity_id);
+            if (expErr) {
+              res.status(500).json({ error: expErr.message });
+              return;
+            }
+          } else if (purpose === 'expense_transfer_proof') {
+            const { data: expRow } = await adminClient
+              .from('expenses')
+              .select('id')
+              .eq('id', entity_id)
+              .maybeSingle();
+            if (!expRow) {
+              res.status(404).json({ error: 'Pengeluaran anggaran tidak ditemukan.' });
+              return;
+            }
+            const { error: expErr } = await adminClient
+              .from('expenses')
+              .update({ transfer_proof_key: object_key })
+              .eq('id', entity_id);
+            if (expErr) {
+              res.status(500).json({ error: expErr.message });
+              return;
+            }
           }
+        }
+      } else if (identity.isDemo) {
+        if (purpose === 'expense_receipt') {
+          const target = demoExpensesStore.find((e) => e.id === entity_id);
+          if (target) target.receipt_key = object_key;
+        } else if (purpose === 'expense_transfer_proof') {
+          const target = demoExpensesStore.find((e) => e.id === entity_id);
+          if (target) target.transfer_proof_key = object_key;
         }
       }
 
@@ -2755,6 +2976,15 @@ export function createApiApp() {
           identity.role !== 'kepala_sekolah'
         ) {
           res.status(403).json({ error: 'Akses lampiran tiket ditolak.' });
+          return;
+        }
+        if (
+          (purposeSegment === 'expense_receipt' ||
+            purposeSegment === 'expense_transfer_proof') &&
+          identity.role !== 'super_admin' &&
+          identity.role !== 'kepala_sekolah'
+        ) {
+          res.status(403).json({ error: 'Akses bukti pengeluaran anggaran ditolak.' });
           return;
         }
       }
@@ -4125,6 +4355,16 @@ export function createApiApp() {
             .eq('id', ticket_id);
 
           recordAiUsageMetric('ticket_triage', result.ai_fallback_used);
+          if (ticketType !== 'konseling') {
+            void upsertEntityEmbedding({
+              entityType: 'tiket',
+              entityId: ticket_id,
+              text: `${title} ${description}`,
+              isDemo: false,
+              ticketType,
+              isAnonymous: false,
+            });
+          }
           void emitWebhook(
             'ticket.created',
             {
@@ -4160,6 +4400,16 @@ export function createApiApp() {
         ticketType,
       });
       recordAiUsageMetric('ticket_triage', result.ai_fallback_used);
+      if (ticketType !== 'konseling') {
+        void upsertEntityEmbedding({
+          entityType: 'tiket',
+          entityId: ticket_id,
+          text: `${title} ${description}`,
+          isDemo: true,
+          ticketType,
+          isAnonymous: false,
+        });
+      }
       void emitWebhook(
         'ticket.created',
         {
@@ -5076,12 +5326,25 @@ export function createApiApp() {
           res.status(400).json({ error: error.message });
           return;
         }
+        void upsertEntityEmbedding({
+          entityType: 'materi',
+          entityId: data.id,
+          text: `${data.subject} ${data.title} ${data.description || ''}`,
+          isDemo: false,
+        });
         res.status(201).json({ data });
         return;
       }
+      const demoMatId = nanoid(12);
+      void upsertEntityEmbedding({
+        entityType: 'materi',
+        entityId: demoMatId,
+        text: `${parsed.data.subject} ${parsed.data.title} ${parsed.data.description || ''}`,
+        isDemo: true,
+      });
       res.status(201).json({
         data: {
-          id: nanoid(12),
+          id: demoMatId,
           ...parsed.data,
           description: parsed.data.description ?? null,
           link_url: parsed.data.link_url ?? null,
@@ -5135,6 +5398,12 @@ export function createApiApp() {
           res.status(400).json({ error: error.message });
           return;
         }
+        void upsertEntityEmbedding({
+          entityType: 'materi',
+          entityId: data.id,
+          text: `${data.subject} ${data.title} ${data.description || ''}`,
+          isDemo: false,
+        });
         res.json({ data });
         return;
       }
@@ -5450,12 +5719,25 @@ export function createApiApp() {
           res.status(400).json({ error: error.message });
           return;
         }
+        void upsertEntityEmbedding({
+          entityType: 'berita',
+          entityId: data.id,
+          text: `${data.title} ${data.content}`,
+          isDemo: false,
+        });
         res.status(201).json({ data });
         return;
       }
+      const demoAnnId = nanoid(12);
+      void upsertEntityEmbedding({
+        entityType: 'berita',
+        entityId: demoAnnId,
+        text: `${parsed.data.title} ${parsed.data.content}`,
+        isDemo: true,
+      });
       res.status(201).json({
         data: {
-          id: nanoid(12),
+          id: demoAnnId,
           ...parsed.data,
           published_by: identity.userId,
           created_at: new Date().toISOString(),
@@ -5496,6 +5778,12 @@ export function createApiApp() {
           res.status(400).json({ error: error.message });
           return;
         }
+        void upsertEntityEmbedding({
+          entityType: 'berita',
+          entityId: data.id,
+          text: `${data.title} ${data.content}`,
+          isDemo: false,
+        });
         res.json({ data });
         return;
       }
@@ -5625,13 +5913,26 @@ export function createApiApp() {
           res.status(400).json({ error: error.message });
           return;
         }
+        void upsertEntityEmbedding({
+          entityType: 'buku',
+          entityId: data.id,
+          text: `${data.title} ${data.author || ''} ${data.category || ''} ${data.isbn || ''}`,
+          isDemo: false,
+        });
         res.status(201).json({ data });
         return;
       }
 
+      const demoBookId = nanoid(12);
+      void upsertEntityEmbedding({
+        entityType: 'buku',
+        entityId: demoBookId,
+        text: `${parsed.data.title} ${parsed.data.author || ''} ${parsed.data.category || ''} ${parsed.data.isbn || ''}`,
+        isDemo: true,
+      });
       res.status(201).json({
         data: {
-          id: nanoid(12),
+          id: demoBookId,
           title: parsed.data.title,
           author: parsed.data.author || null,
           isbn: parsed.data.isbn || null,
@@ -5674,6 +5975,12 @@ export function createApiApp() {
           res.status(400).json({ error: error.message });
           return;
         }
+        void upsertEntityEmbedding({
+          entityType: 'buku',
+          entityId: data.id,
+          text: `${data.title} ${data.author || ''} ${data.category || ''} ${data.isbn || ''}`,
+          isDemo: false,
+        });
         res.json({ data });
         return;
       }
@@ -6346,11 +6653,24 @@ export function createApiApp() {
           res.status(400).json({ error: error.message });
           return;
         }
+        void upsertEntityEmbedding({
+          entityType: 'aset',
+          entityId: data.id,
+          text: `${data.name} ${data.code || ''} ${data.category || ''} ${data.location || ''} ${data.condition || ''}`,
+          isDemo: false,
+        });
         res.status(201).json({ data });
         return;
       }
+      const demoAssetId = nanoid(12);
+      void upsertEntityEmbedding({
+        entityType: 'aset',
+        entityId: demoAssetId,
+        text: `${parsed.data.name} ${parsed.data.code || ''} ${parsed.data.category || ''} ${parsed.data.location || ''} ${parsed.data.condition || ''}`,
+        isDemo: true,
+      });
       res.status(201).json({
-        data: { id: nanoid(12), ...parsed.data, created_at: new Date().toISOString() },
+        data: { id: demoAssetId, ...parsed.data, created_at: new Date().toISOString() },
       });
     })
   );
@@ -6384,6 +6704,12 @@ export function createApiApp() {
           res.status(400).json({ error: error.message });
           return;
         }
+        void upsertEntityEmbedding({
+          entityType: 'aset',
+          entityId: data.id,
+          text: `${data.name} ${data.code || ''} ${data.category || ''} ${data.location || ''} ${data.condition || ''}`,
+          isDemo: false,
+        });
         res.json({ data });
         return;
       }
@@ -7794,7 +8120,135 @@ export function createApiApp() {
     })
   );
 
-  // Semantic search endpoint — gracefully falls back to Search 2.0 full-text until pgvector is approved
+  // Semantic search endpoint — pgvector + Gemini Embeddings 768-dim with graceful fallback to Search 2.0
+  app.post(
+    '/api/search/reindex',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat melakukan reindex semantik.' });
+        return;
+      }
+
+      let indexed = 0;
+      let skipped = 0;
+      let unavailable = 0;
+
+      const collectBatch = async (
+        entries: Array<{
+          entityType: SearchEntityType;
+          entityId: string;
+          text: string;
+          ticketType?: string | null;
+          isAnonymous?: boolean | null;
+        }>
+      ) => {
+        for (const item of entries) {
+          const outcome = await upsertEntityEmbedding({
+            ...item,
+            isDemo: identity.isDemo,
+          });
+          if (outcome === 'indexed') indexed += 1;
+          else if (outcome === 'skipped') skipped += 1;
+          else unavailable += 1;
+        }
+      };
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const [newsRes, matRes, bookRes, assetRes, tktRes] = await Promise.all([
+          adminClient.from('announcements').select('id, title, content').limit(30),
+          adminClient.from('materials').select('id, subject, title, description').limit(30),
+          adminClient.from('library_books').select('id, title, author, category, isbn').limit(30),
+          adminClient.from('assets').select('id, name, code, category, location, condition').limit(30),
+          adminClient
+            .from('service_tickets')
+            .select('id, title, description, ticket_type, is_anonymous')
+            .neq('ticket_type', 'konseling')
+            .eq('is_anonymous', false)
+            .limit(30),
+        ]);
+
+        await collectBatch([
+          ...((newsRes.data || []) as Array<{ id: string; title: string; content: string }>).map((a) => ({
+            entityType: 'berita' as const,
+            entityId: a.id,
+            text: `${a.title} ${a.content}`,
+          })),
+          ...((matRes.data || []) as Array<{ id: string; subject: string; title: string; description: string | null }>).map((m) => ({
+            entityType: 'materi' as const,
+            entityId: m.id,
+            text: `${m.subject} ${m.title} ${m.description || ''}`,
+          })),
+          ...((bookRes.data || []) as Array<{ id: string; title: string; author: string | null; category: string | null; isbn: string | null }>).map((b) => ({
+            entityType: 'buku' as const,
+            entityId: b.id,
+            text: `${b.title} ${b.author || ''} ${b.category || ''} ${b.isbn || ''}`,
+          })),
+          ...((assetRes.data || []) as Array<{ id: string; name: string; code: string | null; category: string | null; location: string | null; condition: string }>).map((ast) => ({
+            entityType: 'aset' as const,
+            entityId: ast.id,
+            text: `${ast.name} ${ast.code || ''} ${ast.category || ''} ${ast.location || ''} ${ast.condition}`,
+          })),
+          ...((tktRes.data || []) as Array<{ id: string; title: string; description: string; ticket_type: string; is_anonymous: boolean }>).map((t) => ({
+            entityType: 'tiket' as const,
+            entityId: t.id,
+            text: `${t.title} ${t.description}`,
+            ticketType: t.ticket_type,
+            isAnonymous: t.is_anonymous,
+          })),
+        ]);
+      } else {
+        await collectBatch([
+          ...INITIAL_ANNOUNCEMENTS.map((a) => ({
+            entityType: 'berita' as const,
+            entityId: a.id,
+            text: `${a.title} ${a.content}`,
+          })),
+          ...INITIAL_MATERIALS.map((m) => ({
+            entityType: 'materi' as const,
+            entityId: m.id,
+            text: `${m.subject} ${m.title} ${m.description || ''}`,
+          })),
+          ...INITIAL_LIBRARY_BOOKS.map((b) => ({
+            entityType: 'buku' as const,
+            entityId: b.id,
+            text: `${b.title} ${b.author || ''} ${b.category || ''} ${b.isbn || ''}`,
+          })),
+          ...INITIAL_SCHOOL_ASSETS.map((ast) => ({
+            entityType: 'aset' as const,
+            entityId: ast.id,
+            text: `${ast.name} ${ast.code || ''} ${ast.category || ''} ${ast.location || ''} ${ast.condition}`,
+          })),
+          ...INITIAL_TICKETS.filter((t) => t.ticket_type !== 'konseling' && !t.is_anonymous).map((t) => ({
+            entityType: 'tiket' as const,
+            entityId: t.id,
+            text: `${t.title} ${t.description}`,
+            ticketType: t.ticket_type,
+            isAnonymous: t.is_anonymous,
+          })),
+        ]);
+      }
+
+      const semanticConfigured = indexed > 0 || skipped > 0;
+      res.json({
+        data: {
+          indexed,
+          skipped,
+          unavailable,
+          semanticConfigured,
+          message: semanticConfigured
+            ? `Reindex semantik selesai: ${indexed} baru diindeks, ${skipped} sudah mutakhir.`
+            : 'GEMINI_API_KEY atau tabel embeddings (pgvector) belum aktif untuk membuat indeks vektor.',
+        },
+      });
+    })
+  );
+
   app.get(
     '/api/search/semantic',
     asyncHandler(async (req: Request, res: Response) => {
@@ -7815,12 +8269,384 @@ export function createApiApp() {
       const pageRaw = Number(req.query.page || 1);
       const page = Number.isFinite(pageRaw) ? Math.max(1, Math.floor(pageRaw)) : 1;
 
-      const result = await runUnifiedSearch(identity, q, typeFilter, limit, page);
+      if (q.trim().length < 2) {
+        const empty = await runUnifiedSearch(identity, q, typeFilter, limit, page);
+        res.json({ data: empty });
+        return;
+      }
+
+      const queryVec = await generateTextEmbedding768(q);
+      if (!queryVec) {
+        recordAiUsageMetric('semantic_search', true);
+        const fallback = await runUnifiedSearch(identity, q, typeFilter, limit, page);
+        res.json({
+          data: {
+            ...fallback,
+            semanticEnabled: false,
+            fallbackUsed: true,
+          },
+        });
+        return;
+      }
+
+      recordAiUsageMetric('semantic_search', false);
+
+      const role = identity.role;
+      const newsUrl =
+        role === 'super_admin'
+          ? '/dashboard/admin/pengumuman'
+          : role === 'kepala_sekolah'
+            ? '/dashboard/kepsek/pengumuman'
+            : '/pengumuman';
+      const materialUrl =
+        role === 'guru'
+          ? '/dashboard/guru/materi'
+          : role === 'siswa'
+            ? '/dashboard/siswa/materi'
+            : role === 'wali_murid'
+              ? '/dashboard/wali/materi'
+              : role === 'super_admin'
+                ? '/dashboard/admin/jadwal'
+                : '/dashboard/kepsek/laporan';
+      const bookUrl =
+        role === 'super_admin'
+          ? '/dashboard/admin/perpustakaan'
+          : role === 'guru'
+            ? '/dashboard/guru/perpustakaan'
+            : role === 'siswa'
+              ? '/dashboard/siswa/perpustakaan'
+              : role === 'wali_murid'
+                ? '/dashboard/wali/perpustakaan'
+                : role === 'guru_bk'
+                  ? '/dashboard/bk'
+                  : '/dashboard/kepsek';
+      const assetUrl =
+        role === 'super_admin'
+          ? '/dashboard/admin/aset'
+          : role === 'kepala_sekolah'
+            ? '/dashboard/kepsek/laporan'
+            : role === 'guru'
+              ? '/dashboard/guru/tiket'
+              : '/dashboard/bk';
+      const ticketUrl =
+        role === 'super_admin'
+          ? '/dashboard/admin/tiket-sarpras'
+          : role === 'guru_bk'
+            ? '/dashboard/bk/tiket'
+            : role === 'guru'
+              ? '/dashboard/guru/tiket'
+              : role === 'siswa'
+                ? '/dashboard/siswa/tiket'
+                : '/dashboard/kepsek';
+
+      const canSearchMaterials = ['super_admin', 'guru', 'siswa', 'wali_murid', 'kepala_sekolah'].includes(role);
+      const canSearchAssets = ['super_admin', 'guru', 'guru_bk', 'kepala_sekolah'].includes(role);
+      const canSearchTickets = role !== 'wali_murid';
+
+      const semanticHits: GlobalSearchResultItem[] = [];
+
+      if (!identity.isDemo && identity.accessToken) {
+        const userClient = createServerUserClient(identity.accessToken);
+        if (!userClient) {
+          const fallback = await runUnifiedSearch(identity, q, typeFilter, limit, page);
+          res.json({ data: { ...fallback, semanticEnabled: false, fallbackUsed: true } });
+          return;
+        }
+
+        const rpcRes = await userClient.rpc('match_embeddings', {
+          query_embedding: `[${queryVec.join(',')}]`,
+          match_threshold: 0.25,
+          match_count: 30,
+          filter_types: typeFilter === 'all' ? null : [typeFilter],
+        });
+
+        if (rpcRes.error || !Array.isArray(rpcRes.data)) {
+          const fallback = await runUnifiedSearch(identity, q, typeFilter, limit, page);
+          res.json({
+            data: {
+              ...fallback,
+              semanticEnabled: false,
+              fallbackUsed: true,
+            },
+          });
+          return;
+        }
+
+        const matches = rpcRes.data as Array<{
+          entity_type: SearchEntityType;
+          entity_id: string;
+          similarity: number;
+        }>;
+        const simMap = new Map<string, number>(
+          matches.map((m) => [`${m.entity_type}:${m.entity_id}`, Number(m.similarity || 0)])
+        );
+        const idsByType = (t: SearchEntityType) =>
+          matches.filter((m) => m.entity_type === t).map((m) => m.entity_id);
+
+        const [newsIds, matIds, bookIds, assetIds, tktIds] = [
+          idsByType('berita'),
+          canSearchMaterials ? idsByType('materi') : [],
+          idsByType('buku'),
+          canSearchAssets ? idsByType('aset') : [],
+          canSearchTickets ? idsByType('tiket') : [],
+        ];
+
+        const [newsHydrate, matHydrate, bookHydrate, assetHydrate, tktHydrate] = await Promise.all([
+          newsIds.length > 0
+            ? userClient.from('announcements').select('id, title, content').in('id', newsIds)
+            : Promise.resolve({ data: [] }),
+          matIds.length > 0
+            ? userClient.from('materials').select('id, subject, title, description').in('id', matIds)
+            : Promise.resolve({ data: [] }),
+          bookIds.length > 0
+            ? userClient
+                .from('library_books')
+                .select('id, title, author, isbn, available_copies, total_copies')
+                .in('id', bookIds)
+            : Promise.resolve({ data: [] }),
+          assetIds.length > 0
+            ? userClient.from('assets').select('id, name, code, location, condition').in('id', assetIds)
+            : Promise.resolve({ data: [] }),
+          tktIds.length > 0
+            ? userClient
+                .from('service_tickets')
+                .select('id, title, ticket_type, status, urgency, is_anonymous')
+                .in('id', tktIds)
+                .neq('ticket_type', 'konseling')
+                .eq('is_anonymous', false)
+            : Promise.resolve({ data: [] }),
+        ]);
+
+        for (const a of (newsHydrate.data || []) as Array<{ id: string; title: string; content: string }>) {
+          const sim = simMap.get(`berita:${a.id}`) ?? 0.5;
+          semanticHits.push({
+            id: `berita:${a.id}`,
+            rank: Number(sim.toFixed(3)),
+            type: 'berita',
+            title: a.title,
+            subtitle: a.content.slice(0, 110),
+            url: newsUrl,
+            icon: 'Megaphone',
+          });
+        }
+        for (const m of (matHydrate.data || []) as Array<{ id: string; subject: string; title: string; description: string | null }>) {
+          const sim = simMap.get(`materi:${m.id}`) ?? 0.5;
+          semanticHits.push({
+            id: `materi:${m.id}`,
+            rank: Number(sim.toFixed(3)),
+            type: 'materi',
+            title: m.title,
+            subtitle: `${m.subject}${m.description ? ` · ${m.description.slice(0, 80)}` : ''}`,
+            url: materialUrl,
+            icon: 'FileText',
+          });
+        }
+        for (const b of (bookHydrate.data || []) as Array<{ id: string; title: string; author: string | null; isbn: string | null; available_copies: number; total_copies: number }>) {
+          const sim = simMap.get(`buku:${b.id}`) ?? 0.5;
+          semanticHits.push({
+            id: `buku:${b.id}`,
+            rank: Number(sim.toFixed(3)),
+            type: 'buku',
+            title: b.title,
+            subtitle: `${b.author || 'Anonim'} · ISBN ${b.isbn || '-'} · ${b.available_copies}/${b.total_copies} eks`,
+            url: bookUrl,
+            icon: 'BookOpen',
+          });
+        }
+        for (const ast of (assetHydrate.data || []) as Array<{ id: string; name: string; code: string | null; location: string | null; condition: string }>) {
+          const sim = simMap.get(`aset:${ast.id}`) ?? 0.5;
+          semanticHits.push({
+            id: `aset:${ast.id}`,
+            rank: Number(sim.toFixed(3)),
+            type: 'aset',
+            title: ast.name,
+            subtitle: `Kode ${ast.code || '-'} · ${ast.location || '-'} · ${ast.condition}`,
+            url: assetUrl,
+            icon: 'Package',
+          });
+        }
+        for (const t of (tktHydrate.data || []) as Array<{ id: string; title: string; ticket_type: string; status: string; urgency: string }>) {
+          const sim = simMap.get(`tiket:${t.id}`) ?? 0.5;
+          semanticHits.push({
+            id: `tiket:${t.id}`,
+            rank: Number(sim.toFixed(3)),
+            type: 'tiket',
+            title: t.title,
+            subtitle: `${t.ticket_type.toUpperCase()} · ${t.urgency} · ${t.status}`,
+            url: ticketUrl,
+            icon: 'Ticket',
+          });
+        }
+      } else {
+        // Demo Mode Semantic Search using cached Gemini 768-dim vectors + cosineSimilarity
+        const demoCandidates: Array<{
+          entityType: SearchEntityType;
+          entityId: string;
+          text: string;
+          title: string;
+          subtitle: string;
+          url: string;
+          icon: string;
+        }> = [];
+
+        for (const a of INITIAL_ANNOUNCEMENTS) {
+          const visible =
+            a.target_roles.includes(role) &&
+            (role === 'super_admin' || role === 'kepala_sekolah' || a.is_active);
+          if (!visible) continue;
+          demoCandidates.push({
+            entityType: 'berita',
+            entityId: a.id,
+            text: `${a.title} ${a.content}`,
+            title: a.title,
+            subtitle: a.content.slice(0, 110),
+            url: newsUrl,
+            icon: 'Megaphone',
+          });
+        }
+
+        if (canSearchMaterials) {
+          const allowedClassIds = new Set(
+            INITIAL_STUDENTS.filter((s) =>
+              role === 'siswa'
+                ? s.profile_id === identity.userId
+                : role === 'wali_murid'
+                  ? s.guardian_id === identity.userId
+                  : true
+            ).map((s) => s.class_id)
+          );
+          for (const m of INITIAL_MATERIALS) {
+            if ((role === 'siswa' || role === 'wali_murid') && !allowedClassIds.has(m.class_id)) {
+              continue;
+            }
+            demoCandidates.push({
+              entityType: 'materi',
+              entityId: m.id,
+              text: `${m.subject} ${m.title} ${m.description || ''}`,
+              title: m.title,
+              subtitle: `${m.subject}${m.description ? ` · ${m.description.slice(0, 80)}` : ''}`,
+              url: materialUrl,
+              icon: 'FileText',
+            });
+          }
+        }
+
+        for (const b of INITIAL_LIBRARY_BOOKS) {
+          demoCandidates.push({
+            entityType: 'buku',
+            entityId: b.id,
+            text: `${b.title} ${b.author || ''} ${b.category || ''} ${b.isbn || ''}`,
+            title: b.title,
+            subtitle: `${b.author || 'Anonim'} · ISBN ${b.isbn || '-'} · ${b.available_copies}/${b.total_copies} eks`,
+            url: bookUrl,
+            icon: 'BookOpen',
+          });
+        }
+
+        if (canSearchAssets) {
+          for (const ast of INITIAL_SCHOOL_ASSETS) {
+            demoCandidates.push({
+              entityType: 'aset',
+              entityId: ast.id,
+              text: `${ast.name} ${ast.code || ''} ${ast.category || ''} ${ast.location || ''} ${ast.condition}`,
+              title: ast.name,
+              subtitle: `Kode ${ast.code || '-'} · ${ast.location || '-'} · ${ast.condition}`,
+              url: assetUrl,
+              icon: 'Package',
+            });
+          }
+        }
+
+        if (canSearchTickets) {
+          for (const t of INITIAL_TICKETS) {
+            if (t.ticket_type === 'konseling' || t.is_anonymous) continue;
+            const allowed =
+              role === 'super_admin' ||
+              role === 'kepala_sekolah' ||
+              role === 'guru_bk' ||
+              t.submitted_by === identity.userId;
+            if (!allowed) continue;
+            demoCandidates.push({
+              entityType: 'tiket',
+              entityId: t.id,
+              text: `${t.title} ${t.description}`,
+              title: t.title,
+              subtitle: `${t.ticket_type.toUpperCase()} · ${t.urgency} · ${t.status}`,
+              url: ticketUrl,
+              icon: 'Ticket',
+            });
+          }
+        }
+
+        const filteredCandidates =
+          typeFilter === 'all'
+            ? demoCandidates
+            : demoCandidates.filter((c) => c.entityType === typeFilter);
+
+        for (const cand of filteredCandidates.slice(0, 25)) {
+          await upsertEntityEmbedding({
+            entityType: cand.entityType,
+            entityId: cand.entityId,
+            text: cand.text,
+            isDemo: true,
+          });
+          const cached = demoSemanticEmbeddingsCache.get(`${cand.entityType}:${cand.entityId}`);
+          if (cached) {
+            const sim = cosineSimilarity(queryVec, cached.embedding);
+            if (sim >= 0.25) {
+              semanticHits.push({
+                id: `${cand.entityType}:${cand.entityId}`,
+                rank: Number(sim.toFixed(3)),
+                type: cand.entityType,
+                title: cand.title,
+                subtitle: cand.subtitle,
+                url: cand.url,
+                icon: cand.icon,
+              });
+            }
+          }
+        }
+      }
+
+      // Merge full-text results with semantic cosine hits for balanced Search 2.0 ranking
+      const fullText = await runUnifiedSearch(identity, q, 'all', 100, 1);
+      const mergedMap = new Map<string, GlobalSearchResultItem>();
+      for (const item of fullText.items) {
+        mergedMap.set(item.id, item);
+      }
+      for (const sItem of semanticHits) {
+        const existing = mergedMap.get(sItem.id);
+        if (existing) {
+          mergedMap.set(sItem.id, {
+            ...existing,
+            rank: Number((Math.max(existing.rank, sItem.rank) + 0.15).toFixed(3)),
+          });
+        } else {
+          mergedMap.set(sItem.id, sItem);
+        }
+      }
+
+      const mergedAll = Array.from(mergedMap.values());
+      const countsByType = EMPTY_COUNTS();
+      for (const item of mergedAll) {
+        countsByType[item.type] += 1;
+      }
+      const filtered = (
+        typeFilter === 'all' ? mergedAll : mergedAll.filter((it) => it.type === typeFilter)
+      ).sort((a, b) => b.rank - a.rank || a.title.localeCompare(b.title));
+
+      const startIdx = (page - 1) * limit;
       res.json({
         data: {
-          ...result,
-          semanticEnabled: false,
-          fallbackUsed: true,
+          query: q,
+          type: typeFilter,
+          page,
+          limit,
+          total: filtered.length,
+          countsByType,
+          semanticEnabled: true,
+          fallbackUsed: false,
+          items: filtered.slice(startIdx, startIdx + limit),
         },
       });
     })
@@ -9293,10 +10119,10 @@ export function createApiApp() {
           res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
           return;
         }
-        const [backupsRes, schedRes] = await Promise.all([
+        const [backupsPrimary, schedRes] = await Promise.all([
           adminClient
             .from('backups')
-            .select('id, filename, size_bytes, tables, checksum, encrypted, storage_mode, created_by, created_at, expires_at')
+            .select('id, filename, size_bytes, tables, zip_object_key, checksum, encrypted, storage_mode, created_by, created_at, expires_at')
             .order('created_at', { ascending: false })
             .limit(60),
           adminClient
@@ -9305,13 +10131,34 @@ export function createApiApp() {
             .eq('id', 1)
             .maybeSingle(),
         ]);
-        if (backupsRes.error) {
-          res.status(400).json({ error: backupsRes.error.message });
+        let rawBackups: Array<Record<string, unknown>> = (backupsPrimary.data || []) as Array<
+          Record<string, unknown>
+        >;
+        let backupsError = backupsPrimary.error;
+        if (backupsError && backupsError.message?.includes('zip_object_key')) {
+          const fallbackRes = await adminClient
+            .from('backups')
+            .select('id, filename, size_bytes, tables, checksum, encrypted, storage_mode, created_by, created_at, expires_at')
+            .order('created_at', { ascending: false })
+            .limit(60);
+          rawBackups = (fallbackRes.data || []) as Array<Record<string, unknown>>;
+          backupsError = fallbackRes.error;
+        }
+        if (backupsError) {
+          res.status(400).json({ error: backupsError.message });
           return;
         }
+        const normalizedBackups = rawBackups.map((rec) => {
+          const zipKey = typeof rec.zip_object_key === 'string' ? rec.zip_object_key : null;
+          return {
+            ...rec,
+            zip_object_key: zipKey,
+            zip_filename: zipKey ? zipKey.split('/').pop() || null : null,
+          };
+        });
         res.json({
           data: {
-            backups: backupsRes.data || [],
+            backups: normalizedBackups,
             schedule: schedRes.data || demoBackupSchedule,
             r2Configured,
             encryptionEnabled,
@@ -9364,6 +10211,7 @@ export function createApiApp() {
       const combinedHash = crypto.createHash('sha256');
       const tableArtifacts: BackupTableArtifact[] = [];
       let totalSizeBytes = 0;
+      const zip = new JSZip();
 
       for (const spec of BACKUP_TABLE_SPECS) {
         let rows: Array<Record<string, unknown>> = spec.demoRows;
@@ -9380,6 +10228,7 @@ export function createApiApp() {
         }
 
         const plainCsv = rowsToCsvBuffer(rows, spec.columns);
+        zip.file(`${spec.name}.csv`, plainCsv);
         const { buffer: finalBuffer, encrypted } = encryptBackupBufferIfConfigured(plainCsv);
         combinedHash.update(spec.name);
         combinedHash.update(finalBuffer);
@@ -9420,20 +10269,69 @@ export function createApiApp() {
       }
 
       const checksum = combinedHash.digest('hex');
+
+      // Bundle all 16 plain CSVs + manifest.json into single .zip (and .zip.enc if AES-256-GCM key set)
+      zip.file(
+        'manifest.json',
+        JSON.stringify(
+          {
+            backup_id: backupId,
+            created_at: nowIso,
+            date_wib: dateFolder,
+            checksum_sha256: checksum,
+            encrypted: encryptionEnabled,
+            tables: tableArtifacts.map((t) => ({
+              table: t.table,
+              row_count: t.row_count,
+              filename: `${t.table}.csv`,
+            })),
+          },
+          null,
+          2
+        )
+      );
+
+      const plainZipBuffer = await zip.generateAsync({
+        type: 'nodebuffer',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 6 },
+      });
+      const { buffer: finalZipBuffer, encrypted: zipEncrypted } =
+        encryptBackupBufferIfConfigured(plainZipBuffer);
+      const zipFilename = `educore-backup-${dateFolder}.zip${zipEncrypted ? '.enc' : ''}`;
+      const zipObjectKey = `backups/${dateFolder}/${backupId}/${zipFilename}`;
+      const zipContentType = zipEncrypted ? 'application/octet-stream' : 'application/zip';
+
+      if (useR2) {
+        await putObjectBuffer({
+          objectKey: zipObjectKey,
+          body: finalZipBuffer,
+          contentType: zipContentType,
+        });
+      } else {
+        localBackupObjectStore.set(zipObjectKey, {
+          buffer: finalZipBuffer,
+          contentType: zipContentType,
+          filename: zipFilename,
+          createdAt: Date.now(),
+        });
+      }
+
       const expiresAtIso = new Date(
         now.getTime() + retentionDays * 24 * 60 * 60 * 1000
       ).toISOString();
-      const folderLabel = `backups/${dateFolder}/${backupId} (${tableArtifacts.length} file CSV${encryptionEnabled ? ' terenkripsi AES-256-GCM' : ''})`;
+      const folderLabel = `backups/${dateFolder}/${backupId} (${tableArtifacts.length} file CSV + bundle .zip${encryptionEnabled ? ' terenkripsi AES-256-GCM' : ''})`;
       const storageMode: 'r2' | 'preview_local' = useR2 ? 'r2' : 'preview_local';
 
       if (adminClient) {
-        const { data: inserted, error: insErr } = await adminClient
+        let insertRes = await adminClient
           .from('backups')
           .insert({
             id: backupId,
             filename: folderLabel,
             size_bytes: totalSizeBytes,
             tables: tableArtifacts,
+            zip_object_key: zipObjectKey,
             checksum,
             encrypted: encryptionEnabled,
             storage_mode: storageMode,
@@ -9442,6 +10340,24 @@ export function createApiApp() {
           })
           .select()
           .single();
+        if (insertRes.error && insertRes.error.message?.includes('zip_object_key')) {
+          insertRes = await adminClient
+            .from('backups')
+            .insert({
+              id: backupId,
+              filename: folderLabel,
+              size_bytes: totalSizeBytes,
+              tables: tableArtifacts,
+              checksum,
+              encrypted: encryptionEnabled,
+              storage_mode: storageMode,
+              created_by: auth.actorId,
+              expires_at: expiresAtIso,
+            })
+            .select()
+            .single();
+        }
+        const { data: inserted, error: insErr } = insertRes;
         if (insErr || !inserted) {
           res.status(400).json({ error: insErr?.message || 'Gagal mencatat metadata backup.' });
           return;
@@ -9459,12 +10375,20 @@ export function createApiApp() {
             payload: {
               tables_count: tableArtifacts.length,
               size_bytes: totalSizeBytes,
+              zip_size_bytes: finalZipBuffer.byteLength,
+              zip_object_key: zipObjectKey,
               encrypted: encryptionEnabled,
               storage_mode: storageMode,
             },
           }),
         ]);
-        res.status(201).json({ data: inserted });
+        res.status(201).json({
+          data: {
+            ...inserted,
+            zip_object_key: (inserted as Record<string, unknown>).zip_object_key ?? zipObjectKey,
+            zip_filename: zipFilename,
+          },
+        });
         return;
       }
 
@@ -9473,6 +10397,8 @@ export function createApiApp() {
         filename: folderLabel,
         size_bytes: totalSizeBytes,
         tables: tableArtifacts,
+        zip_object_key: zipObjectKey,
+        zip_filename: zipFilename,
         checksum,
         encrypted: encryptionEnabled,
         storage_mode: storageMode,
@@ -9487,6 +10413,72 @@ export function createApiApp() {
         updated_at: nowIso,
       };
       res.status(201).json({ data: demoBackup });
+    })
+  );
+
+  app.get(
+    '/api/admin/backup/:id/download-url',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang berwenang mengunduh arsip backup.' });
+        return;
+      }
+      const { id } = req.params;
+      let backup: BackupRecord | null = null;
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data } = await adminClient
+          .from('backups')
+          .select('*')
+          .eq('id', id)
+          .maybeSingle();
+        if (data) backup = data as BackupRecord;
+      } else {
+        backup = demoBackupsStore.find((b) => b.id === id) || null;
+      }
+
+      if (!backup) {
+        res.status(404).json({ error: 'Snapshot backup tidak ditemukan.' });
+        return;
+      }
+
+      let zipObjectKey = backup.zip_object_key || null;
+      if (!zipObjectKey && Array.isArray(backup.tables) && backup.tables.length > 0) {
+        const firstKey = backup.tables[0].object_key;
+        const parts = firstKey.split('/');
+        if (parts.length >= 3 && parts[0] === 'backups') {
+          const dateFolder = parts[1];
+          const bId = parts[2];
+          zipObjectKey = `backups/${dateFolder}/${bId}/educore-backup-${dateFolder}.zip${backup.encrypted ? '.enc' : ''}`;
+        }
+      }
+
+      if (!zipObjectKey) {
+        res.status(404).json({ error: 'Arsip bundle .zip tidak tersedia untuk snapshot ini.' });
+        return;
+      }
+
+      if (!isR2Configured() && !localBackupObjectStore.has(zipObjectKey)) {
+        res.status(404).json({ error: 'File bundle .zip tidak ditemukan di buffer lokal (mungkin sudah dibersihkan atau dari sesi sebelumnya).' });
+        return;
+      }
+
+      const filename = zipObjectKey.split('/').pop() || 'educore-backup.zip';
+      const signed = await createPresignedGetUrl(zipObjectKey);
+      res.json({
+        data: {
+          downloadUrl: signed.viewUrl,
+          filename,
+          encrypted: backup.encrypted,
+          mode: signed.mode,
+        },
+      });
     })
   );
 
@@ -9556,19 +10548,36 @@ export function createApiApp() {
           res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
           return;
         }
-        const { data: expired } = await adminClient
+        const expiredPrimary = await adminClient
           .from('backups')
-          .select('id, tables')
+          .select('id, tables, zip_object_key')
           .lt('expires_at', nowIso);
+        let expired: Array<Record<string, unknown>> = (expiredPrimary.data || []) as Array<
+          Record<string, unknown>
+        >;
+        if (expiredPrimary.error && expiredPrimary.error.message?.includes('zip_object_key')) {
+          const expiredFallback = await adminClient
+            .from('backups')
+            .select('id, tables')
+            .lt('expires_at', nowIso);
+          expired = (expiredFallback.data || []) as Array<Record<string, unknown>>;
+        }
 
         let deletedObjects = 0;
-        for (const b of expired || []) {
-          const artifacts = (b.tables as BackupTableArtifact[] | null) || [];
-          for (const art of artifacts) {
-            localBackupObjectStore.delete(art.object_key);
+        for (const b of expired) {
+          const row = b as Record<string, unknown>;
+          const artifacts = (row.tables as BackupTableArtifact[] | null) || [];
+          const keysToRemove = [
+            ...artifacts.map((art) => art.object_key),
+            ...(typeof row.zip_object_key === 'string' && row.zip_object_key
+              ? [row.zip_object_key]
+              : []),
+          ];
+          for (const objKey of keysToRemove) {
+            localBackupObjectStore.delete(objKey);
             if (isR2Configured()) {
               try {
-                await deleteObjectKey(art.object_key);
+                await deleteObjectKey(objKey);
               } catch {
                 // Ignore missing R2 objects during cleanup
               }
@@ -9576,7 +10585,7 @@ export function createApiApp() {
             deletedObjects += 1;
           }
         }
-        const expiredIds = (expired || []).map((b) => b.id);
+        const expiredIds = expired.map((b) => (b as { id: string }).id);
         if (expiredIds.length > 0) {
           await adminClient.from('backups').delete().in('id', expiredIds);
         }
@@ -9594,8 +10603,13 @@ export function createApiApp() {
       let deletedObjects = 0;
       for (let i = demoBackupsStore.length - 1; i >= 0; i -= 1) {
         if (new Date(demoBackupsStore[i].expires_at).getTime() < nowMs) {
-          for (const art of demoBackupsStore[i].tables) {
+          const snap = demoBackupsStore[i];
+          for (const art of snap.tables) {
             localBackupObjectStore.delete(art.object_key);
+            deletedObjects += 1;
+          }
+          if (snap.zip_object_key) {
+            localBackupObjectStore.delete(snap.zip_object_key);
             deletedObjects += 1;
           }
           demoBackupsStore.splice(i, 1);
@@ -9929,6 +10943,3341 @@ export function createApiApp() {
             totalRequestsToday: totalAiRequestsToday,
             totalFallbacksToday: totalAiFallbackToday,
             byFeature: todayFeatureRows,
+          },
+        },
+      });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 7 — ADVANCED GAMIFICATION 2.0 (BADGES, QUESTS, POINTS)
+  // ==========================================================================
+  const GamificationCriteriaSchema = z.object({
+    type: z.enum([
+      'attendance_pct',
+      'avg_grade',
+      'books_read',
+      'cbt_completed',
+      'submit_assignments',
+      'prestasi_count',
+    ]),
+    threshold: z.number().min(0).max(10000).optional(),
+    count: z.number().min(0).max(10000).optional(),
+    period: z.string().trim().min(1).max(40).optional(),
+  });
+
+  const BadgeUpsertSchema = z.object({
+    name: z.string().trim().min(2).max(120),
+    description: z.string().trim().max(500).nullable().optional(),
+    icon: z.string().trim().max(60).nullable().optional(),
+    criteria: GamificationCriteriaSchema,
+    points: z.number().int().min(0).max(10000).default(10),
+    is_active: z.boolean().default(true),
+  });
+
+  const QuestUpsertSchema = z.object({
+    name: z.string().trim().min(2).max(140),
+    description: z.string().trim().max(500).nullable().optional(),
+    criteria: GamificationCriteriaSchema,
+    reward_points: z.number().int().min(0).max(10000).default(20),
+    starts_at: z.string().nullable().optional(),
+    ends_at: z.string().nullable().optional(),
+    is_active: z.boolean().default(true),
+  });
+
+  function periodCutoffIso(period?: string): string {
+    const today = getTodayWIBIso();
+    if (period === 'week') return addDaysWIBIso(today, -7);
+    if (period === 'month') return addDaysWIBIso(today, -30);
+    return addDaysWIBIso(today, -180);
+  }
+
+  interface StudentEvalSources {
+    attendances: Array<{ student_id: string; date: string; status: string }>;
+    grades: Array<{ student_id: string; score: number; created_at: string }>;
+    loans: Array<{ student_id: string; borrowed_at: string }>;
+    cbtAttempts: Array<{ student_id: string; submitted_at: string | null }>;
+    submissions: Array<{ student_id: string; status: string; submitted_at: string | null }>;
+    records: Array<{ student_id: string; record_type: string; occurred_at: string }>;
+  }
+
+  function computeStudentCriterionValue(
+    studentId: string,
+    criterionType: GamificationCriterionType,
+    period: string | undefined,
+    sources: StudentEvalSources
+  ): number {
+    const cutoff = periodCutoffIso(period);
+    switch (criterionType) {
+      case 'attendance_pct': {
+        const rows = sources.attendances.filter(
+          (a) => a.student_id === studentId && String(a.date).slice(0, 10) >= cutoff
+        );
+        if (rows.length === 0) return 0;
+        const present = rows.filter((a) => a.status === 'hadir').length;
+        return Math.round((present / rows.length) * 100);
+      }
+      case 'avg_grade': {
+        const rows = sources.grades.filter((g) => g.student_id === studentId);
+        if (rows.length === 0) return 0;
+        const sum = rows.reduce((acc, g) => acc + Number(g.score || 0), 0);
+        return Math.round((sum / rows.length) * 10) / 10;
+      }
+      case 'books_read': {
+        return sources.loans.filter(
+          (l) => l.student_id === studentId && String(l.borrowed_at).slice(0, 10) >= cutoff
+        ).length;
+      }
+      case 'cbt_completed': {
+        return sources.cbtAttempts.filter(
+          (c) =>
+            c.student_id === studentId &&
+            Boolean(c.submitted_at) &&
+            String(c.submitted_at).slice(0, 10) >= cutoff
+        ).length;
+      }
+      case 'submit_assignments': {
+        return sources.submissions.filter(
+          (s) =>
+            s.student_id === studentId &&
+            s.status === 'submitted' &&
+            String(s.submitted_at || '').slice(0, 10) >= cutoff
+        ).length;
+      }
+      case 'prestasi_count': {
+        return sources.records.filter(
+          (r) =>
+            r.student_id === studentId &&
+            r.record_type === 'prestasi' &&
+            String(r.occurred_at).slice(0, 10) >= cutoff
+        ).length;
+      }
+      default:
+        return 0;
+    }
+  }
+
+  app.get(
+    '/api/gamification/summary',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+
+      const requestedStudentId =
+        typeof req.query.student_id === 'string' && req.query.student_id.trim()
+          ? req.query.student_id.trim()
+          : null;
+
+      let studentsList: Array<{
+        id: string;
+        profile_id: string;
+        class_id: string;
+        guardian_id: string | null;
+        is_active: boolean;
+      }> = [];
+      let profilesList: Array<{ id: string; full_name: string }> = [];
+      let classesList: Array<{ id: string; name: string }> = [];
+      let badges: GamificationBadge[] = [];
+      let studentBadges: StudentBadgeRecord[] = [];
+      let quests: GamificationQuest[] = [];
+      let studentQuests: StudentQuestRecord[] = [];
+      let pointTransactions: PointTransactionRecord[] = [];
+
+      if (identity.isDemo) {
+        studentsList = INITIAL_STUDENTS.filter((s) => s.is_active);
+        profilesList = INITIAL_PROFILES.map((p) => ({ id: p.id, full_name: p.full_name }));
+        classesList = INITIAL_CLASSES.map((c) => ({ id: c.id, name: c.name }));
+        badges = [...demoBadgesStore];
+        studentBadges = [...demoStudentBadgesStore];
+        quests = [...demoQuestsStore];
+        studentQuests = [...demoStudentQuestsStore];
+        pointTransactions = [...demoPointTransactionsStore];
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+          return;
+        }
+        const [stuRes, profRes, clsRes, badgeRes, sbRes, questRes, sqRes, ptRes] =
+          await Promise.all([
+            adminClient
+              .from('students')
+              .select('id, profile_id, class_id, guardian_id, is_active')
+              .eq('is_active', true),
+            adminClient.from('profiles').select('id, full_name'),
+            adminClient.from('classes').select('id, name'),
+            adminClient.from('badges').select('*').order('created_at', { ascending: false }),
+            adminClient
+              .from('student_badges')
+              .select('*')
+              .order('awarded_at', { ascending: false }),
+            adminClient.from('quests').select('*').order('created_at', { ascending: false }),
+            adminClient.from('student_quests').select('*'),
+            adminClient
+              .from('point_transactions')
+              .select('*')
+              .order('created_at', { ascending: false })
+              .limit(1000),
+          ]);
+        if (badgeRes.error) {
+          res.status(500).json({ error: badgeRes.error.message });
+          return;
+        }
+        studentsList = (stuRes.data || []) as typeof studentsList;
+        profilesList = (profRes.data || []) as typeof profilesList;
+        classesList = (clsRes.data || []) as typeof classesList;
+        badges = (badgeRes.data || []) as GamificationBadge[];
+        studentBadges = (sbRes.data || []) as StudentBadgeRecord[];
+        quests = (questRes.data || []) as GamificationQuest[];
+        studentQuests = (sqRes.data || []) as StudentQuestRecord[];
+        pointTransactions = (ptRes.data || []) as PointTransactionRecord[];
+      }
+
+      const profileNameById = new Map(profilesList.map((p) => [p.id, p.full_name]));
+      const classNameById = new Map(classesList.map((c) => [c.id, c.name]));
+
+      // Determine accessible student IDs by role
+      const ownStudent = studentsList.find((s) => s.profile_id === identity.userId) || null;
+      const guardianChildren = studentsList.filter((s) => s.guardian_id === identity.userId);
+
+      let targetStudentId: string | null = null;
+      if (identity.role === 'siswa') {
+        targetStudentId = ownStudent?.id || studentsList[0]?.id || null;
+      } else if (identity.role === 'wali_murid') {
+        if (
+          requestedStudentId &&
+          guardianChildren.some((c) => c.id === requestedStudentId)
+        ) {
+          targetStudentId = requestedStudentId;
+        } else {
+          targetStudentId = guardianChildren[0]?.id || null;
+        }
+      } else if (requestedStudentId && studentsList.some((s) => s.id === requestedStudentId)) {
+        targetStudentId = requestedStudentId;
+      }
+
+      // Compute leaderboard across active students
+      const pointsByStudent = new Map<string, number>();
+      for (const tx of pointTransactions) {
+        pointsByStudent.set(
+          tx.student_id,
+          (pointsByStudent.get(tx.student_id) || 0) + Number(tx.delta || 0)
+        );
+      }
+      const badgeCountByStudent = new Map<string, number>();
+      for (const sb of studentBadges) {
+        badgeCountByStudent.set(sb.student_id, (badgeCountByStudent.get(sb.student_id) || 0) + 1);
+      }
+      const questCompletedByStudent = new Map<string, number>();
+      for (const sq of studentQuests) {
+        if (sq.completed_at) {
+          questCompletedByStudent.set(
+            sq.student_id,
+            (questCompletedByStudent.get(sq.student_id) || 0) + 1
+          );
+        }
+      }
+
+      const rawLeaderboard = studentsList
+        .map((stu) => ({
+          student_id: stu.id,
+          student_name: profileNameById.get(stu.profile_id) || 'Siswa',
+          class_name: classNameById.get(stu.class_id) || '-',
+          total_points: pointsByStudent.get(stu.id) || 0,
+          badge_count: badgeCountByStudent.get(stu.id) || 0,
+          completed_quests_count: questCompletedByStudent.get(stu.id) || 0,
+        }))
+        .sort(
+          (a, b) =>
+            b.total_points - a.total_points ||
+            b.badge_count - a.badge_count ||
+            a.student_name.localeCompare(b.student_name)
+        );
+
+      const leaderboard: GamificationLeaderboardEntry[] = rawLeaderboard.map((entry, idx) => ({
+        ...entry,
+        rank: idx + 1,
+      }));
+
+      // Scope transactions / studentBadges / studentQuests for non-staff roles
+      const scopedStudentIds =
+        identity.role === 'siswa'
+          ? new Set(targetStudentId ? [targetStudentId] : [])
+          : identity.role === 'wali_murid'
+          ? new Set(guardianChildren.map((c) => c.id))
+          : targetStudentId
+          ? new Set([targetStudentId])
+          : null;
+
+      const visibleStudentBadges = scopedStudentIds
+        ? studentBadges.filter((sb) => scopedStudentIds.has(sb.student_id))
+        : studentBadges;
+      const visibleStudentQuests = scopedStudentIds
+        ? studentQuests.filter((sq) => scopedStudentIds.has(sq.student_id))
+        : studentQuests;
+      const visiblePointTransactions = scopedStudentIds
+        ? pointTransactions.filter((pt) => scopedStudentIds.has(pt.student_id))
+        : pointTransactions.slice(0, 100);
+
+      const childStudents = guardianChildren.map((c) => ({
+        id: c.id,
+        full_name: profileNameById.get(c.profile_id) || 'Anak',
+        class_name: classNameById.get(c.class_id) || '-',
+      }));
+
+      res.json({
+        data: {
+          myStudentId: targetStudentId,
+          childStudents,
+          badges,
+          studentBadges: visibleStudentBadges,
+          quests,
+          studentQuests: visibleStudentQuests,
+          pointTransactions: visiblePointTransactions.sort((a, b) =>
+            b.created_at.localeCompare(a.created_at)
+          ),
+          leaderboard,
+        },
+      });
+    })
+  );
+
+  app.post(
+    '/api/gamification/badges',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat membuat badge.' });
+        return;
+      }
+
+      const parsed = BadgeUpsertSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Data badge tidak valid.' });
+        return;
+      }
+
+      if (identity.isDemo) {
+        const created: GamificationBadge = {
+          id: crypto.randomUUID(),
+          name: parsed.data.name,
+          description: parsed.data.description ?? null,
+          icon: parsed.data.icon ?? 'Award',
+          criteria: parsed.data.criteria,
+          points: parsed.data.points,
+          is_active: parsed.data.is_active,
+          created_at: new Date().toISOString(),
+        };
+        demoBadgesStore.unshift(created);
+        res.status(201).json({ data: created });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+        return;
+      }
+
+      const { data, error } = await adminClient
+        .from('badges')
+        .insert({
+          name: parsed.data.name,
+          description: parsed.data.description ?? null,
+          icon: parsed.data.icon ?? 'Award',
+          criteria: parsed.data.criteria,
+          points: parsed.data.points,
+          is_active: parsed.data.is_active,
+        })
+        .select('*')
+        .single();
+
+      if (error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      res.status(201).json({ data });
+    })
+  );
+
+  app.patch(
+    '/api/gamification/badges/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat memperbarui badge.' });
+        return;
+      }
+
+      const parsed = BadgeUpsertSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Data pembaruan badge tidak valid.' });
+        return;
+      }
+
+      if (identity.isDemo) {
+        const idx = demoBadgesStore.findIndex((b) => b.id === req.params.id);
+        if (idx === -1) {
+          res.status(404).json({ error: 'Badge tidak ditemukan.' });
+          return;
+        }
+        demoBadgesStore[idx] = {
+          ...demoBadgesStore[idx],
+          ...parsed.data,
+          criteria: parsed.data.criteria ?? demoBadgesStore[idx].criteria,
+        };
+        res.json({ data: demoBadgesStore[idx] });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+        return;
+      }
+
+      const { data, error } = await adminClient
+        .from('badges')
+        .update(parsed.data)
+        .eq('id', req.params.id)
+        .select('*')
+        .single();
+
+      if (error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      res.json({ data });
+    })
+  );
+
+  app.delete(
+    '/api/gamification/badges/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat menghapus badge.' });
+        return;
+      }
+
+      if (identity.isDemo) {
+        const idx = demoBadgesStore.findIndex((b) => b.id === req.params.id);
+        if (idx !== -1) demoBadgesStore.splice(idx, 1);
+        res.json({ ok: true });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+        return;
+      }
+      const { error } = await adminClient.from('badges').delete().eq('id', req.params.id);
+      if (error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      res.json({ ok: true });
+    })
+  );
+
+  app.post(
+    '/api/gamification/quests',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat membuat quest.' });
+        return;
+      }
+
+      const parsed = QuestUpsertSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Data quest tidak valid.' });
+        return;
+      }
+
+      if (identity.isDemo) {
+        const created: GamificationQuest = {
+          id: crypto.randomUUID(),
+          name: parsed.data.name,
+          description: parsed.data.description ?? null,
+          criteria: parsed.data.criteria,
+          reward_points: parsed.data.reward_points,
+          starts_at: parsed.data.starts_at ?? null,
+          ends_at: parsed.data.ends_at ?? null,
+          is_active: parsed.data.is_active,
+          created_at: new Date().toISOString(),
+        };
+        demoQuestsStore.unshift(created);
+        res.status(201).json({ data: created });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+        return;
+      }
+
+      const { data, error } = await adminClient
+        .from('quests')
+        .insert({
+          name: parsed.data.name,
+          description: parsed.data.description ?? null,
+          criteria: parsed.data.criteria,
+          reward_points: parsed.data.reward_points,
+          starts_at: parsed.data.starts_at || null,
+          ends_at: parsed.data.ends_at || null,
+          is_active: parsed.data.is_active,
+        })
+        .select('*')
+        .single();
+
+      if (error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      res.status(201).json({ data });
+    })
+  );
+
+  app.patch(
+    '/api/gamification/quests/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat memperbarui quest.' });
+        return;
+      }
+
+      const parsed = QuestUpsertSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Data quest tidak valid.' });
+        return;
+      }
+
+      if (identity.isDemo) {
+        const idx = demoQuestsStore.findIndex((q) => q.id === req.params.id);
+        if (idx === -1) {
+          res.status(404).json({ error: 'Quest tidak ditemukan.' });
+          return;
+        }
+        demoQuestsStore[idx] = {
+          ...demoQuestsStore[idx],
+          ...parsed.data,
+          criteria: parsed.data.criteria ?? demoQuestsStore[idx].criteria,
+        };
+        res.json({ data: demoQuestsStore[idx] });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+        return;
+      }
+
+      const { data, error } = await adminClient
+        .from('quests')
+        .update(parsed.data)
+        .eq('id', req.params.id)
+        .select('*')
+        .single();
+
+      if (error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      res.json({ data });
+    })
+  );
+
+  app.delete(
+    '/api/gamification/quests/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat menghapus quest.' });
+        return;
+      }
+
+      if (identity.isDemo) {
+        const idx = demoQuestsStore.findIndex((q) => q.id === req.params.id);
+        if (idx !== -1) demoQuestsStore.splice(idx, 1);
+        res.json({ ok: true });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+        return;
+      }
+      const { error } = await adminClient.from('quests').delete().eq('id', req.params.id);
+      if (error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      res.json({ ok: true });
+    })
+  );
+
+  app.post(
+    '/api/gamification/evaluate',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      const cronAuth = authorizeAdminOrCronSecret(req, identity);
+      const isAuthorizedRole =
+        cronAuth.authorized ||
+        identity?.role === 'super_admin' ||
+        identity?.role === 'kepala_sekolah';
+
+      if (!identity && !cronAuth.authorized) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (!isAuthorizedRole) {
+        res.status(403).json({
+          error: 'Hanya Super Admin, Kepala Sekolah, atau scheduler yang dapat menjalankan evaluasi gamifikasi.',
+        });
+        return;
+      }
+
+      const isDemo = identity ? identity.isDemo : !isServerSupabaseConfigured();
+      const nowIso = new Date().toISOString();
+      const nowMs = Date.now();
+
+      let activeStudents: Array<{ id: string }> = [];
+      let activeBadges: GamificationBadge[] = [];
+      let existingStudentBadges: StudentBadgeRecord[] = [];
+      let activeQuests: GamificationQuest[] = [];
+      let existingStudentQuests: StudentQuestRecord[] = [];
+      let sources: StudentEvalSources;
+
+      if (isDemo) {
+        activeStudents = INITIAL_STUDENTS.filter((s) => s.is_active).map((s) => ({ id: s.id }));
+        activeBadges = demoBadgesStore.filter((b) => b.is_active);
+        existingStudentBadges = [...demoStudentBadgesStore];
+        activeQuests = demoQuestsStore.filter((q) => q.is_active);
+        existingStudentQuests = [...demoStudentQuestsStore];
+        sources = {
+          attendances: INITIAL_ATTENDANCES,
+          grades: INITIAL_GRADE_ENTRIES,
+          loans: INITIAL_LIBRARY_LOANS,
+          cbtAttempts: INITIAL_CBT_ATTEMPTS,
+          submissions: INITIAL_ASSIGNMENT_SUBMISSIONS,
+          records: INITIAL_STUDENT_RECORDS,
+        };
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+          return;
+        }
+        const cutoffMax = addDaysWIBIso(getTodayWIBIso(), -185);
+        const [
+          stuRes,
+          badgeRes,
+          sbRes,
+          questRes,
+          sqRes,
+          attRes,
+          gradeRes,
+          loanRes,
+          cbtRes,
+          subRes,
+          recRes,
+        ] = await Promise.all([
+          adminClient.from('students').select('id').eq('is_active', true),
+          adminClient.from('badges').select('*').eq('is_active', true),
+          adminClient.from('student_badges').select('*'),
+          adminClient.from('quests').select('*').eq('is_active', true),
+          adminClient.from('student_quests').select('*'),
+          adminClient
+            .from('attendances')
+            .select('student_id, date, status')
+            .gte('date', cutoffMax),
+          adminClient.from('grade_entries').select('student_id, score, created_at'),
+          adminClient
+            .from('library_loans')
+            .select('student_id, borrowed_at')
+            .gte('borrowed_at', cutoffMax),
+          adminClient
+            .from('cbt_attempts')
+            .select('student_id, submitted_at')
+            .not('submitted_at', 'is', null),
+          adminClient
+            .from('assignment_submissions')
+            .select('student_id, status, submitted_at')
+            .eq('status', 'submitted'),
+          adminClient
+            .from('student_records')
+            .select('student_id, record_type, occurred_at')
+            .eq('record_type', 'prestasi'),
+        ]);
+
+        if (stuRes.error) {
+          res.status(500).json({ error: stuRes.error.message });
+          return;
+        }
+
+        activeStudents = (stuRes.data || []) as Array<{ id: string }>;
+        activeBadges = (badgeRes.data || []) as GamificationBadge[];
+        existingStudentBadges = (sbRes.data || []) as StudentBadgeRecord[];
+        activeQuests = (questRes.data || []) as GamificationQuest[];
+        existingStudentQuests = (sqRes.data || []) as StudentQuestRecord[];
+        sources = {
+          attendances: (attRes.data || []) as StudentEvalSources['attendances'],
+          grades: (gradeRes.data || []) as StudentEvalSources['grades'],
+          loans: (loanRes.data || []) as StudentEvalSources['loans'],
+          cbtAttempts: (cbtRes.data || []) as StudentEvalSources['cbtAttempts'],
+          submissions: (subRes.data || []) as StudentEvalSources['submissions'],
+          records: (recRes.data || []) as StudentEvalSources['records'],
+        };
+      }
+
+      const ownedBadgeSet = new Set(
+        existingStudentBadges.map((sb) => `${sb.student_id}:${sb.badge_id}`)
+      );
+      const questByKey = new Map(
+        existingStudentQuests.map((sq) => [`${sq.student_id}:${sq.quest_id}`, sq])
+      );
+
+      let awardedBadgesCount = 0;
+      let completedQuestsCount = 0;
+      let totalPointsAwarded = 0;
+
+      const newBadgeRows: Array<{ student_id: string; badge_id: string; awarded_at: string }> = [];
+      const newPointTxRows: Array<{
+        student_id: string;
+        delta: number;
+        reason: string;
+        reference_type: string;
+        reference_id: string;
+        created_at: string;
+      }> = [];
+      const questUpserts: Array<{
+        student_id: string;
+        quest_id: string;
+        progress: number;
+        completed_at: string | null;
+      }> = [];
+
+      for (const stu of activeStudents) {
+        // 1) Evaluate Badges (rule-based)
+        for (const badge of activeBadges) {
+          const key = `${stu.id}:${badge.id}`;
+          if (ownedBadgeSet.has(key)) continue;
+
+          const target = Number(badge.criteria?.threshold ?? badge.criteria?.count ?? 1);
+          const actual = computeStudentCriterionValue(
+            stu.id,
+            badge.criteria.type,
+            badge.criteria.period,
+            sources
+          );
+          if (actual >= target && target > 0) {
+            ownedBadgeSet.add(key);
+            awardedBadgesCount += 1;
+            newBadgeRows.push({
+              student_id: stu.id,
+              badge_id: badge.id,
+              awarded_at: nowIso,
+            });
+            if (badge.points > 0) {
+              totalPointsAwarded += badge.points;
+              newPointTxRows.push({
+                student_id: stu.id,
+                delta: badge.points,
+                reason: `Meraih badge: ${badge.name}`,
+                reference_type: 'badge',
+                reference_id: badge.id,
+                created_at: nowIso,
+              });
+            }
+          }
+        }
+
+        // 2) Evaluate Quests (rule-based)
+        for (const quest of activeQuests) {
+          if (quest.starts_at && Date.parse(quest.starts_at) > nowMs) continue;
+          if (quest.ends_at && Date.parse(quest.ends_at) < nowMs) continue;
+
+          const key = `${stu.id}:${quest.id}`;
+          const existingSq = questByKey.get(key);
+          const target = Math.max(1, Number(quest.criteria?.count ?? quest.criteria?.threshold ?? 1));
+          const actual = computeStudentCriterionValue(
+            stu.id,
+            quest.criteria.type,
+            quest.criteria.period,
+            sources
+          );
+          const cappedProgress = Math.min(target, Math.max(0, Math.floor(actual)));
+          const isCompletedNow = actual >= target;
+
+          if (existingSq?.completed_at) {
+            continue;
+          }
+
+          if (
+            !existingSq ||
+            existingSq.progress !== cappedProgress ||
+            isCompletedNow
+          ) {
+            const completedAt = isCompletedNow ? nowIso : null;
+            questUpserts.push({
+              student_id: stu.id,
+              quest_id: quest.id,
+              progress: cappedProgress,
+              completed_at: completedAt,
+            });
+            if (isCompletedNow) {
+              completedQuestsCount += 1;
+              if (quest.reward_points > 0) {
+                totalPointsAwarded += quest.reward_points;
+                newPointTxRows.push({
+                  student_id: stu.id,
+                  delta: quest.reward_points,
+                  reason: `Menyelesaikan quest: ${quest.name}`,
+                  reference_type: 'quest',
+                  reference_id: quest.id,
+                  created_at: nowIso,
+                });
+              }
+            }
+          }
+        }
+      }
+
+      if (isDemo) {
+        for (const b of newBadgeRows) {
+          demoStudentBadgesStore.unshift({
+            id: crypto.randomUUID(),
+            ...b,
+          });
+        }
+        for (const qUp of questUpserts) {
+          const idx = demoStudentQuestsStore.findIndex(
+            (sq) => sq.student_id === qUp.student_id && sq.quest_id === qUp.quest_id
+          );
+          if (idx === -1) {
+            demoStudentQuestsStore.unshift({
+              id: crypto.randomUUID(),
+              ...qUp,
+            });
+          } else {
+            demoStudentQuestsStore[idx] = {
+              ...demoStudentQuestsStore[idx],
+              progress: qUp.progress,
+              completed_at: qUp.completed_at,
+            };
+          }
+        }
+        for (const pt of newPointTxRows) {
+          demoPointTransactionsStore.unshift({
+            id: crypto.randomUUID(),
+            ...pt,
+          });
+        }
+      } else {
+        const adminClient = createServerAdminClient()!;
+        if (newBadgeRows.length > 0) {
+          const { error } = await adminClient
+            .from('student_badges')
+            .upsert(newBadgeRows, { onConflict: 'student_id,badge_id', ignoreDuplicates: true });
+          if (error) {
+            res.status(500).json({ error: error.message });
+            return;
+          }
+        }
+        if (questUpserts.length > 0) {
+          const { error } = await adminClient
+            .from('student_quests')
+            .upsert(questUpserts, { onConflict: 'student_id,quest_id' });
+          if (error) {
+            res.status(500).json({ error: error.message });
+            return;
+          }
+        }
+        if (newPointTxRows.length > 0) {
+          const { error } = await adminClient.from('point_transactions').insert(newPointTxRows);
+          if (error) {
+            res.status(500).json({ error: error.message });
+            return;
+          }
+        }
+        await adminClient.from('audit_logs').insert({
+          actor_id: identity?.userId || null,
+          action: 'gamification_evaluate',
+          entity: 'gamification',
+          entity_id: null,
+          metadata: {
+            studentsEvaluated: activeStudents.length,
+            awardedBadgesCount,
+            completedQuestsCount,
+            totalPointsAwarded,
+          },
+        });
+      }
+
+      res.json({
+        data: {
+          studentsEvaluated: activeStudents.length,
+          awardedBadgesCount,
+          completedQuestsCount,
+          totalPointsAwarded,
+          evaluatedAt: nowIso,
+        },
+      });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 8 — STUDENT WELLBEING TRACKER (PRIVACY-FIRST)
+  // ==========================================================================
+  const WellbeingCheckinSchema = z.object({
+    mood: z.number().int().min(1).max(5),
+    stress: z.number().int().min(1).max(5),
+    sleep_hours: z.number().min(0).max(24),
+    notes: z.string().trim().max(500).nullable().optional(),
+    checkin_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    is_private: z.boolean().optional(),
+  });
+
+  function computeWellbeingStreak(checkins: Array<{ checkin_date: string }>): number {
+    if (checkins.length === 0) return 0;
+    const dates = new Set(checkins.map((c) => c.checkin_date.slice(0, 10)));
+    const today = getTodayWIBIso();
+    let cursor = dates.has(today) ? today : addDaysWIBIso(today, -1);
+    if (!dates.has(cursor)) return 0;
+    let streak = 0;
+    while (dates.has(cursor) && streak < 366) {
+      streak += 1;
+      cursor = addDaysWIBIso(cursor, -1);
+    }
+    return streak;
+  }
+
+  function computeWellbeingAnalytics(params: {
+    checkins: WellbeingCheckin[];
+    students: Array<{ id: string; profile_id: string; class_id: string }>;
+    classes: Array<{ id: string; name: string }>;
+    filterClassId?: string | null;
+    days: number;
+  }): {
+    overall: {
+      totalCheckins: number;
+      avgMood: number;
+      avgStress: number;
+      avgSleepHours: number;
+      sharedCount: number;
+    };
+    classAggregates: WellbeingClassAggregate[];
+    dailyTrend: WellbeingDailyPoint[];
+    anomalies: WellbeingAnomalyAlert[];
+  } {
+    const today = getTodayWIBIso();
+    const cutoff = addDaysWIBIso(today, -(params.days - 1));
+    const studentMap = new Map(params.students.map((s) => [s.id, s]));
+    const classMap = new Map(params.classes.map((c) => [c.id, c.name]));
+
+    const inWindow = params.checkins.filter((c) => {
+      if (c.checkin_date < cutoff) return false;
+      if (params.filterClassId && params.filterClassId !== 'all') {
+        const stu = studentMap.get(c.student_id);
+        if (!stu || stu.class_id !== params.filterClassId) return false;
+      }
+      return true;
+    });
+
+    const total = inWindow.length;
+    const round1 = (n: number) => Math.round(n * 10) / 10;
+    const overall = {
+      totalCheckins: total,
+      avgMood:
+        total > 0 ? round1(inWindow.reduce((s, c) => s + Number(c.mood), 0) / total) : 0,
+      avgStress:
+        total > 0 ? round1(inWindow.reduce((s, c) => s + Number(c.stress), 0) / total) : 0,
+      avgSleepHours:
+        total > 0
+          ? round1(inWindow.reduce((s, c) => s + Number(c.sleep_hours), 0) / total)
+          : 0,
+      sharedCount: inWindow.filter((c) => !c.is_private).length,
+    };
+
+    // Per-class aggregates (strictly anonymized)
+    const byClass = new Map<string, WellbeingCheckin[]>();
+    for (const c of inWindow) {
+      const stu = studentMap.get(c.student_id);
+      if (!stu) continue;
+      const list = byClass.get(stu.class_id) || [];
+      list.push(c);
+      byClass.set(stu.class_id, list);
+    }
+
+    const classAggregates: WellbeingClassAggregate[] = [];
+    for (const [classId, rows] of byClass.entries()) {
+      const cnt = rows.length;
+      classAggregates.push({
+        class_id: classId,
+        class_name: classMap.get(classId) || 'Kelas',
+        checkin_count: cnt,
+        avg_mood: round1(rows.reduce((s, r) => s + Number(r.mood), 0) / cnt),
+        avg_stress: round1(rows.reduce((s, r) => s + Number(r.stress), 0) / cnt),
+        avg_sleep_hours: round1(rows.reduce((s, r) => s + Number(r.sleep_hours), 0) / cnt),
+      });
+    }
+    classAggregates.sort((a, b) => a.avg_mood - b.avg_mood);
+
+    // Daily trend
+    const dailyMap = new Map<string, WellbeingCheckin[]>();
+    for (const c of inWindow) {
+      const d = c.checkin_date.slice(0, 10);
+      const list = dailyMap.get(d) || [];
+      list.push(c);
+      dailyMap.set(d, list);
+    }
+    const dailyTrend: WellbeingDailyPoint[] = [];
+    for (let i = params.days - 1; i >= 0; i -= 1) {
+      const d = addDaysWIBIso(today, -i);
+      const rows = dailyMap.get(d) || [];
+      if (rows.length === 0) continue;
+      const cnt = rows.length;
+      dailyTrend.push({
+        date: d,
+        label: d.slice(5),
+        avg_mood: round1(rows.reduce((s, r) => s + Number(r.mood), 0) / cnt),
+        avg_stress: round1(rows.reduce((s, r) => s + Number(r.stress), 0) / cnt),
+        avg_sleep_hours: round1(rows.reduce((s, r) => s + Number(r.sleep_hours), 0) / cnt),
+        checkin_count: cnt,
+      });
+    }
+
+    // Non-AI rule-based proactive anomaly detection per class (recent 7d vs prior baseline)
+    const recentCutoff = addDaysWIBIso(today, -6);
+    const anomalies: WellbeingAnomalyAlert[] = [];
+    for (const [classId, rows] of byClass.entries()) {
+      const className = classMap.get(classId) || 'Kelas';
+      const recent = rows.filter((r) => r.checkin_date >= recentCutoff);
+      const prior = rows.filter((r) => r.checkin_date < recentCutoff);
+      if (recent.length === 0) continue;
+
+      const recentMood = round1(
+        recent.reduce((s, r) => s + Number(r.mood), 0) / recent.length
+      );
+      const recentStress = round1(
+        recent.reduce((s, r) => s + Number(r.stress), 0) / recent.length
+      );
+      const recentSleep = round1(
+        recent.reduce((s, r) => s + Number(r.sleep_hours), 0) / recent.length
+      );
+      const priorMood =
+        prior.length > 0
+          ? round1(prior.reduce((s, r) => s + Number(r.mood), 0) / prior.length)
+          : null;
+      const moodDrop = priorMood !== null ? round1(priorMood - recentMood) : 0;
+
+      if (moodDrop >= 0.8 || recentMood <= 2.7 || recentStress >= 3.8 || recentSleep < 6.0) {
+        const reasons: string[] = [];
+        if (moodDrop >= 0.8 && priorMood !== null) {
+          reasons.push(`penurunan mood ${moodDrop} poin (${priorMood} -> ${recentMood}/5)`);
+        } else if (recentMood <= 2.7) {
+          reasons.push(`rata-rata mood rendah (${recentMood}/5)`);
+        }
+        if (recentStress >= 3.8) {
+          reasons.push(`tingkat stres tinggi (${recentStress}/5)`);
+        }
+        if (recentSleep < 6.0) {
+          reasons.push(`durasi tidur kurang (${recentSleep} jam)`);
+        }
+        const high = recentMood <= 2.3 || recentStress >= 4.2 || moodDrop >= 1.2;
+        anomalies.push({
+          class_id: classId,
+          class_name: className,
+          severity: high ? 'high' : 'warning',
+          title: `Indikasi Tekanan Wellbeing di ${className}`,
+          detail: `Dalam 7 hari terakhir terdeteksi ${reasons.join(', ')} (${recent.length} check-in agregat).`,
+          recommendation:
+            'Jadwalkan sesi konseling klasikal / psikoedukasi manajemen stres tanpa menargetkan individu yang memilih privasi.',
+        });
+      }
+    }
+
+    return { overall, classAggregates, dailyTrend, anomalies };
+  }
+
+  app.get(
+    '/api/wellbeing/my',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (identity.role !== 'siswa') {
+        res.status(403).json({ error: 'Menu check-in pribadi hanya tersedia untuk akun Siswa.' });
+        return;
+      }
+
+      const today = getTodayWIBIso();
+      let studentId: string | null = null;
+      let checkins: WellbeingCheckin[] = [];
+
+      if (identity.isDemo) {
+        const stu =
+          INITIAL_STUDENTS.find((s) => s.profile_id === identity.userId) || INITIAL_STUDENTS[0];
+        studentId = stu.id;
+        checkins = demoWellbeingCheckinsStore
+          .filter((c) => c.student_id === studentId)
+          .sort((a, b) => b.checkin_date.localeCompare(a.checkin_date));
+      } else {
+        const userClient = createServerUserClient(identity.accessToken || '');
+        if (!userClient) {
+          res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+          return;
+        }
+        const { data: stu } = await userClient
+          .from('students')
+          .select('id')
+          .eq('profile_id', identity.userId)
+          .maybeSingle();
+        if (!stu) {
+          res.status(404).json({ error: 'Profil siswa tidak ditemukan.' });
+          return;
+        }
+        studentId = stu.id;
+        const { data, error } = await userClient
+          .from('wellbeing_checkins')
+          .select('*')
+          .eq('student_id', studentId)
+          .order('checkin_date', { ascending: false })
+          .limit(60);
+        if (error) {
+          res.status(500).json({ error: error.message });
+          return;
+        }
+        checkins = (data || []) as WellbeingCheckin[];
+      }
+
+      const last30Cutoff = addDaysWIBIso(today, -29);
+      const last30 = checkins.filter((c) => c.checkin_date >= last30Cutoff);
+      const round1 = (n: number) => Math.round(n * 10) / 10;
+      const avg30d = {
+        count: last30.length,
+        avgMood:
+          last30.length > 0
+            ? round1(last30.reduce((s, c) => s + Number(c.mood), 0) / last30.length)
+            : 0,
+        avgStress:
+          last30.length > 0
+            ? round1(last30.reduce((s, c) => s + Number(c.stress), 0) / last30.length)
+            : 0,
+        avgSleepHours:
+          last30.length > 0
+            ? round1(last30.reduce((s, c) => s + Number(c.sleep_hours), 0) / last30.length)
+            : 0,
+      };
+
+      res.json({
+        data: {
+          studentId,
+          today,
+          todayCheckin: checkins.find((c) => c.checkin_date === today) || null,
+          streak: computeWellbeingStreak(checkins),
+          avg30d,
+          checkins,
+        },
+      });
+    })
+  );
+
+  app.post(
+    '/api/wellbeing/checkin',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (identity.role !== 'siswa') {
+        res.status(403).json({ error: 'Hanya Siswa yang dapat mengisi check-in wellbeing.' });
+        return;
+      }
+
+      const parsed = WellbeingCheckinSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json({ error: parsed.error.issues[0]?.message || 'Data check-in wellbeing tidak valid.' });
+        return;
+      }
+
+      const today = getTodayWIBIso();
+      const targetDate = parsed.data.checkin_date || today;
+      if (targetDate > today) {
+        res.status(400).json({ error: 'Tanggal check-in tidak boleh melewati hari ini.' });
+        return;
+      }
+
+      // STRICT PRIVACY DEFAULT: Always private unless explicitly opted in (is_private === false)
+      const isPrivate = parsed.data.is_private === false ? false : true;
+      const cleanNotes = parsed.data.notes?.trim() ? parsed.data.notes.trim() : null;
+
+      if (identity.isDemo) {
+        const stu =
+          INITIAL_STUDENTS.find((s) => s.profile_id === identity.userId) || INITIAL_STUDENTS[0];
+        const existingIdx = demoWellbeingCheckinsStore.findIndex(
+          (c) => c.student_id === stu.id && c.checkin_date === targetDate
+        );
+        if (existingIdx !== -1) {
+          demoWellbeingCheckinsStore[existingIdx] = {
+            ...demoWellbeingCheckinsStore[existingIdx],
+            mood: parsed.data.mood,
+            stress: parsed.data.stress,
+            sleep_hours: parsed.data.sleep_hours,
+            notes: cleanNotes,
+            is_private: isPrivate,
+          };
+          res.json({ data: demoWellbeingCheckinsStore[existingIdx] });
+          return;
+        }
+        const created: WellbeingCheckin = {
+          id: crypto.randomUUID(),
+          student_id: stu.id,
+          checkin_date: targetDate,
+          mood: parsed.data.mood,
+          stress: parsed.data.stress,
+          sleep_hours: parsed.data.sleep_hours,
+          notes: cleanNotes,
+          is_private: isPrivate,
+          created_at: new Date().toISOString(),
+        };
+        demoWellbeingCheckinsStore.unshift(created);
+        res.status(201).json({ data: created });
+        return;
+      }
+
+      const userClient = createServerUserClient(identity.accessToken || '');
+      if (!userClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { data: stu } = await userClient
+        .from('students')
+        .select('id')
+        .eq('profile_id', identity.userId)
+        .maybeSingle();
+      if (!stu) {
+        res.status(404).json({ error: 'Profil siswa tidak ditemukan.' });
+        return;
+      }
+
+      const { data, error } = await userClient
+        .from('wellbeing_checkins')
+        .upsert(
+          {
+            student_id: stu.id,
+            checkin_date: targetDate,
+            mood: parsed.data.mood,
+            stress: parsed.data.stress,
+            sleep_hours: parsed.data.sleep_hours,
+            notes: cleanNotes,
+            is_private: isPrivate,
+          },
+          { onConflict: 'student_id,checkin_date' }
+        )
+        .select('*')
+        .single();
+
+      if (error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      res.status(201).json({ data });
+    })
+  );
+
+  app.patch(
+    '/api/wellbeing/checkin/:id/share',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (identity.role !== 'siswa') {
+        res.status(403).json({ error: 'Hanya pemilik data siswa yang dapat mengatur privasi check-in.' });
+        return;
+      }
+      const parsed = z.object({ is_private: z.boolean() }).safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Nilai is_private wajib berupa boolean.' });
+        return;
+      }
+
+      if (identity.isDemo) {
+        const stu =
+          INITIAL_STUDENTS.find((s) => s.profile_id === identity.userId) || INITIAL_STUDENTS[0];
+        const idx = demoWellbeingCheckinsStore.findIndex(
+          (c) => c.id === req.params.id && c.student_id === stu.id
+        );
+        if (idx === -1) {
+          res.status(404).json({ error: 'Catatan check-in tidak ditemukan.' });
+          return;
+        }
+        demoWellbeingCheckinsStore[idx] = {
+          ...demoWellbeingCheckinsStore[idx],
+          is_private: parsed.data.is_private,
+        };
+        res.json({ data: demoWellbeingCheckinsStore[idx] });
+        return;
+      }
+
+      const userClient = createServerUserClient(identity.accessToken || '');
+      if (!userClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { data: stu } = await userClient
+        .from('students')
+        .select('id')
+        .eq('profile_id', identity.userId)
+        .maybeSingle();
+      if (!stu) {
+        res.status(404).json({ error: 'Profil siswa tidak ditemukan.' });
+        return;
+      }
+
+      const { data, error } = await userClient
+        .from('wellbeing_checkins')
+        .update({ is_private: parsed.data.is_private })
+        .eq('id', req.params.id)
+        .eq('student_id', stu.id)
+        .select('*')
+        .single();
+
+      if (error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+      res.json({ data });
+    })
+  );
+
+  app.get(
+    '/api/wellbeing/bk',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      // STRICT PRIVACY: Only guru_bk may inspect BK wellbeing dashboard & shared notes
+      if (identity.role !== 'guru_bk') {
+        res.status(403).json({
+          error: 'Akses ditolak. Hanya Guru BK yang dapat mengakses pemantauan wellbeing konseling.',
+        });
+        return;
+      }
+
+      const daysRaw = Number(req.query.days || 30);
+      const days = Number.isFinite(daysRaw) ? Math.max(7, Math.min(90, Math.floor(daysRaw))) : 30;
+      const filterClassId =
+        typeof req.query.class_id === 'string' && req.query.class_id.trim()
+          ? req.query.class_id.trim()
+          : 'all';
+
+      let checkins: WellbeingCheckin[] = [];
+      let students: Array<{ id: string; profile_id: string; class_id: string }> = [];
+      let profiles: Array<{ id: string; full_name: string }> = [];
+      let classes: Array<{ id: string; name: string }> = [];
+
+      if (identity.isDemo) {
+        checkins = [...demoWellbeingCheckinsStore];
+        students = INITIAL_STUDENTS;
+        profiles = INITIAL_PROFILES.map((p) => ({ id: p.id, full_name: p.full_name }));
+        classes = INITIAL_CLASSES.map((c) => ({ id: c.id, name: c.name }));
+      } else {
+        const adminClient = createServerAdminClient();
+        const userClient = createServerUserClient(identity.accessToken || '');
+        if (!adminClient || !userClient) {
+          res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+          return;
+        }
+        const cutoff = addDaysWIBIso(getTodayWIBIso(), -(days - 1));
+        const [wbAggRes, sharedRes, stuRes, profRes, clsRes] = await Promise.all([
+          // Read only non-PII numeric fields for aggregate computation
+          adminClient
+            .from('wellbeing_checkins')
+            .select('id, student_id, checkin_date, mood, stress, sleep_hours, is_private, created_at')
+            .gte('checkin_date', cutoff),
+          // RLS-enforced query for explicitly shared notes (is_private = false)
+          userClient
+            .from('wellbeing_checkins')
+            .select('*')
+            .eq('is_private', false)
+            .gte('checkin_date', cutoff)
+            .order('checkin_date', { ascending: false })
+            .limit(100),
+          adminClient.from('students').select('id, profile_id, class_id').eq('is_active', true),
+          adminClient.from('profiles').select('id, full_name'),
+          adminClient.from('classes').select('id, name'),
+        ]);
+
+        if (wbAggRes.error) {
+          res.status(500).json({ error: wbAggRes.error.message });
+          return;
+        }
+
+        const sharedById = new Map(
+          ((sharedRes.data || []) as WellbeingCheckin[]).map((s) => [s.id, s])
+        );
+        // Never carry private notes across
+        checkins = ((wbAggRes.data || []) as Array<Omit<WellbeingCheckin, 'notes'>>).map(
+          (row) => ({
+            ...row,
+            notes: !row.is_private ? sharedById.get(row.id)?.notes ?? null : null,
+          })
+        );
+        students = (stuRes.data || []) as typeof students;
+        profiles = (profRes.data || []) as typeof profiles;
+        classes = (clsRes.data || []) as typeof classes;
+      }
+
+      const analytics = computeWellbeingAnalytics({
+        checkins,
+        students,
+        classes,
+        filterClassId,
+        days,
+      });
+
+      const studentMap = new Map(students.map((s) => [s.id, s]));
+      const profileMap = new Map(profiles.map((p) => [p.id, p.full_name]));
+      const classMap = new Map(classes.map((c) => [c.id, c.name]));
+
+      const cutoff = addDaysWIBIso(getTodayWIBIso(), -(days - 1));
+      const sharedCheckins = checkins
+        .filter((c) => !c.is_private && c.checkin_date >= cutoff)
+        .filter((c) => {
+          if (filterClassId === 'all') return true;
+          return studentMap.get(c.student_id)?.class_id === filterClassId;
+        })
+        .sort((a, b) => b.checkin_date.localeCompare(a.checkin_date))
+        .map((c) => {
+          const stu = studentMap.get(c.student_id);
+          return {
+            id: c.id,
+            checkin_date: c.checkin_date,
+            mood: c.mood,
+            stress: c.stress,
+            sleep_hours: c.sleep_hours,
+            notes: c.notes,
+            student_name: stu ? profileMap.get(stu.profile_id) || 'Siswa' : 'Siswa',
+            class_id: stu?.class_id || '',
+            class_name: stu ? classMap.get(stu.class_id) || '-' : '-',
+          };
+        });
+
+      res.json({
+        data: {
+          days,
+          filterClassId,
+          classes,
+          overall: analytics.overall,
+          classAggregates: analytics.classAggregates,
+          dailyTrend: analytics.dailyTrend,
+          anomalies: analytics.anomalies,
+          sharedCheckins,
+        },
+      });
+    })
+  );
+
+  app.post(
+    '/api/wellbeing/bk/ai-insight',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (identity.role !== 'guru_bk' && identity.role !== 'kepala_sekolah') {
+        res.status(403).json({
+          error: 'Hanya Guru BK atau Kepala Sekolah yang dapat menghasilkan insight wellbeing.',
+        });
+        return;
+      }
+
+      if (!checkSlidingRateLimit(`wellbeing_ai:${identity.userId}`, 5, 60_000)) {
+        res.status(429).json({ error: 'Terlalu banyak permintaan insight wellbeing. Coba lagi sebentar.' });
+        return;
+      }
+      const dailyKey = `${identity.userId}:${getTodayWIBIso()}`;
+      const usedToday = wellbeingAiDailyQuotaMap.get(dailyKey) || 0;
+      if (usedToday >= 10) {
+        res.status(429).json({
+          error: 'Batas harian (10x/hari) Generate Insight Wellbeing telah tercapai.',
+        });
+        return;
+      }
+      wellbeingAiDailyQuotaMap.set(dailyKey, usedToday + 1);
+
+      const daysRaw = Number(req.body?.days || 30);
+      const days = Number.isFinite(daysRaw) ? Math.max(7, Math.min(90, Math.floor(daysRaw))) : 30;
+
+      let checkins: WellbeingCheckin[] = [];
+      let students: Array<{ id: string; profile_id: string; class_id: string }> = [];
+      let classes: Array<{ id: string; name: string }> = [];
+
+      if (identity.isDemo) {
+        checkins = [...demoWellbeingCheckinsStore];
+        students = INITIAL_STUDENTS;
+        classes = INITIAL_CLASSES.map((c) => ({ id: c.id, name: c.name }));
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+          return;
+        }
+        const cutoff = addDaysWIBIso(getTodayWIBIso(), -(days - 1));
+        const [wbRes, stuRes, clsRes] = await Promise.all([
+          adminClient
+            .from('wellbeing_checkins')
+            .select('id, student_id, checkin_date, mood, stress, sleep_hours, is_private, created_at')
+            .gte('checkin_date', cutoff),
+          adminClient.from('students').select('id, profile_id, class_id').eq('is_active', true),
+          adminClient.from('classes').select('id, name'),
+        ]);
+        checkins = ((wbRes.data || []) as Array<Omit<WellbeingCheckin, 'notes'>>).map((r) => ({
+          ...r,
+          notes: null,
+        }));
+        students = (stuRes.data || []) as typeof students;
+        classes = (clsRes.data || []) as typeof classes;
+      }
+
+      const analytics = computeWellbeingAnalytics({
+        checkins,
+        students,
+        classes,
+        days,
+      });
+
+      const classAggMap = new Map(analytics.classAggregates.map((c) => [c.class_id, c]));
+      const result = await generateWellbeingInsight({
+        periodDays: days,
+        totalCheckins: analytics.overall.totalCheckins,
+        avgMood: analytics.overall.avgMood,
+        avgStress: analytics.overall.avgStress,
+        avgSleepHours: analytics.overall.avgSleepHours,
+        anomalyClasses: analytics.anomalies.map((a) => {
+          const agg = classAggMap.get(a.class_id);
+          return {
+            class_name: a.class_name,
+            avg_mood: agg?.avg_mood ?? 0,
+            avg_stress: agg?.avg_stress ?? 0,
+            reason: a.detail,
+          };
+        }),
+      });
+
+      recordAiUsageMetric('wellbeing_insight', result.ai_fallback_used);
+      res.json({
+        data: {
+          insight: result.insight,
+          ai_fallback_used: result.ai_fallback_used,
+          remainingDailyQuota: Math.max(0, 10 - (usedToday + 1)),
+        },
+      });
+    })
+  );
+
+  app.get(
+    '/api/wellbeing/executive',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      // STRICT PRIVACY: Only Kepala Sekolah & Super Admin (NEVER returns individual check-ins/PII/notes)
+      if (identity.role !== 'kepala_sekolah' && identity.role !== 'super_admin') {
+        res.status(403).json({
+          error: 'Akses ditolak. Endpoint ini khusus ringkasan agregat eksekutif sekolah.',
+        });
+        return;
+      }
+
+      const daysRaw = Number(req.query.days || 30);
+      const days = Number.isFinite(daysRaw) ? Math.max(7, Math.min(90, Math.floor(daysRaw))) : 30;
+
+      let checkins: WellbeingCheckin[] = [];
+      let students: Array<{ id: string; profile_id: string; class_id: string }> = [];
+      let classes: Array<{ id: string; name: string }> = [];
+
+      if (identity.isDemo) {
+        checkins = demoWellbeingCheckinsStore.map((c) => ({ ...c, notes: null }));
+        students = INITIAL_STUDENTS;
+        classes = INITIAL_CLASSES.map((c) => ({ id: c.id, name: c.name }));
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+          return;
+        }
+        const cutoff = addDaysWIBIso(getTodayWIBIso(), -(days - 1));
+        const [wbRes, stuRes, clsRes] = await Promise.all([
+          // Only fetch numeric aggregate metrics + class mapping, never notes
+          adminClient
+            .from('wellbeing_checkins')
+            .select('id, student_id, checkin_date, mood, stress, sleep_hours, is_private, created_at')
+            .gte('checkin_date', cutoff),
+          adminClient.from('students').select('id, profile_id, class_id').eq('is_active', true),
+          adminClient.from('classes').select('id, name'),
+        ]);
+        if (wbRes.error) {
+          res.status(500).json({ error: wbRes.error.message });
+          return;
+        }
+        checkins = ((wbRes.data || []) as Array<Omit<WellbeingCheckin, 'notes'>>).map((r) => ({
+          ...r,
+          notes: null,
+        }));
+        students = (stuRes.data || []) as typeof students;
+        classes = (clsRes.data || []) as typeof classes;
+      }
+
+      const analytics = computeWellbeingAnalytics({
+        checkins,
+        students,
+        classes,
+        days,
+      });
+
+      res.json({
+        data: {
+          days,
+          overall: analytics.overall,
+          classAggregates: analytics.classAggregates,
+          dailyTrend: analytics.dailyTrend,
+          anomalyCount: analytics.anomalies.length,
+          anomalies: analytics.anomalies,
+        },
+      });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 9 — BUDGET & EXPENSE MANAGEMENT (super_admin & kepala_sekolah)
+  // ==========================================================================
+  const BudgetCategoryCreateSchema = z.object({
+    name: z.string().trim().min(2).max(100),
+    parent_id: z.string().uuid().nullable().optional(),
+    is_active: z.boolean().optional(),
+  });
+
+  const BudgetCategoryPatchSchema = z.object({
+    name: z.string().trim().min(2).max(100).optional(),
+    parent_id: z.string().uuid().nullable().optional(),
+    is_active: z.boolean().optional(),
+  });
+
+  const BudgetUpsertSchema = z.object({
+    category_id: z.string().min(1),
+    fiscal_year: z.string().trim().min(4).max(20),
+    period_month: z.number().int().min(1).max(12).nullable().optional(),
+    planned_amount: z.number().min(0).max(1000000000000),
+    notes: z.string().trim().max(500).nullable().optional(),
+  });
+
+  const ExpenseCreateSchema = z.object({
+    category_id: z.string().min(1),
+    fiscal_year: z.string().trim().min(4).max(20),
+    expense_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    amount: z.number().positive().max(1000000000000),
+    description: z.string().trim().min(3).max(500),
+    vendor: z.string().trim().max(120).nullable().optional(),
+    receipt_key: z.string().trim().max(512).nullable().optional(),
+    procurement_request_id: z.string().min(1).nullable().optional(),
+  });
+
+  const ExpenseReviewSchema = z.object({
+    decision: z.enum(['approve', 'reject']),
+    rejection_reason: z.string().trim().max(500).optional(),
+  });
+
+  const ExpenseMarkPaidSchema = z.object({
+    transfer_proof_key: z.string().trim().max(512).nullable().optional(),
+  });
+
+  function isBudgetExecRole(role: UserRole): boolean {
+    return role === 'super_admin' || role === 'kepala_sekolah';
+  }
+
+  app.get(
+    '/api/budget/overview',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (!isBudgetExecRole(identity.role)) {
+        res.status(403).json({
+          error: 'Akses ditolak. Modul anggaran hanya untuk Super Admin / TU dan Kepala Sekolah.',
+        });
+        return;
+      }
+
+      const fiscalYear =
+        typeof req.query.fiscal_year === 'string' && req.query.fiscal_year.trim()
+          ? req.query.fiscal_year.trim()
+          : '2026/2027';
+      const categoryFilter =
+        typeof req.query.category_id === 'string' && req.query.category_id.trim()
+          ? req.query.category_id.trim()
+          : 'all';
+      const statusFilter =
+        typeof req.query.status === 'string' && req.query.status.trim()
+          ? req.query.status.trim()
+          : 'all';
+
+      let categories: BudgetCategoryRecord[] = [];
+      let budgets: BudgetRecord[] = [];
+      let expenses: ExpenseRecord[] = [];
+      let profiles: Array<{ id: string; full_name: string }> = [];
+      let procurementCandidates: ProcurementReceivedCandidate[] = [];
+
+      if (identity.isDemo) {
+        categories = demoBudgetCategoriesStore.map((c) => ({ ...c }));
+        budgets = demoBudgetsStore.map((b) => ({ ...b }));
+        expenses = demoExpensesStore.map((e) => ({ ...e }));
+        profiles = INITIAL_PROFILES.map((p) => ({ id: p.id, full_name: p.full_name }));
+        procurementCandidates = demoProcurementReceivedStore.map((pr) => ({ ...pr }));
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+          return;
+        }
+        const [catRes, budRes, expRes, profRes] = await Promise.all([
+          adminClient.from('budget_categories').select('*').order('name', { ascending: true }),
+          adminClient.from('budgets').select('*').order('created_at', { ascending: false }),
+          adminClient.from('expenses').select('*').order('expense_date', { ascending: false }),
+          adminClient.from('profiles').select('id, full_name'),
+        ]);
+        if (catRes.error) {
+          res.status(500).json({ error: catRes.error.message });
+          return;
+        }
+        if (budRes.error) {
+          res.status(500).json({ error: budRes.error.message });
+          return;
+        }
+        if (expRes.error) {
+          res.status(500).json({ error: expRes.error.message });
+          return;
+        }
+
+        categories = (catRes.data || []) as BudgetCategoryRecord[];
+        budgets = ((budRes.data || []) as Array<Record<string, unknown>>).map((b) => ({
+          id: String(b.id),
+          category_id: String(b.category_id),
+          fiscal_year: String(b.fiscal_year),
+          period_month: b.period_month === null ? null : Number(b.period_month),
+          planned_amount: Number(b.planned_amount || 0),
+          notes: typeof b.notes === 'string' ? b.notes : null,
+          created_by: String(b.created_by),
+          created_at: String(b.created_at),
+        }));
+        expenses = ((expRes.data || []) as Array<Record<string, unknown>>).map((e) => ({
+          id: String(e.id),
+          category_id: String(e.category_id),
+          fiscal_year: String(e.fiscal_year),
+          expense_date: String(e.expense_date),
+          amount: Number(e.amount || 0),
+          description: String(e.description),
+          vendor: typeof e.vendor === 'string' ? e.vendor : null,
+          receipt_key: typeof e.receipt_key === 'string' ? e.receipt_key : null,
+          transfer_proof_key:
+            typeof e.transfer_proof_key === 'string' ? e.transfer_proof_key : null,
+          procurement_request_id:
+            typeof e.procurement_request_id === 'string' ? e.procurement_request_id : null,
+          status: String(e.status) as ExpenseStatus,
+          approved_by: typeof e.approved_by === 'string' ? e.approved_by : null,
+          approved_at: typeof e.approved_at === 'string' ? e.approved_at : null,
+          rejection_reason: typeof e.rejection_reason === 'string' ? e.rejection_reason : null,
+          created_by: String(e.created_by),
+          created_at: String(e.created_at),
+        }));
+        profiles = (profRes.data || []) as Array<{ id: string; full_name: string }>;
+
+        // Opportunistic lookup for procurement_requests if present in external/earlier Supabase
+        const procRes = await adminClient
+          .from('procurement_requests')
+          .select('id, item_name, vendor, total_amount, received_at, updated_at, created_at')
+          .eq('status', 'received')
+          .limit(30);
+        if (!procRes.error && Array.isArray(procRes.data)) {
+          const linkedMap = new Map<string, string>();
+          for (const ex of expenses) {
+            if (ex.procurement_request_id && ex.status !== 'rejected') {
+              linkedMap.set(ex.procurement_request_id, ex.id);
+            }
+          }
+          procurementCandidates = procRes.data.map((pr: Record<string, unknown>) => ({
+            id: String(pr.id),
+            item_name: String(pr.item_name || pr.title || 'Pengadaan Sarpras'),
+            vendor: typeof pr.vendor === 'string' ? pr.vendor : null,
+            total_amount: Number(pr.total_amount || pr.estimated_cost || 0),
+            received_at: String(pr.received_at || pr.updated_at || pr.created_at || getTodayWIBIso()),
+            linked_expense_id: linkedMap.get(String(pr.id)) || null,
+          }));
+        }
+      }
+
+      const categoryMap = new Map(categories.map((c) => [c.id, c]));
+      const profileMap = new Map(profiles.map((p) => [p.id, p.full_name]));
+
+      const yearBudgets = budgets.filter((b) =>
+        fiscalYear === 'all' ? true : b.fiscal_year === fiscalYear
+      );
+      const yearExpenses = expenses.filter((e) =>
+        fiscalYear === 'all' ? true : e.fiscal_year === fiscalYear
+      );
+
+      const childIdsByParent = new Map<string, string[]>();
+      for (const c of categories) {
+        if (c.parent_id) {
+          const arr = childIdsByParent.get(c.parent_id) || [];
+          arr.push(c.id);
+          childIdsByParent.set(c.parent_id, arr);
+        }
+      }
+
+      const matchesCategoryFilter = (catId: string): boolean => {
+        if (categoryFilter === 'all') return true;
+        if (catId === categoryFilter) return true;
+        const children = childIdsByParent.get(categoryFilter) || [];
+        return children.includes(catId);
+      };
+
+      const scopedBudgets = yearBudgets.filter((b) => matchesCategoryFilter(b.category_id));
+      const scopedExpensesForSummary = yearExpenses.filter((e) =>
+        matchesCategoryFilter(e.category_id)
+      );
+
+      const totalPlanned = scopedBudgets.reduce((s, b) => s + Number(b.planned_amount || 0), 0);
+      const totalRealized = scopedExpensesForSummary
+        .filter((e) => e.status === 'approved' || e.status === 'paid')
+        .reduce((s, e) => s + Number(e.amount || 0), 0);
+      const totalPaid = scopedExpensesForSummary
+        .filter((e) => e.status === 'paid')
+        .reduce((s, e) => s + Number(e.amount || 0), 0);
+      const totalPending = scopedExpensesForSummary
+        .filter((e) => e.status === 'pending')
+        .reduce((s, e) => s + Number(e.amount || 0), 0);
+
+      const filteredExpenses = scopedExpensesForSummary
+        .filter((e) => (statusFilter === 'all' ? true : e.status === statusFilter))
+        .sort((a, b) => b.expense_date.localeCompare(a.expense_date))
+        .map((e) => {
+          const cat = categoryMap.get(e.category_id);
+          const parentCat = cat?.parent_id ? categoryMap.get(cat.parent_id) : null;
+          return {
+            ...e,
+            category_name: cat ? (parentCat ? `${parentCat.name} / ${cat.name}` : cat.name) : 'Kategori',
+            created_by_name: profileMap.get(e.created_by) || 'TU',
+            approved_by_name: e.approved_by ? profileMap.get(e.approved_by) || 'Kepala Sekolah' : null,
+          };
+        });
+
+      const categoryBreakdown = categories
+        .filter((c) => c.is_active)
+        .map((cat) => {
+          const relevantIds = new Set([cat.id, ...(childIdsByParent.get(cat.id) || [])]);
+          const planned = yearBudgets
+            .filter((b) =>
+              cat.parent_id === null ? relevantIds.has(b.category_id) : b.category_id === cat.id
+            )
+            .reduce((s, b) => s + Number(b.planned_amount || 0), 0);
+          const realized = yearExpenses
+            .filter(
+              (e) =>
+                (cat.parent_id === null
+                  ? relevantIds.has(e.category_id)
+                  : e.category_id === cat.id) &&
+                (e.status === 'approved' || e.status === 'paid')
+            )
+            .reduce((s, e) => s + Number(e.amount || 0), 0);
+          const pending = yearExpenses
+            .filter(
+              (e) =>
+                (cat.parent_id === null
+                  ? relevantIds.has(e.category_id)
+                  : e.category_id === cat.id) && e.status === 'pending'
+            )
+            .reduce((s, e) => s + Number(e.amount || 0), 0);
+          return {
+            category_id: cat.id,
+            category_name: cat.name,
+            parent_id: cat.parent_id,
+            planned,
+            realized,
+            pending,
+            remaining: planned - realized,
+          };
+        })
+        .filter((row) => row.planned > 0 || row.realized > 0 || row.pending > 0);
+
+      const yearSet = new Set<string>(['2025/2026', '2026/2027', '2027/2028']);
+      for (const b of budgets) yearSet.add(b.fiscal_year);
+      for (const e of expenses) yearSet.add(e.fiscal_year);
+
+      res.json({
+        data: {
+          fiscalYear,
+          availableFiscalYears: Array.from(yearSet).sort(),
+          categories,
+          budgets: scopedBudgets.map((b) => ({
+            ...b,
+            category_name: categoryMap.get(b.category_id)?.name || 'Kategori',
+          })),
+          expenses: filteredExpenses,
+          summary: {
+            totalPlanned,
+            totalRealized,
+            totalPaid,
+            totalPending,
+            remainingBudget: totalPlanned - totalRealized,
+            pendingCount: scopedExpensesForSummary.filter((e) => e.status === 'pending').length,
+          },
+          categoryBreakdown,
+          procurementCandidates,
+        },
+      });
+    })
+  );
+
+  app.post(
+    '/api/budget/categories',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({
+          error: 'Hanya Super Admin / TU yang berwenang mengelola kategori anggaran.',
+        });
+        return;
+      }
+      const parsed = BudgetCategoryCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Nama kategori anggaran minimal 2 karakter.' });
+        return;
+      }
+
+      const newCat: BudgetCategoryRecord = {
+        id: crypto.randomUUID(),
+        name: parsed.data.name,
+        parent_id: parsed.data.parent_id ?? null,
+        is_active: parsed.data.is_active ?? true,
+        created_at: new Date().toISOString(),
+      };
+
+      if (identity.isDemo) {
+        if (newCat.parent_id && !demoBudgetCategoriesStore.some((c) => c.id === newCat.parent_id)) {
+          res.status(400).json({ error: 'Kategori induk tidak ditemukan.' });
+          return;
+        }
+        demoBudgetCategoriesStore.push(newCat);
+        res.status(201).json({ data: { category: newCat } });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { data, error } = await adminClient
+        .from('budget_categories')
+        .insert({
+          name: newCat.name,
+          parent_id: newCat.parent_id,
+          is_active: newCat.is_active,
+        })
+        .select('*')
+        .single();
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      res.status(201).json({ data: { category: data } });
+    })
+  );
+
+  app.patch(
+    '/api/budget/categories/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Akses ditolak.' });
+        return;
+      }
+      const parsed = BudgetCategoryPatchSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Data pembaruan kategori tidak valid.' });
+        return;
+      }
+      const categoryId = req.params.id;
+      if (parsed.data.parent_id && parsed.data.parent_id === categoryId) {
+        res.status(400).json({ error: 'Kategori tidak boleh menjadi induk dirinya sendiri.' });
+        return;
+      }
+
+      if (identity.isDemo) {
+        const target = demoBudgetCategoriesStore.find((c) => c.id === categoryId);
+        if (!target) {
+          res.status(404).json({ error: 'Kategori tidak ditemukan.' });
+          return;
+        }
+        if (parsed.data.name !== undefined) target.name = parsed.data.name;
+        if (parsed.data.parent_id !== undefined) target.parent_id = parsed.data.parent_id;
+        if (parsed.data.is_active !== undefined) target.is_active = parsed.data.is_active;
+        res.json({ data: { category: target } });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { data, error } = await adminClient
+        .from('budget_categories')
+        .update(parsed.data)
+        .eq('id', categoryId)
+        .select('*')
+        .single();
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      res.json({ data: { category: data } });
+    })
+  );
+
+  app.delete(
+    '/api/budget/categories/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Akses ditolak.' });
+        return;
+      }
+      const categoryId = req.params.id;
+
+      if (identity.isDemo) {
+        const inUse =
+          demoBudgetCategoriesStore.some((c) => c.parent_id === categoryId) ||
+          demoBudgetsStore.some((b) => b.category_id === categoryId) ||
+          demoExpensesStore.some((e) => e.category_id === categoryId);
+        if (inUse) {
+          res.status(409).json({
+            error:
+              'Kategori sedang digunakan oleh sub-kategori, pagu anggaran, atau transaksi pengeluaran. Nonaktifkan alih-alih menghapus.',
+          });
+          return;
+        }
+        const idx = demoBudgetCategoriesStore.findIndex((c) => c.id === categoryId);
+        if (idx === -1) {
+          res.status(404).json({ error: 'Kategori tidak ditemukan.' });
+          return;
+        }
+        demoBudgetCategoriesStore.splice(idx, 1);
+        res.json({ data: { deleted: true } });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { error } = await adminClient.from('budget_categories').delete().eq('id', categoryId);
+      if (error) {
+        res.status(409).json({
+          error:
+            'Kategori tidak dapat dihapus karena masih memiliki anggaran/pengeluaran terkait. Nonaktifkan kategori sebagai gantinya.',
+        });
+        return;
+      }
+      res.json({ data: { deleted: true } });
+    })
+  );
+
+  app.post(
+    '/api/budget/budgets',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({
+          error: 'Hanya Super Admin / TU yang dapat menetapkan pagu anggaran.',
+        });
+        return;
+      }
+      const parsed = BudgetUpsertSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Data anggaran tidak valid.' });
+        return;
+      }
+
+      const periodMonth = parsed.data.period_month ?? null;
+      const nowIso = new Date().toISOString();
+
+      if (identity.isDemo) {
+        const cat = demoBudgetCategoriesStore.find((c) => c.id === parsed.data.category_id);
+        if (!cat) {
+          res.status(404).json({ error: 'Kategori anggaran tidak ditemukan.' });
+          return;
+        }
+        const existing = demoBudgetsStore.find(
+          (b) =>
+            b.category_id === parsed.data.category_id &&
+            b.fiscal_year === parsed.data.fiscal_year &&
+            b.period_month === periodMonth
+        );
+        if (existing) {
+          existing.planned_amount = parsed.data.planned_amount;
+          existing.notes = parsed.data.notes ?? null;
+          res.json({ data: { budget: existing, updated: true } });
+          return;
+        }
+        const created: BudgetRecord = {
+          id: crypto.randomUUID(),
+          category_id: parsed.data.category_id,
+          fiscal_year: parsed.data.fiscal_year,
+          period_month: periodMonth,
+          planned_amount: parsed.data.planned_amount,
+          notes: parsed.data.notes ?? null,
+          created_by: identity.userId,
+          created_at: nowIso,
+        };
+        demoBudgetsStore.push(created);
+        res.status(201).json({ data: { budget: created, updated: false } });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      let existingQuery = adminClient
+        .from('budgets')
+        .select('id')
+        .eq('category_id', parsed.data.category_id)
+        .eq('fiscal_year', parsed.data.fiscal_year);
+      existingQuery =
+        periodMonth === null
+          ? existingQuery.is('period_month', null)
+          : existingQuery.eq('period_month', periodMonth);
+      const { data: existingRow } = await existingQuery.maybeSingle();
+
+      if (existingRow) {
+        const { data: upd, error: updErr } = await adminClient
+          .from('budgets')
+          .update({
+            planned_amount: parsed.data.planned_amount,
+            notes: parsed.data.notes ?? null,
+          })
+          .eq('id', existingRow.id)
+          .select('*')
+          .single();
+        if (updErr) {
+          res.status(500).json({ error: updErr.message });
+          return;
+        }
+        res.json({ data: { budget: upd, updated: true } });
+        return;
+      }
+
+      const { data: ins, error: insErr } = await adminClient
+        .from('budgets')
+        .insert({
+          category_id: parsed.data.category_id,
+          fiscal_year: parsed.data.fiscal_year,
+          period_month: periodMonth,
+          planned_amount: parsed.data.planned_amount,
+          notes: parsed.data.notes ?? null,
+          created_by: identity.userId,
+        })
+        .select('*')
+        .single();
+      if (insErr) {
+        res.status(500).json({ error: insErr.message });
+        return;
+      }
+      res.status(201).json({ data: { budget: ins, updated: false } });
+    })
+  );
+
+  app.delete(
+    '/api/budget/budgets/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Akses ditolak.' });
+        return;
+      }
+      const budgetId = req.params.id;
+      if (identity.isDemo) {
+        const idx = demoBudgetsStore.findIndex((b) => b.id === budgetId);
+        if (idx === -1) {
+          res.status(404).json({ error: 'Baris anggaran tidak ditemukan.' });
+          return;
+        }
+        demoBudgetsStore.splice(idx, 1);
+        res.json({ data: { deleted: true } });
+        return;
+      }
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { error } = await adminClient.from('budgets').delete().eq('id', budgetId);
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      res.json({ data: { deleted: true } });
+    })
+  );
+
+  app.post(
+    '/api/budget/expenses',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({
+          error: 'Hanya Super Admin / TU yang dapat mencatat pengajuan pengeluaran.',
+        });
+        return;
+      }
+      const parsed = ExpenseCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Data pengeluaran tidak valid atau nominal <= 0.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const procId = parsed.data.procurement_request_id ?? null;
+
+      if (identity.isDemo) {
+        const cat = demoBudgetCategoriesStore.find((c) => c.id === parsed.data.category_id);
+        if (!cat) {
+          res.status(404).json({ error: 'Kategori anggaran tidak ditemukan.' });
+          return;
+        }
+        if (procId) {
+          const alreadyLinked = demoExpensesStore.some(
+            (e) => e.procurement_request_id === procId && e.status !== 'rejected'
+          );
+          if (alreadyLinked) {
+            res.status(409).json({
+              error: 'Pengadaan ini sudah dibuatkan transaksi pengeluaran aktif.',
+            });
+            return;
+          }
+        }
+        // SECURITY: Always start as 'pending' — NEVER auto-approved (including procurement links)
+        const created: ExpenseRecord = {
+          id: crypto.randomUUID(),
+          category_id: parsed.data.category_id,
+          fiscal_year: parsed.data.fiscal_year,
+          expense_date: parsed.data.expense_date,
+          amount: parsed.data.amount,
+          description: parsed.data.description,
+          vendor: parsed.data.vendor ?? null,
+          receipt_key: parsed.data.receipt_key ?? null,
+          transfer_proof_key: null,
+          procurement_request_id: procId,
+          status: 'pending',
+          approved_by: null,
+          approved_at: null,
+          rejection_reason: null,
+          created_by: identity.userId,
+          created_at: nowIso,
+        };
+        demoExpensesStore.unshift(created);
+        if (procId) {
+          const procItem = demoProcurementReceivedStore.find((p) => p.id === procId);
+          if (procItem) procItem.linked_expense_id = created.id;
+        }
+        res.status(201).json({ data: { expense: created } });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      if (procId) {
+        const { data: dupProc } = await adminClient
+          .from('expenses')
+          .select('id, status')
+          .eq('procurement_request_id', procId)
+          .neq('status', 'rejected')
+          .maybeSingle();
+        if (dupProc) {
+          res.status(409).json({
+            error: 'Pengadaan ini sudah dibuatkan transaksi pengeluaran aktif.',
+          });
+          return;
+        }
+      }
+
+      const { data: created, error } = await adminClient
+        .from('expenses')
+        .insert({
+          category_id: parsed.data.category_id,
+          fiscal_year: parsed.data.fiscal_year,
+          expense_date: parsed.data.expense_date,
+          amount: parsed.data.amount,
+          description: parsed.data.description,
+          vendor: parsed.data.vendor ?? null,
+          receipt_key: parsed.data.receipt_key ?? null,
+          procurement_request_id: procId,
+          status: 'pending',
+          created_by: identity.userId,
+        })
+        .select('*')
+        .single();
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      await adminClient.from('audit_logs').insert({
+        actor_id: identity.userId,
+        action: 'CREATE_EXPENSE_PENDING',
+        entity: 'expenses',
+        entity_id: String(created.id),
+        payload: {
+          amount: parsed.data.amount,
+          category_id: parsed.data.category_id,
+          procurement_request_id: procId,
+        },
+      });
+      res.status(201).json({ data: { expense: created } });
+    })
+  );
+
+  app.post(
+    '/api/budget/expenses/:id/review',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      // STRICT RBAC: Only Kepala Sekolah can approve/reject pending expenses
+      if (!identity || identity.role !== 'kepala_sekolah') {
+        res.status(403).json({
+          error: 'Hanya Kepala Sekolah yang berwenang menyetujui atau menolak pengeluaran.',
+        });
+        return;
+      }
+      const parsed = ExpenseReviewSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload keputusan persetujuan tidak valid.' });
+        return;
+      }
+      if (
+        parsed.data.decision === 'reject' &&
+        (!parsed.data.rejection_reason || parsed.data.rejection_reason.trim().length < 3)
+      ) {
+        res.status(400).json({
+          error: 'Alasan penolakan (minimal 3 karakter) wajib diisi saat menolak pengeluaran.',
+        });
+        return;
+      }
+
+      const expenseId = req.params.id;
+      const nowIso = new Date().toISOString();
+      const nextStatus: ExpenseStatus =
+        parsed.data.decision === 'approve' ? 'approved' : 'rejected';
+
+      if (identity.isDemo) {
+        const exp = demoExpensesStore.find((e) => e.id === expenseId);
+        if (!exp) {
+          res.status(404).json({ error: 'Transaksi pengeluaran tidak ditemukan.' });
+          return;
+        }
+        if (exp.status !== 'pending') {
+          res.status(409).json({
+            error: `Pengeluaran berstatus "${exp.status}" tidak dapat ditinjau ulang.`,
+          });
+          return;
+        }
+        exp.status = nextStatus;
+        exp.approved_by = identity.userId;
+        exp.approved_at = nowIso;
+        exp.rejection_reason =
+          nextStatus === 'rejected' ? parsed.data.rejection_reason!.trim() : null;
+        if (nextStatus === 'rejected' && exp.procurement_request_id) {
+          const proc = demoProcurementReceivedStore.find(
+            (p) => p.id === exp.procurement_request_id
+          );
+          if (proc && proc.linked_expense_id === exp.id) {
+            proc.linked_expense_id = null;
+          }
+        }
+        res.json({ data: { expense: exp } });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { data: existing, error: findErr } = await adminClient
+        .from('expenses')
+        .select('id, status')
+        .eq('id', expenseId)
+        .maybeSingle();
+      if (findErr || !existing) {
+        res.status(404).json({ error: 'Transaksi pengeluaran tidak ditemukan.' });
+        return;
+      }
+      if (existing.status !== 'pending') {
+        res.status(409).json({
+          error: `Pengeluaran berstatus "${existing.status}" tidak dapat ditinjau ulang.`,
+        });
+        return;
+      }
+
+      const { data: updated, error: updErr } = await adminClient
+        .from('expenses')
+        .update({
+          status: nextStatus,
+          approved_by: identity.userId,
+          approved_at: nowIso,
+          rejection_reason:
+            nextStatus === 'rejected' ? parsed.data.rejection_reason!.trim() : null,
+        })
+        .eq('id', expenseId)
+        .select('*')
+        .single();
+      if (updErr) {
+        res.status(500).json({ error: updErr.message });
+        return;
+      }
+      await adminClient.from('audit_logs').insert({
+        actor_id: identity.userId,
+        action: nextStatus === 'approved' ? 'APPROVE_EXPENSE' : 'REJECT_EXPENSE',
+        entity: 'expenses',
+        entity_id: expenseId,
+        payload: {
+          status: nextStatus,
+          rejection_reason: updated.rejection_reason,
+        },
+      });
+      res.json({ data: { expense: updated } });
+    })
+  );
+
+  app.post(
+    '/api/budget/expenses/:id/mark-paid',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({
+          error: 'Hanya Super Admin / TU yang berwenang menandai pengeluaran telah dibayar.',
+        });
+        return;
+      }
+      const parsed = ExpenseMarkPaidSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload pembayaran tidak valid.' });
+        return;
+      }
+
+      const expenseId = req.params.id;
+      const transferKey = parsed.data.transfer_proof_key ?? undefined;
+
+      if (identity.isDemo) {
+        const exp = demoExpensesStore.find((e) => e.id === expenseId);
+        if (!exp) {
+          res.status(404).json({ error: 'Transaksi pengeluaran tidak ditemukan.' });
+          return;
+        }
+        if (exp.status !== 'approved') {
+          res.status(409).json({
+            error: 'Hanya pengeluaran berstatus Disetujui (approved) yang dapat ditandai Dibayar.',
+          });
+          return;
+        }
+        exp.status = 'paid';
+        if (transferKey !== undefined) exp.transfer_proof_key = transferKey;
+        res.json({ data: { expense: exp } });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { data: existing, error: findErr } = await adminClient
+        .from('expenses')
+        .select('id, status')
+        .eq('id', expenseId)
+        .maybeSingle();
+      if (findErr || !existing) {
+        res.status(404).json({ error: 'Transaksi pengeluaran tidak ditemukan.' });
+        return;
+      }
+      if (existing.status !== 'approved') {
+        res.status(409).json({
+          error: 'Hanya pengeluaran berstatus Disetujui (approved) yang dapat ditandai Dibayar.',
+        });
+        return;
+      }
+
+      const updateBody: Record<string, unknown> = { status: 'paid' };
+      if (transferKey !== undefined) {
+        updateBody.transfer_proof_key = transferKey;
+      }
+
+      const { data: updated, error: updErr } = await adminClient
+        .from('expenses')
+        .update(updateBody)
+        .eq('id', expenseId)
+        .select('*')
+        .single();
+      if (updErr) {
+        res.status(500).json({ error: updErr.message });
+        return;
+      }
+      await adminClient.from('audit_logs').insert({
+        actor_id: identity.userId,
+        action: 'MARK_EXPENSE_PAID',
+        entity: 'expenses',
+        entity_id: expenseId,
+        payload: updateBody,
+      });
+      res.json({ data: { expense: updated } });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 10 — REAL-TIME COLLABORATIVE DOCUMENTS (Staff Only: Admin/Guru/BK/Kepsek)
+  // ==========================================================================
+  const STAFF_COLLAB_ROLES: UserRole[] = ['super_admin', 'guru', 'guru_bk', 'kepala_sekolah'];
+
+  function isStaffCollabRole(role: UserRole): boolean {
+    return STAFF_COLLAB_ROLES.includes(role);
+  }
+
+  const CollabDocCreateSchema = z.object({
+    title: z.string().trim().min(2).max(160),
+    doc_type: z.enum(['note', 'minutes', 'letter_draft', 'material_draft']).default('note'),
+    content_markdown: z.string().max(100000).default(''),
+    collaborators: z.array(z.string().min(1)).max(50).optional(),
+    is_readonly: z.boolean().optional(),
+  });
+
+  const CollabDocPatchSchema = z.object({
+    title: z.string().trim().min(2).max(160).optional(),
+    doc_type: z.enum(['note', 'minutes', 'letter_draft', 'material_draft']).optional(),
+    content_markdown: z.string().max(100000).optional(),
+    collaborators: z.array(z.string().min(1)).max(50).optional(),
+    is_readonly: z.boolean().optional(),
+    base_updated_at: z.string().optional(),
+  });
+
+  const CollabExportSchema = z.object({
+    target: z.enum(['material', 'letter', 'minutes']),
+    class_id: z.string().min(1).optional(),
+    subject: z.string().trim().min(2).max(100).optional(),
+    recipient: z.string().trim().max(160).optional(),
+    letter_number: z.string().trim().max(80).optional(),
+    meeting_date: z.string().trim().max(40).optional(),
+  });
+
+  function canViewCollabDoc(doc: CollabDocumentRecord, identity: RequestIdentity): boolean {
+    return (
+      identity.role === 'super_admin' ||
+      doc.created_by === identity.userId ||
+      doc.collaborators.includes(identity.userId)
+    );
+  }
+
+  function canEditCollabDoc(doc: CollabDocumentRecord, identity: RequestIdentity): boolean {
+    if (doc.created_by === identity.userId) return true;
+    if (doc.is_readonly) return false;
+    return doc.collaborators.includes(identity.userId);
+  }
+
+  function formatPresenceActive(
+    entries: CollabPresenceRecord[],
+    profileMap: Map<string, { full_name: string; role: UserRole }>
+  ): CollabPresenceRecord[] {
+    const cutoff = Date.now() - 20_000;
+    return entries
+      .filter((p) => new Date(p.last_seen).getTime() >= cutoff)
+      .map((p) => {
+        const prof = profileMap.get(p.user_id);
+        return {
+          ...p,
+          user_name: p.user_name || prof?.full_name || 'Staf',
+          user_role: p.user_role || prof?.role,
+        };
+      })
+      .sort((a, b) => b.last_seen.localeCompare(a.last_seen));
+  }
+
+  app.get(
+    '/api/collab/documents',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir.' });
+        return;
+      }
+      if (!isStaffCollabRole(identity.role)) {
+        res.status(403).json({
+          error:
+            'Dokumen kolaboratif hanya tersedia untuk staf sekolah (Admin/TU, Guru, Guru BK, dan Kepala Sekolah).',
+        });
+        return;
+      }
+
+      let docs: CollabDocumentRecord[] = [];
+      let staffUsers: Array<{ id: string; full_name: string; role: UserRole }> = [];
+
+      if (identity.isDemo) {
+        staffUsers = INITIAL_PROFILES.filter((p) => isStaffCollabRole(p.role)).map((p) => ({
+          id: p.id,
+          full_name: p.full_name,
+          role: p.role,
+        }));
+        docs = demoCollabDocumentsStore
+          .filter((d) => canViewCollabDoc(d, identity))
+          .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+          return;
+        }
+        const [docsRes, profRes] = await Promise.all([
+          adminClient
+            .from('collab_documents')
+            .select('*')
+            .order('updated_at', { ascending: false }),
+          adminClient
+            .from('profiles')
+            .select('id, full_name, role')
+            .in('role', STAFF_COLLAB_ROLES)
+            .order('full_name', { ascending: true }),
+        ]);
+        if (docsRes.error) {
+          res.status(500).json({ error: docsRes.error.message });
+          return;
+        }
+        staffUsers = (profRes.data || []) as Array<{ id: string; full_name: string; role: UserRole }>;
+        docs = ((docsRes.data || []) as CollabDocumentRecord[])
+          .map((d) => ({
+            ...d,
+            collaborators: Array.isArray(d.collaborators) ? d.collaborators : [],
+          }))
+          .filter((d) => canViewCollabDoc(d, identity));
+      }
+
+      const staffMap = new Map(staffUsers.map((u) => [u.id, u]));
+      const enriched = docs.map((d) => ({
+        ...d,
+        creator_name: staffMap.get(d.created_by)?.full_name || 'Staf',
+        last_edited_by_name: d.last_edited_by
+          ? staffMap.get(d.last_edited_by)?.full_name || 'Staf'
+          : null,
+        collaborator_names: d.collaborators.map((id) => staffMap.get(id)?.full_name || 'Staf'),
+        is_owner: d.created_by === identity.userId,
+        can_edit: canEditCollabDoc(d, identity),
+      }));
+
+      res.json({
+        data: {
+          documents: enriched,
+          staffUsers,
+        },
+      });
+    })
+  );
+
+  app.post(
+    '/api/collab/documents',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      if (!isStaffCollabRole(identity.role)) {
+        res.status(403).json({ error: 'Dokumen kolaboratif hanya tersedia untuk staf sekolah.' });
+        return;
+      }
+      const parsed = CollabDocCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Judul dokumen minimal 2 karakter.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const collaborators = Array.from(
+        new Set((parsed.data.collaborators || []).filter((id) => id !== identity.userId))
+      );
+
+      if (identity.isDemo) {
+        const created: CollabDocumentRecord = {
+          id: crypto.randomUUID(),
+          title: parsed.data.title,
+          doc_type: parsed.data.doc_type as CollabDocType,
+          content_markdown: parsed.data.content_markdown,
+          collaborators,
+          is_readonly: parsed.data.is_readonly ?? false,
+          last_edited_by: identity.userId,
+          created_by: identity.userId,
+          updated_at: nowIso,
+          created_at: nowIso,
+        };
+        demoCollabDocumentsStore.unshift(created);
+        res.status(201).json({ data: { document: created } });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { data, error } = await adminClient
+        .from('collab_documents')
+        .insert({
+          title: parsed.data.title,
+          doc_type: parsed.data.doc_type,
+          content_markdown: parsed.data.content_markdown,
+          collaborators,
+          is_readonly: parsed.data.is_readonly ?? false,
+          last_edited_by: identity.userId,
+          created_by: identity.userId,
+        })
+        .select('*')
+        .single();
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      res.status(201).json({ data: { document: data } });
+    })
+  );
+
+  app.get(
+    '/api/collab/documents/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      if (!isStaffCollabRole(identity.role)) {
+        res.status(403).json({ error: 'Dokumen kolaboratif hanya tersedia untuk staf sekolah.' });
+        return;
+      }
+      const docId = req.params.id;
+
+      let doc: CollabDocumentRecord | null = null;
+      let staffUsers: Array<{ id: string; full_name: string; role: UserRole }> = [];
+      let rawPresence: CollabPresenceRecord[] = [];
+
+      if (identity.isDemo) {
+        doc = demoCollabDocumentsStore.find((d) => d.id === docId) || null;
+        staffUsers = INITIAL_PROFILES.filter((p) => isStaffCollabRole(p.role)).map((p) => ({
+          id: p.id,
+          full_name: p.full_name,
+          role: p.role,
+        }));
+        rawPresence = Array.from(demoCollabPresenceMap.values()).filter(
+          (p) => p.document_id === docId
+        );
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+          return;
+        }
+        const [docRes, profRes, presRes] = await Promise.all([
+          adminClient.from('collab_documents').select('*').eq('id', docId).maybeSingle(),
+          adminClient
+            .from('profiles')
+            .select('id, full_name, role')
+            .in('role', STAFF_COLLAB_ROLES),
+          adminClient.from('collab_presence').select('*').eq('document_id', docId),
+        ]);
+        if (docRes.data) {
+          const d = docRes.data as CollabDocumentRecord;
+          doc = { ...d, collaborators: Array.isArray(d.collaborators) ? d.collaborators : [] };
+        }
+        staffUsers = (profRes.data || []) as Array<{ id: string; full_name: string; role: UserRole }>;
+        rawPresence = (presRes.data || []) as CollabPresenceRecord[];
+      }
+
+      if (!doc) {
+        res.status(404).json({ error: 'Dokumen tidak ditemukan.' });
+        return;
+      }
+      if (!canViewCollabDoc(doc, identity)) {
+        res.status(403).json({ error: 'Anda tidak memiliki akses ke dokumen ini.' });
+        return;
+      }
+
+      const staffMap = new Map(
+        staffUsers.map((u) => [u.id, { full_name: u.full_name, role: u.role }])
+      );
+      res.json({
+        data: {
+          document: {
+            ...doc,
+            creator_name: staffMap.get(doc.created_by)?.full_name || 'Staf',
+            last_edited_by_name: doc.last_edited_by
+              ? staffMap.get(doc.last_edited_by)?.full_name || 'Staf'
+              : null,
+            is_owner: doc.created_by === identity.userId,
+            can_edit: canEditCollabDoc(doc, identity),
+          },
+          presence: formatPresenceActive(rawPresence, staffMap),
+          canEdit: canEditCollabDoc(doc, identity),
+          isOwner: doc.created_by === identity.userId,
+          staffUsers,
+        },
+      });
+    })
+  );
+
+  app.patch(
+    '/api/collab/documents/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      if (!isStaffCollabRole(identity.role)) {
+        res.status(403).json({ error: 'Dokumen kolaboratif hanya tersedia untuk staf sekolah.' });
+        return;
+      }
+      const parsed = CollabDocPatchSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Perubahan dokumen tidak valid.' });
+        return;
+      }
+
+      const docId = req.params.id;
+      const nowIso = new Date().toISOString();
+
+      if (identity.isDemo) {
+        const doc = demoCollabDocumentsStore.find((d) => d.id === docId);
+        if (!doc) {
+          res.status(404).json({ error: 'Dokumen tidak ditemukan.' });
+          return;
+        }
+        if (!canViewCollabDoc(doc, identity)) {
+          res.status(403).json({ error: 'Akses dokumen ditolak.' });
+          return;
+        }
+        if (!canEditCollabDoc(doc, identity)) {
+          res.status(403).json({
+            error: doc.is_readonly
+              ? 'Dokumen berstatus hanya-baca (read-only) untuk kolaborator.'
+              : 'Anda tidak memiliki izin mengedit dokumen ini.',
+          });
+          return;
+        }
+        const isOwner = doc.created_by === identity.userId;
+        if (!isOwner && (parsed.data.collaborators !== undefined || parsed.data.is_readonly !== undefined)) {
+          res.status(403).json({
+            error: 'Hanya pemilik dokumen yang dapat mengubah daftar kolaborator atau mode hanya-baca.',
+          });
+          return;
+        }
+
+        let conflictWarning: string | null = null;
+        if (
+          parsed.data.base_updated_at &&
+          new Date(doc.updated_at).getTime() > new Date(parsed.data.base_updated_at).getTime() &&
+          doc.last_edited_by &&
+          doc.last_edited_by !== identity.userId
+        ) {
+          const prevName =
+            INITIAL_PROFILES.find((p) => p.id === doc.last_edited_by)?.full_name || 'Kolaborator';
+          conflictWarning = `Dokumen diperbarui oleh ${prevName} sebelum sinkronisasi Anda (Last-Write-Wins diterapkan).`;
+        }
+
+        if (parsed.data.title !== undefined) doc.title = parsed.data.title;
+        if (parsed.data.doc_type !== undefined) doc.doc_type = parsed.data.doc_type;
+        if (parsed.data.content_markdown !== undefined) {
+          doc.content_markdown = parsed.data.content_markdown;
+        }
+        if (isOwner && parsed.data.collaborators !== undefined) {
+          doc.collaborators = Array.from(
+            new Set(parsed.data.collaborators.filter((id) => id !== doc.created_by))
+          );
+        }
+        if (isOwner && parsed.data.is_readonly !== undefined) {
+          doc.is_readonly = parsed.data.is_readonly;
+        }
+        doc.last_edited_by = identity.userId;
+        doc.updated_at = nowIso;
+
+        res.json({
+          data: {
+            document: {
+              ...doc,
+              last_edited_by_name: identity.fullName,
+              is_owner: isOwner,
+              can_edit: true,
+            },
+            conflictWarning,
+          },
+        });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { data: docRaw, error: findErr } = await adminClient
+        .from('collab_documents')
+        .select('*')
+        .eq('id', docId)
+        .maybeSingle();
+      if (findErr || !docRaw) {
+        res.status(404).json({ error: 'Dokumen tidak ditemukan.' });
+        return;
+      }
+      const doc: CollabDocumentRecord = {
+        ...(docRaw as CollabDocumentRecord),
+        collaborators: Array.isArray(docRaw.collaborators) ? docRaw.collaborators : [],
+      };
+      if (!canViewCollabDoc(doc, identity)) {
+        res.status(403).json({ error: 'Akses dokumen ditolak.' });
+        return;
+      }
+      if (!canEditCollabDoc(doc, identity)) {
+        res.status(403).json({
+          error: doc.is_readonly
+            ? 'Dokumen berstatus hanya-baca (read-only) untuk kolaborator.'
+            : 'Anda tidak memiliki izin mengedit dokumen ini.',
+        });
+        return;
+      }
+      const isOwner = doc.created_by === identity.userId;
+      if (!isOwner && (parsed.data.collaborators !== undefined || parsed.data.is_readonly !== undefined)) {
+        res.status(403).json({
+          error: 'Hanya pemilik dokumen yang dapat mengubah daftar kolaborator atau mode hanya-baca.',
+        });
+        return;
+      }
+
+      let conflictWarning: string | null = null;
+      if (
+        parsed.data.base_updated_at &&
+        new Date(doc.updated_at).getTime() > new Date(parsed.data.base_updated_at).getTime() &&
+        doc.last_edited_by &&
+        doc.last_edited_by !== identity.userId
+      ) {
+        const { data: prevProf } = await adminClient
+          .from('profiles')
+          .select('full_name')
+          .eq('id', doc.last_edited_by)
+          .maybeSingle();
+        const prevName = prevProf?.full_name || 'Kolaborator';
+        conflictWarning = `Dokumen diperbarui oleh ${prevName} sebelum sinkronisasi Anda (Last-Write-Wins diterapkan).`;
+      }
+
+      const updates: Record<string, unknown> = {
+        last_edited_by: identity.userId,
+        updated_at: nowIso,
+      };
+      if (parsed.data.title !== undefined) updates.title = parsed.data.title;
+      if (parsed.data.doc_type !== undefined) updates.doc_type = parsed.data.doc_type;
+      if (parsed.data.content_markdown !== undefined) {
+        updates.content_markdown = parsed.data.content_markdown;
+      }
+      if (isOwner && parsed.data.collaborators !== undefined) {
+        updates.collaborators = Array.from(
+          new Set(parsed.data.collaborators.filter((id) => id !== doc.created_by))
+        );
+      }
+      if (isOwner && parsed.data.is_readonly !== undefined) {
+        updates.is_readonly = parsed.data.is_readonly;
+      }
+
+      const { data: updated, error: updErr } = await adminClient
+        .from('collab_documents')
+        .update(updates)
+        .eq('id', docId)
+        .select('*')
+        .single();
+      if (updErr) {
+        res.status(500).json({ error: updErr.message });
+        return;
+      }
+      res.json({
+        data: {
+          document: {
+            ...updated,
+            last_edited_by_name: identity.fullName,
+            is_owner: isOwner,
+            can_edit: true,
+          },
+          conflictWarning,
+        },
+      });
+    })
+  );
+
+  app.delete(
+    '/api/collab/documents/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || !isStaffCollabRole(identity.role)) {
+        res.status(403).json({ error: 'Akses ditolak.' });
+        return;
+      }
+      const docId = req.params.id;
+      if (identity.isDemo) {
+        const idx = demoCollabDocumentsStore.findIndex((d) => d.id === docId);
+        if (idx === -1) {
+          res.status(404).json({ error: 'Dokumen tidak ditemukan.' });
+          return;
+        }
+        const doc = demoCollabDocumentsStore[idx];
+        if (doc.created_by !== identity.userId && identity.role !== 'super_admin') {
+          res.status(403).json({ error: 'Hanya pemilik atau Super Admin yang dapat menghapus dokumen.' });
+          return;
+        }
+        demoCollabDocumentsStore.splice(idx, 1);
+        res.json({ data: { deleted: true } });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { data: doc } = await adminClient
+        .from('collab_documents')
+        .select('id, created_by')
+        .eq('id', docId)
+        .maybeSingle();
+      if (!doc) {
+        res.status(404).json({ error: 'Dokumen tidak ditemukan.' });
+        return;
+      }
+      if (doc.created_by !== identity.userId && identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya pemilik atau Super Admin yang dapat menghapus dokumen.' });
+        return;
+      }
+      const { error } = await adminClient.from('collab_documents').delete().eq('id', docId);
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      res.json({ data: { deleted: true } });
+    })
+  );
+
+  app.post(
+    '/api/collab/documents/:id/presence',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || !isStaffCollabRole(identity.role)) {
+        res.status(403).json({ error: 'Akses ditolak.' });
+        return;
+      }
+      const docId = req.params.id;
+      const nowIso = new Date().toISOString();
+
+      if (identity.isDemo) {
+        const doc = demoCollabDocumentsStore.find((d) => d.id === docId);
+        if (!doc) {
+          res.status(404).json({ error: 'Dokumen tidak ditemukan.' });
+          return;
+        }
+        if (!canViewCollabDoc(doc, identity)) {
+          res.status(403).json({ error: 'Akses dokumen ditolak.' });
+          return;
+        }
+        const key = `${docId}:${identity.userId}`;
+        demoCollabPresenceMap.set(key, {
+          id: key,
+          document_id: docId,
+          user_id: identity.userId,
+          user_name: identity.fullName,
+          user_role: identity.role,
+          last_seen: nowIso,
+        });
+        const staffMap = new Map(
+          INITIAL_PROFILES.filter((p) => isStaffCollabRole(p.role)).map((u) => [
+            u.id,
+            { full_name: u.full_name, role: u.role },
+          ])
+        );
+        const raw = Array.from(demoCollabPresenceMap.values()).filter(
+          (p) => p.document_id === docId
+        );
+        res.json({
+          data: {
+            presence: formatPresenceActive(raw, staffMap),
+            updated_at: doc.updated_at,
+          },
+        });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+        return;
+      }
+      const { data: doc } = await adminClient
+        .from('collab_documents')
+        .select('id, created_by, collaborators, updated_at')
+        .eq('id', docId)
+        .maybeSingle();
+      if (!doc) {
+        res.status(404).json({ error: 'Dokumen tidak ditemukan.' });
+        return;
+      }
+      const typedDoc = {
+        id: String(doc.id),
+        created_by: String(doc.created_by),
+        collaborators: Array.isArray(doc.collaborators) ? (doc.collaborators as string[]) : [],
+      };
+      if (
+        identity.role !== 'super_admin' &&
+        typedDoc.created_by !== identity.userId &&
+        !typedDoc.collaborators.includes(identity.userId)
+      ) {
+        res.status(403).json({ error: 'Akses dokumen ditolak.' });
+        return;
+      }
+
+      await adminClient.from('collab_presence').upsert(
+        {
+          document_id: docId,
+          user_id: identity.userId,
+          last_seen: nowIso,
+        },
+        { onConflict: 'document_id,user_id' }
+      );
+
+      const [presRes, profRes] = await Promise.all([
+        adminClient.from('collab_presence').select('*').eq('document_id', docId),
+        adminClient
+          .from('profiles')
+          .select('id, full_name, role')
+          .in('role', STAFF_COLLAB_ROLES),
+      ]);
+      const staffMap = new Map(
+        ((profRes.data || []) as Array<{ id: string; full_name: string; role: UserRole }>).map(
+          (u) => [u.id, { full_name: u.full_name, role: u.role }]
+        )
+      );
+      res.json({
+        data: {
+          presence: formatPresenceActive((presRes.data || []) as CollabPresenceRecord[], staffMap),
+          updated_at: String(doc.updated_at),
+        },
+      });
+    })
+  );
+
+  app.post(
+    '/api/collab/documents/:id/export',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || !isStaffCollabRole(identity.role)) {
+        res.status(403).json({ error: 'Akses ditolak.' });
+        return;
+      }
+      const parsed = CollabExportSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Parameter ekspor dokumen tidak valid.' });
+        return;
+      }
+      const docId = req.params.id;
+      let doc: CollabDocumentRecord | null = null;
+      if (identity.isDemo) {
+        doc = demoCollabDocumentsStore.find((d) => d.id === docId) || null;
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Konfigurasi Supabase belum lengkap.' });
+          return;
+        }
+        const { data } = await adminClient
+          .from('collab_documents')
+          .select('*')
+          .eq('id', docId)
+          .maybeSingle();
+        if (data) {
+          doc = {
+            ...(data as CollabDocumentRecord),
+            collaborators: Array.isArray(data.collaborators) ? data.collaborators : [],
+          };
+        }
+      }
+
+      if (!doc) {
+        res.status(404).json({ error: 'Dokumen tidak ditemukan.' });
+        return;
+      }
+      if (!canViewCollabDoc(doc, identity)) {
+        res.status(403).json({ error: 'Akses dokumen ditolak.' });
+        return;
+      }
+
+      const { target, class_id, subject, recipient, letter_number, meeting_date } = parsed.data;
+      let createdRecordId: string | null = null;
+      let persistedTable: string | null = null;
+
+      if (target === 'material' && class_id) {
+        if (!identity.isDemo) {
+          const adminClient = createServerAdminClient();
+          if (adminClient) {
+            const { data: mat, error: matErr } = await adminClient
+              .from('materials')
+              .insert({
+                class_id,
+                teacher_id: identity.userId,
+                subject: subject || 'Umum',
+                title: doc.title,
+                description: doc.content_markdown.slice(0, 4000),
+              })
+              .select('id')
+              .single();
+            if (!matErr && mat) {
+              createdRecordId = String(mat.id);
+              persistedTable = 'materials';
+            }
+          }
+        } else {
+          createdRecordId = crypto.randomUUID();
+          persistedTable = 'materials_demo';
+        }
+      } else if (target === 'letter' && !identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (adminClient) {
+          const letterInsert = await adminClient
+            .from('letters')
+            .insert({
+              subject: doc.title,
+              letter_number: letter_number || `421.3/${Date.now().toString().slice(-4)}/EDUCORE`,
+              recipient: recipient || 'Wali Murid / Umum',
+              body: doc.content_markdown,
+              created_by: identity.userId,
+            })
+            .select('id')
+            .maybeSingle();
+          if (!letterInsert.error && letterInsert.data) {
+            createdRecordId = String(letterInsert.data.id);
+            persistedTable = 'letters';
+          }
+        }
+      } else if (target === 'minutes' && !identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (adminClient) {
+          const minInsert = await adminClient
+            .from('meeting_minutes')
+            .insert({
+              title: doc.title,
+              meeting_date: meeting_date || getTodayWIBIso(),
+              notes_markdown: doc.content_markdown,
+              created_by: identity.userId,
+            })
+            .select('id')
+            .maybeSingle();
+          if (!minInsert.error && minInsert.data) {
+            createdRecordId = String(minInsert.data.id);
+            persistedTable = 'meeting_minutes';
+          }
+        }
+      }
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (adminClient) {
+          await adminClient.from('audit_logs').insert({
+            actor_id: identity.userId,
+            action: `EXPORT_COLLAB_${target.toUpperCase()}`,
+            entity: 'collab_documents',
+            entity_id: doc.id,
+            payload: { target, createdRecordId, persistedTable },
+          });
+        }
+      }
+
+      res.json({
+        data: {
+          exported: true,
+          target,
+          createdRecordId,
+          persistedTable,
+          draftMaterialUrl:
+            identity.role === 'guru'
+              ? `/dashboard/guru/materi?draftTitle=${encodeURIComponent(doc.title)}&draftContent=${encodeURIComponent(doc.content_markdown.slice(0, 1500))}`
+              : null,
+          formattedMeta: {
+            title: doc.title,
+            letter_number: letter_number || '421.3/DRAFT/EDUCORE',
+            recipient: recipient || 'Pihak Terkait',
+            meeting_date: meeting_date || getTodayWIBIso(),
+            author: identity.fullName,
           },
         },
       });

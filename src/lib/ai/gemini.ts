@@ -378,3 +378,128 @@ Tuliskan SATU paragraf rekomendasi tindakan eksekutif yang ringkas, objektif, da
   }
   return text;
 }
+
+export function cosineSimilarity(a: number[], b: number[]): number {
+  if (!a.length || a.length !== b.length) return 0;
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
+  return denom > 0 ? dot / denom : 0;
+}
+
+export async function generateTextEmbedding768(
+  rawText: string
+): Promise<number[] | null> {
+  const ai = getGeminiClient();
+  const clean = redactPiiForAi(rawText).trim().slice(0, 4000);
+  if (!ai || !clean) {
+    return null;
+  }
+
+  try {
+    const result = await ai.models.embedContent({
+      model: 'gemini-embedding-2',
+      contents: clean,
+      config: {
+        outputDimensionality: 768,
+      },
+    });
+    const values = result.embeddings?.[0]?.values;
+    if (Array.isArray(values) && values.length === 768) {
+      return values;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export interface WellbeingInsightInput {
+  periodDays: number;
+  totalCheckins: number;
+  avgMood: number;
+  avgStress: number;
+  avgSleepHours: number;
+  anomalyClasses: Array<{
+    class_name: string;
+    avg_mood: number;
+    avg_stress: number;
+    reason: string;
+  }>;
+}
+
+export function ruleBasedWellbeingInsightFallback(input: WellbeingInsightInput): string {
+  if (input.totalCheckins === 0) {
+    return 'Belum tersedia cukup check-in wellbeing pada rentang waktu ini. Ajak siswa melakukan refleksi harian secara sukarela di menu Wellbeing Tracker.';
+  }
+  const focus =
+    input.anomalyClasses.length > 0
+      ? `Prioritaskan sesi pendampingan klasikal dan diskusi manajemen stres pada ${input.anomalyClasses
+          .map((a) => `${a.class_name} (mood ${a.avg_mood}/5, stres ${a.avg_stress}/5)`)
+          .join(', ')}.`
+      : 'Secara umum kondisi emosional siswa terpantau stabil.';
+  const sleepNote =
+    input.avgSleepHours < 7
+      ? `Rata-rata durasi tidur (${input.avgSleepHours} jam) masih di bawah ideal 7–8 jam sehingga perlu edukasi pola istirahat menjelang evaluasi belajar.`
+      : `Rata-rata durasi tidur siswa (${input.avgSleepHours} jam) tergolong sehat.`;
+  return `Berdasarkan ${input.totalCheckins} check-in agregat selama ${input.periodDays} hari terakhir (tanpa identitas pribadi), rata-rata mood berada di ${input.avgMood}/5 dengan tingkat stres ${input.avgStress}/5. ${focus} ${sleepNote}`;
+}
+
+export async function generateWellbeingInsight(
+  input: WellbeingInsightInput
+): Promise<{ insight: string; ai_fallback_used: boolean }> {
+  const ai = getGeminiClient();
+  if (!ai || input.totalCheckins === 0) {
+    return {
+      insight: ruleBasedWellbeingInsightFallback(input),
+      ai_fallback_used: true,
+    };
+  }
+
+  const anomalySummary =
+    input.anomalyClasses.length > 0
+      ? input.anomalyClasses
+          .map((a) => `${a.class_name}: mood ${a.avg_mood}/5, stres ${a.avg_stress}/5 (${a.reason})`)
+          .join('; ')
+      : 'Tidak ada anomali signifikan';
+
+  const prompt = `Data Agregat Wellbeing Sekolah (${input.periodDays} hari terakhir, TANPA identitas siswa/catatan pribadi):
+- Total check-in: ${input.totalCheckins}
+- Rata-rata Mood (1-5): ${input.avgMood}
+- Rata-rata Stres (1-5): ${input.avgStress}
+- Rata-rata Jam Tidur: ${input.avgSleepHours} jam
+- Kelas dengan indikasi anomali: ${anomalySummary}
+
+Berikan SATU paragraf rekomendasi intervensi Bimbingan Konseling yang empatik, praktis, dan berbasis data agregat dalam Bahasa Indonesia baku.`;
+
+  try {
+    const response = await generateContentWithFallback(ai, {
+      contents: prompt,
+      config: {
+        systemInstruction:
+          'Anda adalah konselor pendidikan profesional. Berikan tepat SATU paragraf saran intervensi non-klinis berbasis data agregat anonim tanpa menyebut atau mengarang nama siswa.',
+      },
+    });
+    const text = (response.text ?? '').trim();
+    if (!text) {
+      return {
+        insight: ruleBasedWellbeingInsightFallback(input),
+        ai_fallback_used: true,
+      };
+    }
+    return { insight: text, ai_fallback_used: false };
+  } catch {
+    return {
+      insight: ruleBasedWellbeingInsightFallback(input),
+      ai_fallback_used: true,
+    };
+  }
+}
+
+

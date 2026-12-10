@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   Award,
+  Banknote,
   BarChart3,
   BookOpen,
   Calendar,
@@ -11,14 +12,17 @@ import {
   ClipboardCheck,
   Database,
   FileCheck2,
+  FileEdit,
   FileSpreadsheet,
   Flag,
   GraduationCap,
   HardDriveDownload,
+  HeartPulse,
   Home,
   KeyRound,
   Library,
   LogOut,
+  Medal,
   Megaphone,
   Menu,
   Package,
@@ -78,6 +82,10 @@ const ICON_MAP: Record<NavIconName, React.ComponentType<{ className?: string }>>
   Webhook,
   HardDriveDownload,
   Activity,
+  Medal,
+  HeartPulse,
+  Banknote,
+  FileEdit,
 };
 
 interface DashboardLayoutProps {

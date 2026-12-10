@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   BookOpen,
@@ -83,12 +83,13 @@ export function GuruMateriPage() {
     notify,
   } = useEduCore();
 
+  const [searchParams] = useSearchParams();
   const [filterClassId, setFilterClassId] = useState('all');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [classId, setClassId] = useState(classes[0]?.id || '');
   const [subject, setSubject] = useState('Matematika Wajib');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const [title, setTitle] = useState(() => searchParams.get('draftTitle') || '');
+  const [description, setDescription] = useState(() => searchParams.get('draftContent') || '');
   const [linkUrl, setLinkUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);

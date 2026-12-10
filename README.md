@@ -181,23 +181,26 @@ Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint `a
 
 ---
 
-## 8. Ekosistem Tahap 9 (Search 2.0, Developer API, Webhooks, Backup & Observability)
+## 8. Ekosistem Tahap 9 — Production Freeze (Search 2.0 + Semantic `pgvector`, Developer API, Webhooks, Backup `.zip` & Observability)
 
-Jalankan dua migrasi additive tambahan berikut di **Supabase SQL Editor** setelah migrasi Tahap 1–3:
+Jalankan tiga migrasi additive tambahan berikut di **Supabase SQL Editor** secara berurutan setelah migrasi Tahap 1–3:
 - `supabase/migrations/20261211_phase9_search_apikeys.sql` (index trigram `pg_trgm`, RPC `search_students(q)`, tabel `api_keys`, `api_requests_log`, kolom `school_settings.developers_portal_published`)
 - `supabase/migrations/20261212_phase9_webhooks_backup_observability.sql` (tabel `webhooks`, `webhook_deliveries`, `backups`, `backup_schedules`, `ai_usage_log`, `app_runtime_meta`, fungsi `get_database_size_bytes()`)
+- `supabase/migrations/20261213_phase9_pgvector_semantic.sql` (ekstensi `vector` (`pgvector`), tabel `embeddings` 768-dim + `ivfflat`, RPC `match_embeddings(...)`, dan kolom `backups.zip_object_key`)
 
-### A. Search 2.0 & Developer API (`/api/v1/*`)
-- **Search 2.0**: Tekan `⌘K` / `Ctrl+K` atau buka `/search?q=...` untuk pencarian lintas entitas (siswa, guru, materi, buku perpustakaan, aset, tiket, tagihan) terproteksi RBAC per role.
+### A. Search 2.0 & Semantic Search (`pgvector` + Gemini Embedding)
+- **Search 2.0**: Tekan `⌘K` / `Ctrl+K` atau buka `/search?q=...` untuk pencarian lintas entitas (`siswa`, `guru`, `berita`, `materi`, `buku`, `aset`, `tiket`, `tagihan`) terproteksi RBAC per role.
+- **Semantic Search (`/api/search/semantic` & `POST /api/search/reindex`)**: Menggunakan model `@google/genai` `gemini-embedding-2` (768 dimensi) dan `pgvector` cosine similarity (`match_embeddings`), digabungkan dengan peringkat full-text Search 2.0 serta pembaruan otomatis saat pengumuman/materi/buku/aset/tiket dibuat atau diubah. Jika `GEMINI_API_KEY` atau `pgvector` belum aktif, pencarian otomatis fallback ke Search 2.0 tanpa error. **Privasi ketat**: tiket `konseling` dan laporan `is_anonymous = true` tidak pernah diindeks ke `public.embeddings`.
 - **API Keys (`/dashboard/admin/api-keys`)**: Buat API key berformat `ec_...` (disimpan sebagai hash SHA-256), atur scope (`read:students`, `read:classes`, `read:invoices`, `read:attendance`, `read:tickets`) dan rate limit per jam, serta publikasikan portal dokumentasi `/developers`. Endpoint `/api/v1/tickets` mengecualikan seluruh tiket `konseling` dan laporan anonim.
 
-### B. Webhooks & Batasan Worker (`/dashboard/admin/webhooks`)
+### B. Webhooks & Batasan Serverless (`/dashboard/admin/webhooks`)
 - Event didukung: `invoice.paid`, `student.created`, `ticket.created`, `ppdb.accepted`, dan `result.published`.
 - Setiap URL divalidasi terhadap serangan **SSRF** (menolak `localhost`, IP loopback, RFC1918, dan link-local metadata `169.254.169.254` termasuk hasil resolusi DNS) serta ditandatangani dengan header `X-EduCore-Signature: sha256=HMAC(body, secret)`.
-- **Batasan Worker In-Process (`setTimeout`)**: Saat ini pengiriman & retry (exponential backoff 1 detik → 4 detik, maksimal 3 percobaan) dijalankan in-process tanpa broker antrean eksternal (Redis/BullMQ). **Konsekuensinya, antrean retry yang masih tertunda akan hilang apabila server/serverless instance restart.**
+- **Tanpa BullMQ/Redis (Kompatibel Vercel Serverless)**: Sesuai arsitektur deployment Vercel serverless, pengiriman & retry webhook (exponential backoff 1 detik → 4 detik, maksimal 3 percobaan) tetap dijalankan in-process menggunakan `setTimeout` tanpa membutuhkan broker antrean Redis eksternal. *Catatan operasional*: antrean retry yang masih tertunda akan hilang apabila serverless instance/server restart.
 
-### C. Backup & Disaster Recovery (`/dashboard/admin/backup`)
-- Klik **Buat Backup Sekarang** (`POST /api/admin/backup/create`) untuk mengekspor 16 tabel inti ke file CSV terpisah (`backups/YYYY-MM-DD/<backupId>/<table>.csv[.enc]`) dan menyimpannya ke Cloudflare R2 (atau buffer preview lokal bila R2 belum disetel). Catatan: pengunduhan dilakukan per file tabel (bundling `.zip` dapat ditambahkan jika library arsip disetujui).
+### C. Backup `.zip` Bundling & Disaster Recovery (`/dashboard/admin/backup`)
+- Klik **Buat Backup Sekarang** (`POST /api/admin/backup/create`) untuk mengekspor 16 tabel inti ke 16 file CSV sekaligus membundel seluruh CSV + `manifest.json` ke **1 arsip `.zip`** (`educore-backup-YYYY-MM-DD.zip`, atau `.zip.enc` jika `BACKUP_ENCRYPTION_KEY` diisi) di Cloudflare R2 atau buffer preview lokal.
+- Pengunduhan mendukung **1-Klik Unduh Semua (`.zip`)** melalui `GET /api/admin/backup/:id/download-url` maupun unduhan per tabel CSV (`GET /api/admin/backup/:id/files/:table/download-url`).
 - **Jadwal Otomatis (Vercel Cron / GitHub Actions / Crontab)**:
   ```bash
   curl -X POST "https://sekolah.toikzakiyudin.my.id/api/admin/backup/create" \
@@ -206,7 +209,7 @@ Jalankan dua migrasi additive tambahan berikut di **Supabase SQL Editor** setela
   curl -X POST "https://sekolah.toikzakiyudin.my.id/api/admin/backup/cleanup" \
     -H "x-cron-secret: $BACKUP_CRON_SECRET"
   ```
-- **Dekripsi Manual File `.csv.enc` (AES-256-GCM)**:
+- **Dekripsi Manual File `.zip.enc` atau `.csv.enc` (AES-256-GCM)**:
   Format biner file terenkripsi adalah `ECBK1` (5 byte) + `IV` (12 byte) + `AuthTag` (16 byte) + `Ciphertext`, menggunakan kunci SHA-256 dari `BACKUP_ENCRYPTION_KEY`:
   ```bash
   node -e '
@@ -217,7 +220,7 @@ Jalankan dua migrasi additive tambahan berikut di **Supabase SQL Editor** setela
     const dec = crypto.createDecipheriv("aes-256-gcm", key, iv);
     dec.setAuthTag(tag);
     fs.writeFileSync(process.argv[1].replace(/\.enc$/, ""), Buffer.concat([dec.update(enc), dec.final()]));
-  ' students.csv.enc
+  ' educore-backup-2026-12-10.zip.enc
   ```
 - **Restore Penuh Database via `pg_dump` / `psql` (Disarankan untuk DR Skala Penuh)**:
   1. Unduh Connection String PostgreSQL dari **Supabase Dashboard → Project Settings → Database**.
@@ -229,9 +232,54 @@ Jalankan dua migrasi additive tambahan berikut di **Supabase SQL Editor** setela
      ```bash
      pg_restore --clean --if-exists --no-owner --no-acl -d "$NEW_SUPABASE_DB_URL" educore_full.dump
      ```
-  4. Untuk pemulihan per tabel dari ekspor CSV EduCore, gunakan fitur **Import CSV** di Supabase Table Editor atau `psql "\copy public.<table> from '<table>.csv' with (format csv, header true)"`.
+  4. Untuk pemulihan per tabel dari ekspor CSV EduCore, ekstrak arsip `.zip` lalu gunakan fitur **Import CSV** di Supabase Table Editor atau `psql "\copy public.<table> from '<table>.csv' with (format csv, header true)"`.
 
 ### D. Observability & Checklist E2E Manual
-- Buka `/dashboard/admin/health` (`super_admin`) untuk memantau status layanan `/api/health`, uptime proses, trafik endpoint 24 jam, tren error server/klien 7 hari, kapasitas PostgreSQL (`get_database_size_bytes()`), penggunaan R2, dan kuota Gemini AI harian.
-- Skenario pengujian E2E lengkap didokumentasikan pada [`docs/e2e-checklist.md`](docs/e2e-checklist.md) (status: `manual`).
+- Buka `/dashboard/admin/health` (`super_admin`) untuk memantau status layanan `/api/health`, uptime proses, trafik endpoint 24 jam, tren error server/klien 7 hari, kapasitas PostgreSQL (`get_database_size_bytes()`), penggunaan R2, dan kuota Gemini AI harian (termasuk `semantic_search` & `wellbeing_insight`).
+- Skenario pengujian E2E lengkap didokumentasikan pada [`docs/e2e-checklist.md`](docs/e2e-checklist.md) (status: `manual`, tanpa instalasi Playwright pada container).
+
+---
+
+## 9. Load Testing Baseline, Gamification 2.0 & Student Wellbeing Tracker
+
+Jalankan migrasi additive berikut di **Supabase SQL Editor** setelah migrasi sebelumnya:
+- `supabase/migrations/20261214_phase10_gamification_wellbeing.sql` (tabel `badges`, `student_badges`, `quests`, `student_quests`, `point_transactions`, `wellbeing_checkins`, RLS ketat, serta RPC `get_wellbeing_aggregates(p_days, p_class_id)`).
+
+### A. Native Load Testing (`scripts/load-test.mjs` — Tanpa Dependency)
+- Menjalankan 100 request paralel dalam 10 gelombang selama ~10 detik terhadap `/api/health`, `/`, dan `/api/v1/students` dengan pengukuran latensi `p50`, `p95`, `p99`, `Max`, serta persentase error:
+  ```bash
+  # Terhadap server lokal (otomatis membuat API key demo sementara):
+  node scripts/load-test.mjs --auto-demo-key
+  # Atau terhadap target & API key tertentu:
+  TEST_API_KEY="ec_..." node scripts/load-test.mjs --url https://sekolah.toikzakiyudin.my.id
+  ```
+- **Batasan Penting**: Skrip ini hanya berfungsi sebagai *smoke baseline* latensi ringan menggunakan `fetch` native Node.js, **bukan pengganti** alat uji beban terdistribusi seperti `k6` atau `Artillery` (tidak mensimulasikan koneksi HTTP/2 ribuan user bersamaan, skenario think-time kompleks, ataupun pengujian saturasi CPU/DB jangka panjang).
+
+### B. Advanced Gamification 2.0 (`/dashboard/siswa/gamifikasi`, `/dashboard/wali/gamifikasi`, `/dashboard/admin/gamifikasi`)
+- **Rule-Based Engine (`POST /api/gamification/evaluate`)**: Mengevaluasi `attendance_pct`, `avg_grade`, `books_read`, `cbt_completed`, `submit_assignments`, dan `prestasi_count` secara deterministik tanpa double-award (deduplikasi unik `(student_id, badge_id)` serta progres `student_quests`).
+- **Notifikasi & Selebrasi**: Badge yang baru diperoleh otomatis tampil di `NotificationBell` (terdeduplikasi) dan memicu modal selebrasi **sekali per badge** (`localStorage`).
+
+### C. Student Wellbeing Tracker (`/dashboard/siswa/wellbeing`, `/dashboard/bk/wellbeing`, `/dashboard/kepsek/wellbeing`)
+- **Privasi Ketat Default**: Check-in siswa selalu berstatus **pribadi** (`is_private = true`) dan tidak pernah dibagikan otomatis. Siswa dapat mengaktifkan/menonaktifkan opsi *"Bagikan ke Guru BK"* per check-in secara eksplisit.
+- **Isolasi Data**: `super_admin` dan `kepala_sekolah` hanya dapat melihat agregat anonim (`get_wellbeing_aggregates` / `/api/wellbeing/executive`) tanpa pernah mengakses identitas atau catatan pribadi siswa. `guru_bk` menerima agregat per kelas, deteksi dini anomali proaktif rule-based, catatan siswa yang dibagikan sukarela (`is_private = false`), serta tombol opsional **Generate Insight Wellbeing** (Gemini rate-limited berbasis metrik agregat anonim saja).
+
+---
+
+## 10. Budget & Expense Management (Modul 9) dan Collaborative Documents (Modul 10)
+
+Jalankan migrasi additive berikut di **Supabase SQL Editor** setelah migrasi sebelumnya:
+- `supabase/migrations/20261215_phase10_budget_collab.sql` (tabel `budget_categories`, `budgets`, `expenses`, `collab_documents`, `collab_presence`, indeks, serta policy RLS ketat).
+
+### A. Budget & Expense Management (`/dashboard/admin/anggaran` & `/dashboard/kepsek/anggaran`)
+- **Pemisahan Wewenang**:
+  - `super_admin`: CRUD kategori induk-anak (`budget_categories`), input pagu anggaran tahunan/bulanan (`budgets`), pencatatan pengajuan pengeluaran + unggah bukti nota ke Cloudflare R2 (`expense_receipt`), serta menandai pengeluaran `approved` menjadi `paid` dengan unggah bukti transfer (`expense_transfer_proof`).
+  - `kepala_sekolah`: meninjau pengajuan `pending`, menyetujui (`approved`) atau menolak (`rejected` dengan alasan wajib), serta memantau realisasi vs pagu (`SvgBarChart` & sisa anggaran).
+- **Integrasi Pengadaan**: Pengadaan berstatus `received` dapat diajukan menjadi entri pengeluaran oleh `super_admin` dengan memilih kategori anggaran; status awal selalu **`pending`** (tidak pernah otomatis disetujui).
+
+### B. Real-Time Collaborative Documents (`/dashboard/{admin,guru,bk,kepsek}/dokumen`)
+- **Akses Staf Eksklusif**: Khusus role `super_admin`, `guru`, `guru_bk`, dan `kepala_sekolah` (`siswa` dan `wali_murid` menerima `HTTP 403`).
+- **Mekanisme Sinkronisasi & Batasan**:
+  - Menggunakan **Supabase Realtime** (`collab:{doc_id}` broadcast + presence) pada mode Live dan **fallback polling 2 detik** (`/api/collab/documents/:id/presence` & refresh perubahan) yang berjalan di Mode Demo maupun saat koneksi WebSocket tidak tersedia.
+  - Menggunakan strategi **Last-Write-Wins (LWW)** dengan deteksi konflik berbasis `updated_at` (menampilkan banner peringatan *"Dokumen diperbarui oleh [Nama]"*) — bukan engine CRDT/OT karakter-per-karakter penuh.
+- **Ekspor Terintegrasi**: Mendukung ekspor langsung ke **Surat Resmi** (pratinjau cetak berkop sekolah), **E-Materi** (`materials` + prefill form materi guru), dan **Notulen Rapat**.
 

@@ -7,6 +7,7 @@ import {
   Megaphone,
   Package,
   Receipt,
+  RefreshCw,
   Search,
   Sparkles,
   Ticket,
@@ -48,7 +49,7 @@ const TYPE_META: Record<
 };
 
 export function SearchPage() {
-  const { session, getAuthHeaders } = useEduCore();
+  const { session, getAuthHeaders, notify } = useEduCore();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -62,6 +63,7 @@ export function SearchPage() {
   const [semanticMode, setSemanticMode] = useState(initialSemantic);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [reindexing, setReindexing] = useState(false);
   const [result, setResult] = useState<GlobalSearchResponseData | null>(null);
 
   useEffect(() => {
@@ -133,10 +135,44 @@ export function SearchPage() {
     ? Object.values(result.countsByType).reduce((sum, n) => sum + n, 0)
     : 0;
 
+  const handleReindex = async () => {
+    setReindexing(true);
+    try {
+      const res = await fetch('/api/search/reindex', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Gagal menjalankan reindex semantik.');
+      const payload = json.data as { semanticConfigured?: boolean; message?: string };
+      notify(
+        payload?.message || 'Reindex semantik selesai.',
+        payload?.semanticConfigured ? 'success' : 'info'
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Gagal menjalankan reindex semantik.', 'error');
+    } finally {
+      setReindexing(false);
+    }
+  };
+
   return (
     <DashboardLayout
       title="Search 2.0 — Pencarian Lintas Modul"
-      subtitle="Pencarian cepat berbasis full-text & trigram untuk siswa, guru, pengumuman, materi, buku, aset, tiket, dan tagihan."
+      subtitle="Pencarian cepat berbasis full-text, trigram, serta semantic search (pgvector + Gemini Embedding) sesuai hak akses peran Anda."
+      actions={
+        session?.role === 'super_admin' ? (
+          <Button
+            variant="outline"
+            size="sm"
+            loading={reindexing}
+            onClick={() => void handleReindex()}
+            iconLeft={<RefreshCw className="h-3.5 w-3.5" />}
+          >
+            Indeks Ulang Semantik
+          </Button>
+        ) : undefined
+      }
     >
       <PageBody>
         <Card>
@@ -203,9 +239,15 @@ export function SearchPage() {
               </div>
             </div>
 
+            {semanticMode && result?.semanticEnabled && !result.fallbackUsed && (
+              <Alert variant="success" title="Pencarian Semantik Aktif (pgvector + Gemini Embedding)">
+                Kueri Anda dibandingkan dengan vektor 768-dimensi (`gemini-embedding-2`) dan digabungkan dengan relevansi full-text Search 2.0 sesuai hak akses RBAC.
+              </Alert>
+            )}
+
             {result?.fallbackUsed && semanticMode && (
               <Alert variant="info" title="Fallback ke Full-Text Search 2.0">
-                Ekstensi pencarian semantik (pgvector) belum diaktifkan di database. Hasil di bawah tetap dicari secara akurat menggunakan Full-Text &amp; Trigram Search.
+                GEMINI_API_KEY atau tabel embeddings (pgvector) belum aktif pada environment saat ini. Hasil di bawah tetap dicari secara akurat menggunakan Full-Text &amp; Trigram Search 2.0.
               </Alert>
             )}
           </CardBody>

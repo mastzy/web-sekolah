@@ -1,6 +1,6 @@
 # EduCore SIM — Manual E2E Verification Checklist (`manual`)
 
-> **Status Otomasi (Modul 6A):** `manual` (Menunggu konfirmasi penambahan `@playwright/test` ke `devDependencies` untuk otomatisasi `tests/e2e/*.spec.ts`).
+> **Status Otomasi (Modul 6A):** `manual` (Sesuai keputusan arsitektur, `@playwright/test` tidak diinstal di container; seluruh pengujian E2E terdokumentasi di checklist ini hingga Production Freeze).
 
 Checklist ini memverifikasi seluruh alur kritis end-to-end baik pada **Mode Demo 1-Klik** maupun **Live Supabase**.
 
@@ -33,16 +33,49 @@ Checklist ini memverifikasi seluruh alur kritis end-to-end baik pada **Mode Demo
   - [ ] Panggil `GET /api/v1/tickets` dengan API key valid (`read:tickets`) -> tiket `konseling` dan `is_anonymous = true` **TIDAK pernah dikembalikan**.
   - [ ] Periksa payload `webhook_deliveries` untuk event `ticket.created` pada tiket anonim -> hanya memuat `ticket_id`, `ticket_type`, `urgency`, `is_anonymous: true` (tanpa judul/isi curhat).
 
-## 6. Global Search 2.0, API Ecosystem, Webhooks, Backup & Observability
-- [ ] **Search 2.0**: Tekan `Ctrl+K` / `⌘K` -> ketik nama siswa/tagihan/aset -> hasil terkelompok muncul -> klik "Lihat semua hasil" menuju `/search?q=...`.
+## 6. Global Search 2.0, Semantic Search (`pgvector`), API Ecosystem, Webhooks, Backup & Observability
+- [ ] **Search 2.0 & Semantic Search (`pgvector`)**: Tekan `Ctrl+K` / `⌘K` -> ketik nama siswa/tagihan/aset -> hasil terkelompok muncul -> aktifkan toggle **Pencarian cerdas** -> cek `/search?q=...&semantic=1`.
+  - [ ] Login sebagai `super_admin` -> klik **Indeks Ulang Semantik** (`POST /api/search/reindex`) -> mengindeks pengumuman, materi, buku, aset, dan tiket non-konseling.
+  - [ ] Verifikasi tiket `konseling` dan `is_anonymous = true` tidak pernah masuk tabel `public.embeddings` dan tidak muncul pada hasil semantik role non-`guru_bk`.
 - [ ] **Developer API**: `/dashboard/admin/api-keys` -> buat key (`ec_...`) -> panggil `GET /api/v1/students` dengan `Authorization: Bearer ec_...` -> `HTTP 200` dengan header `X-RateLimit-*` dan tercatat di log.
-- [ ] **Webhooks + Proteksi SSRF**: `/dashboard/admin/webhooks`:
+- [ ] **Webhooks + Proteksi SSRF (Vercel Serverless Retry)**: `/dashboard/admin/webhooks`:
   - [ ] Percobaan mendaftarkan `http://localhost:3000/hook` atau `http://169.254.169.254/latest/meta-data` ditolak `HTTP 400`.
-  - [ ] Webhook URL publik tersimpan, secret ditampilkan satu kali, klik **Test** menghasilkan baris di `Riwayat Pengiriman` beserta signature `X-EduCore-Signature: sha256=...`.
-- [ ] **Backup & Disaster Recovery**: `/dashboard/admin/backup` -> klik **Buat Backup Sekarang** -> snapshot baru dengan 16 file CSV & checksum SHA-256 muncul -> klik **Unduh** pada salah satu tabel berhasil mengunduh file.
-- [ ] **Observability Dashboard**: `/dashboard/admin/health` -> menampilkan status `/api/health`, uptime server, grafik batang trafik endpoint 24 jam, grafik garis error rate 7 hari, ukuran database/R2, dan kuota Gemini harian.
+  - [ ] Webhook URL publik tersimpan, secret ditampilkan satu kali, klik **Test** menghasilkan baris di `Riwayat Pengiriman` beserta signature `X-EduCore-Signature: sha256=...` (retry backoff in-process tanpa BullMQ/Redis agar kompatibel dengan Vercel serverless).
+- [ ] **Backup `.zip` Bundling & Disaster Recovery**: `/dashboard/admin/backup` -> klik **Buat Backup Sekarang** -> snapshot baru dengan 16 file CSV + 1 arsip `.zip` & checksum SHA-256 muncul:
+  - [ ] Klik **Unduh Semua (.zip)** (`GET /api/admin/backup/:id/download-url`) mengunduh file arsip valid berisi 16 `.csv` + `manifest.json` (atau `.zip.enc` bila `BACKUP_ENCRYPTION_KEY` aktif).
+  - [ ] Klik **Unduh** pada salah satu tabel tetap mengunduh CSV tabel spesifik.
+- [ ] **Observability Dashboard**: `/dashboard/admin/health` -> menampilkan status `/api/health`, uptime server, grafik batang trafik endpoint 24 jam, grafik garis error rate 7 hari, ukuran database/R2, dan kuota Gemini harian (termasuk `semantic_search`).
 
 ---
 
-## Catatan Cakupan Modul
-Alur opsional PPDB online dan kantin/dompet digital (`wallet`) merupakan modul ekspansi Tahap 7–8 yang belum termasuk pada basis kode rilis saat ini; event webhook `ppdb.accepted` telah disiapkan pada skema & UI agar siap dipakai saat modul PPDB diaktifkan.
+## 7. Production Freeze Verification Sign-Off
+- [x] Seluruh migrasi additive (`20261208` s.d. `20261215_phase10_budget_collab.sql`) tervalidasi tanpa `DROP`, `RENAME`, atau perubahan skema 12 tabel inti.
+- [x] Build production (`npm run build`), type-check (`tsc --noEmit`), dan lint lulus tanpa error.
+- [x] Rahasia server (`GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `R2_SECRET_ACCESS_KEY`, `TURNSTILE_SECRET_KEY`, `BACKUP_ENCRYPTION_KEY`, `BACKUP_CRON_SECRET`) tidak memiliki prefix `VITE_`.
+- [x] Mode Demo 1-Klik & Live Supabase berjalan mulus untuk semua 6 role tanpa ketergantungan pada worker eksternal (Redis/BullMQ) atau Playwright runtime.
+
+## 8. Load Testing (6B), Gamification 2.0 (Modul 7) & Wellbeing Tracker (Modul 8)
+- [ ] **Load Test Baseline (`scripts/load-test.mjs`)**: Jalankan `node scripts/load-test.mjs --auto-demo-key` -> menghasilkan tabel `p50 / p95 / p99 / Max / Err%` untuk `/api/health`, `/`, dan `/api/v1/students` dengan `0%` error rate.
+- [ ] **Gamification 2.0**:
+  - [ ] Login `super_admin` -> `/dashboard/admin/gamifikasi` -> tambah badge/quest -> klik **Evaluasi Aturan Sekarang** (`POST /api/gamification/evaluate`) -> badge & poin bertambah tanpa duplikasi bila dijalankan ulang.
+  - [ ] Login `siswa` -> `/dashboard/siswa/gamifikasi` -> modal selebrasi muncul sekali per badge baru (`localStorage`), notifikasi terdeduplikasi muncul di lonceng, leaderboard & riwayat poin akurat.
+  - [ ] Login `wali_murid` -> `/dashboard/wali/gamifikasi` -> hanya menampilkan badge, quest & poin anak tertaut.
+- [ ] **Wellbeing Tracker (Privasi & Deteksi Dini)**:
+  - [ ] Login `siswa` -> `/dashboard/siswa/wellbeing` -> simpan check-in default -> pastikan `is_private = true` (tidak auto-share). Toggle share untuk menguji `is_private = false`.
+  - [ ] Login `guru_bk` -> `/dashboard/bk/wellbeing` -> lihat agregat per kelas, alert anomali proaktif rule-based, dan pastikan HANYA check-in `is_private = false` yang muncul di tabel catatan. Uji tombol **Generate Insight Wellbeing**.
+  - [ ] Login `kepala_sekolah` -> `/dashboard/kepsek/wellbeing` (dan ringkasan di `/dashboard/kepsek`) -> hanya menampilkan agregat & jumlah anomali tanpa PII/catatan pribadi. Request langsung ke `/api/wellbeing/bk` oleh non-`guru_bk` ditolak `HTTP 403`.
+
+## 9. Budget & Expense Management (Modul 9) & Collaborative Documents (Modul 10)
+- [ ] **Budget & Expense Management (`super_admin` & `kepala_sekolah`)**:
+  - [ ] Login `super_admin` -> `/dashboard/admin/anggaran` -> buat sub-kategori & atur pagu tahunan -> catat pengeluaran + lampirkan nota -> pastikan status awal **`pending`**.
+  - [ ] Uji pengajuan dari item **Pengadaan Diterima** -> pastikan status awal tetap **`pending`** (tidak otomatis disetujui).
+  - [ ] Verifikasi `super_admin` ditolak `HTTP 403` bila memanggil `POST /api/budget/expenses/:id/review`.
+  - [ ] Login `kepala_sekolah` -> `/dashboard/kepsek/anggaran` -> tolak satu pengajuan (wajib isi alasan) dan setujui pengajuan lain (`approved`).
+  - [ ] Login `super_admin` -> tandai pengeluaran `approved` menjadi **`paid`** (`Tandai Dibayar`) + lampirkan bukti transfer -> grafik & sisa anggaran terbarui otomatis.
+- [ ] **Real-Time Collaborative Documents (`super_admin`, `guru`, `guru_bk`, `kepala_sekolah`)**:
+  - [ ] Login `siswa` atau `wali_murid` -> pastikan menu tidak muncul, URL `/dashboard/admin/dokumen` ter-redirect, dan API `/api/collab/documents` mengembalikan `HTTP 403`.
+  - [ ] Login `guru` -> `/dashboard/guru/dokumen` -> buat dokumen baru, bagikan ke `guru_bk`, uji toggle **hanya-baca** (`is_readonly = true` menolak edit kolaborator dengan `HTTP 403`).
+  - [ ] Buka dokumen yang sama di 2 sesi staf -> presence aktif terdeteksi (via Realtime / polling 2s), dan edit bersamaan menampilkan banner peringatan LWW.
+  - [ ] Uji **Ekspor ke Materi**, **Ekspor ke Surat**, dan **Ekspor ke Notulen**.
+
+

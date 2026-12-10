@@ -38,11 +38,15 @@ export function NotificationBell() {
     assignmentSubmissions,
     attendances,
     refreshLiveData,
+    getAuthHeaders,
     dataLoading,
   } = useEduCore();
 
   const [open, setOpen] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(() => new Date());
+  const [earnedBadgeNotifs, setEarnedBadgeNotifs] = useState<
+    Array<{ id: string; badgeName: string; points: number }>
+  >([]);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Close popover on outside click or Escape
@@ -72,6 +76,47 @@ export function NotificationBell() {
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [session, refreshLiveData]);
+
+  useEffect(() => {
+    if (!session || session.role !== 'siswa') {
+      setEarnedBadgeNotifs([]);
+      return;
+    }
+    let active = true;
+    fetch('/api/gamification/summary', { headers: getAuthHeaders() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.data) return;
+        const myId = json.data.myStudentId as string | null;
+        const badges = (json.data.badges || []) as Array<{
+          id: string;
+          name: string;
+          points: number;
+        }>;
+        const studentBadges = (json.data.studentBadges || []) as Array<{
+          id: string;
+          student_id: string;
+          badge_id: string;
+        }>;
+        const badgeById = new Map(badges.map((b) => [b.id, b]));
+        const seenBadgeIds = new Set<string>();
+        const list: Array<{ id: string; badgeName: string; points: number }> = [];
+        for (const sb of studentBadges) {
+          if (myId && sb.student_id !== myId) continue;
+          if (seenBadgeIds.has(sb.badge_id)) continue;
+          seenBadgeIds.add(sb.badge_id);
+          const badge = badgeById.get(sb.badge_id);
+          if (badge) {
+            list.push({ id: sb.badge_id, badgeName: badge.name, points: badge.points });
+          }
+        }
+        setEarnedBadgeNotifs(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session, getAuthHeaders]);
 
   const notifications = useMemo<DerivedNotification[]>(() => {
     if (!session) return [];
@@ -257,6 +302,16 @@ export function NotificationBell() {
           }
         }
       }
+
+      for (const b of earnedBadgeNotifs) {
+        items.push({
+          id: `badge-${b.id}`,
+          title: `Badge Diraih: ${b.badgeName}`,
+          detail: `+${b.points} poin pencapaian telah ditambahkan ke profil Anda.`,
+          to: '/dashboard/siswa/gamifikasi',
+          icon: 'grade',
+        });
+      }
     } else if (session.role === 'wali_murid') {
       const children = students.filter((s) => s.guardian_id === session.id);
       const childIds = new Set(children.map((c) => c.id));
@@ -365,6 +420,7 @@ export function NotificationBell() {
     assignments,
     assignmentSubmissions,
     attendances,
+    earnedBadgeNotifs,
   ]);
 
   const urgentCount = notifications.filter((n) => n.urgent).length;

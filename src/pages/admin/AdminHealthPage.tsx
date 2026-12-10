@@ -100,6 +100,8 @@ const FEATURE_LABELS: Record<string, string> = {
   generate_questions: 'Generator Soal CBT AI',
   ticket_triage: 'Triase Urgensi Tiket & Konseling',
   weekly_briefing: 'AI Executive Weekly Briefing',
+  semantic_search: 'Semantic Search Embedding (Gemini)',
+  wellbeing_insight: 'Insight Wellbeing Konseling (Agregat)',
 };
 
 export function AdminHealthPage() {

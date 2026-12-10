@@ -51,6 +51,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [semanticMode, setSemanticMode] = useState(false);
+  const [semanticActive, setSemanticActive] = useState(false);
   const [fallbackNotice, setFallbackNotice] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [remoteItems, setRemoteItems] = useState<GlobalSearchResultItem[]>([]);
@@ -66,6 +67,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       setActiveIndex(0);
       setRemoteItems([]);
       setTotalMatches(0);
+      setSemanticActive(false);
       setFallbackNotice(false);
       return;
     }
@@ -99,10 +101,12 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         if (payload && Array.isArray(payload.items)) {
           setRemoteItems(payload.items);
           setTotalMatches(Number(payload.total || payload.items.length));
+          setSemanticActive(Boolean(semanticMode && payload.semanticEnabled && !payload.fallbackUsed));
           setFallbackNotice(Boolean(semanticMode && payload.fallbackUsed));
         } else {
           setRemoteItems([]);
           setTotalMatches(0);
+          setSemanticActive(false);
         }
       })
       .catch(() => {
@@ -275,7 +279,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                 ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
                 : 'border-border-subtle bg-surface-subtle text-neutral-600 dark:text-neutral-300 hover:text-neutral-900'
             }`}
-            title="Aktifkan pencarian cerdas semantik (membutuhkan pgvector)"
+            title="Aktifkan pencarian cerdas semantik (pgvector + Gemini Embedding)"
           >
             <Sparkles className="h-3 w-3" />
             <span>Pencarian cerdas</span>
@@ -290,9 +294,15 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           </button>
         </div>
 
+        {semanticActive && (
+          <div className="px-4 py-1.5 bg-success-50 dark:bg-success-900/20 border-b border-success-200 dark:border-success-800/40 text-[11px] text-success-700 dark:text-success-200">
+            Pencarian Semantik Aktif (pgvector + Gemini Embedding 768-dim).
+          </div>
+        )}
+
         {fallbackNotice && (
           <div className="px-4 py-1.5 bg-info-50 dark:bg-info-700/20 border-b border-info-100 dark:border-info-700/40 text-[11px] text-info-700 dark:text-info-100">
-            Mode semantik (pgvector) belum diaktifkan; otomatis menggunakan Full-Text &amp; Trigram Search 2.0.
+            GEMINI_API_KEY atau pgvector belum aktif di environment ini; otomatis menggunakan Full-Text &amp; Trigram Search 2.0.
           </div>
         )}
 

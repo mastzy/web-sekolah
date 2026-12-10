@@ -29,7 +29,9 @@ export type UploadPurpose =
   | 'ticket_attachment'
   | 'material_file'
   | 'asset_photo'
-  | 'school_logo';
+  | 'school_logo'
+  | 'expense_receipt'
+  | 'expense_transfer_proof';
 
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': 'jpg',

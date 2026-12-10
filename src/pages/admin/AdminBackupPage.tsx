@@ -94,7 +94,7 @@ export function AdminBackupPage() {
       setBackups((prev) => [created, ...prev]);
       setExpandedBackupId(created.id);
       notify(
-        `Backup selesai (${created.tables?.length || 16} file CSV, total ${formatBytes(created.size_bytes)}).`,
+        `Backup selesai (${created.tables?.length || 16} file CSV + 1 arsip .zip, total ${formatBytes(created.size_bytes)}).`,
         'success'
       );
     } catch (err) {
@@ -179,10 +179,37 @@ export function AdminBackupPage() {
     }
   };
 
+  const handleDownloadBundleZip = async (backupId: string) => {
+    const key = `${backupId}:__zip__`;
+    setDownloadingKey(key);
+    try {
+      const res = await fetch(
+        `/api/admin/backup/${encodeURIComponent(backupId)}/download-url`,
+        { headers: getAuthHeaders() }
+      );
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Gagal membuat tautan unduhan arsip .zip.');
+      const downloadUrl = json.data?.downloadUrl as string;
+      const filename = (json.data?.filename as string) || 'educore-backup.zip';
+      const a = document.createElement('a');
+      a.href = downloadUrl;
+      a.download = filename;
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      notify(`Mengunduh arsip ${filename}...`, 'success');
+    } catch (err) {
+      notify(getErrorMessage(err, 'Gagal mengunduh arsip .zip backup.'), 'error');
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
+
   return (
     <DashboardLayout
       title="Backup & Disaster Recovery"
-      subtitle="Ekspor snapshot seluruh tabel inti ke CSV per tabel, enkripsi AES-256-GCM opsional, retensi 30 hari, dan jadwal otomatis."
+      subtitle="Ekspor snapshot seluruh tabel inti ke arsip .zip gabungan dan CSV per tabel, enkripsi AES-256-GCM opsional, retensi 30 hari, dan jadwal otomatis."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -262,10 +289,10 @@ export function AdminBackupPage() {
               </div>
               <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
                 <FileArchive className="h-3.5 w-3.5 text-primary-600" />
-                <span>16 Tabel CSV Terpisah</span>
+                <span>Bundle .zip + 16 CSV</span>
               </p>
               <p className="text-[11px] text-neutral-500">
-                Menghasilkan 16 file CSV terpisah per tabel yang diunduh satu per satu (bundling .zip opsional).
+                Menghasilkan 1 file arsip .zip (16 CSV + manifest.json) sekaligus unduhan terpisah per tabel.
               </p>
             </CardBody>
           </Card>
@@ -281,7 +308,7 @@ export function AdminBackupPage() {
           <Card className="lg:col-span-8">
             <CardHeader
               title="Riwayat Snapshot Backup"
-              description="Klik salah satu snapshot untuk mengunduh file CSV per tabel atau memeriksa checksum SHA-256."
+              description="Klik salah satu snapshot untuk mengunduh bundle .zip lengkap, file CSV per tabel, atau memeriksa checksum SHA-256."
             />
             <CardBody className="space-y-3">
               {loading && backups.length === 0 ? (
@@ -336,11 +363,21 @@ export function AdminBackupPage() {
 
                       {isExpanded && (
                         <div className="border-t border-border-subtle bg-surface-card p-4 space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
-                            <span className="font-mono break-all">
-                              SHA-256: <strong className="text-neutral-800 dark:text-neutral-200">{b.checksum}</strong>
-                            </span>
-                            <span>{b.tables.length} tabel terekam</span>
+                          <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-neutral-500">
+                            <div className="space-y-0.5 min-w-0">
+                              <p className="font-mono break-all">
+                                SHA-256: <strong className="text-neutral-800 dark:text-neutral-200">{b.checksum}</strong>
+                              </p>
+                              <p>{b.tables.length} tabel terekam</p>
+                            </div>
+                            <Button
+                              size="sm"
+                              loading={downloadingKey === `${b.id}:__zip__`}
+                              onClick={() => void handleDownloadBundleZip(b.id)}
+                              iconLeft={<FileArchive className="h-3.5 w-3.5" />}
+                            >
+                              {b.encrypted ? 'Unduh Bundle (.zip.enc)' : 'Unduh Semua (.zip)'}
+                            </Button>
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
