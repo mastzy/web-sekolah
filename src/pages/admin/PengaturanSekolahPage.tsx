@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
 import { Button, Card, CardBody, CardHeader, Input, FileUpload, PageHeader, PageBody } from '../../components/ui';
-import { Settings, CheckCircle2 } from 'lucide-react';
+import { getErrorMessage } from '../../lib/datetime';
 
 export function PengaturanSekolahPage() {
-  const { schoolSettings, updateSchoolSettings } = useEduCore();
+  const { schoolSettings, updateSchoolSettings, notify } = useEduCore();
   const [schoolName, setSchoolName] = useState(schoolSettings.school_name);
   const [schoolAddress, setSchoolAddress] = useState(schoolSettings.school_address || '');
   const [schoolPhone, setSchoolPhone] = useState(schoolSettings.school_phone || '');
@@ -20,18 +20,17 @@ export function PengaturanSekolahPage() {
     setSubmitting(true);
     try {
       await updateSchoolSettings({
-        school_name: schoolName,
-        school_address: schoolAddress,
-        school_phone: schoolPhone,
-        school_email: schoolEmail,
-        headmaster_name: headmasterName,
-        motto,
-        active_academic_year: activeAcademicYear,
+        school_name: schoolName.trim(),
+        school_address: schoolAddress.trim(),
+        school_phone: schoolPhone.trim(),
+        school_email: schoolEmail.trim(),
+        headmaster_name: headmasterName.trim(),
+        motto: motto.trim(),
+        active_academic_year: activeAcademicYear.trim(),
         logoFile,
       });
-      alert('Pengaturan sekolah berhasil diperbarui.');
-    } catch (err: any) {
-      alert(err.message || 'Gagal memperbarui pengaturan sekolah.');
+    } catch (err: unknown) {
+      notify(getErrorMessage(err, 'Gagal memperbarui pengaturan sekolah.'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -63,7 +62,7 @@ export function PengaturanSekolahPage() {
               <FileUpload label="Unggah Logo Sekolah Baru" file={logoFile} onFileSelect={setLogoFile} />
               <div className="flex justify-end pt-2">
                 <Button size="md" type="submit" loading={submitting}>
-                  Simpan Peraturan & Profil
+                  Simpan Pengaturan & Profil
                 </Button>
               </div>
             </form>

@@ -1,22 +1,23 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
 import { Button, Card, CardBody, CardHeader, Input, Select, Modal, Badge, PageHeader, PageBody } from '../../components/ui';
-import { UserCheck, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
+import { UserCheck, Clock, CheckCircle2 } from 'lucide-react';
+import { formatDateWIB, formatTimeWIB, getErrorMessage, getTodayWIBIso } from '../../lib/datetime';
 import type { TeacherAttendanceStatus } from '../../types/educore';
 
 export function GuruKehadiranPage() {
-  const { session, teacherAttendances, checkInTeacher, checkOutTeacher } = useEduCore();
+  const { session, teacherAttendances, checkInTeacher, checkOutTeacher, notify } = useEduCore();
   const [loading, setLoading] = useState(false);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayWIBIso();
   const myRecord = teacherAttendances.find((t) => t.teacher_id === session?.id && t.date === todayStr);
 
   const handleCheckIn = async () => {
     setLoading(true);
     try {
       await checkInTeacher('Check-in mandiri guru');
-    } catch (err: any) {
-      alert(err.message || 'Gagal melakukan check-in.');
+    } catch (err: unknown) {
+      notify(getErrorMessage(err, 'Gagal melakukan check-in.'), 'error');
     } finally {
       setLoading(false);
     }
@@ -26,8 +27,8 @@ export function GuruKehadiranPage() {
     setLoading(true);
     try {
       await checkOutTeacher();
-    } catch (err: any) {
-      alert(err.message || 'Gagal melakukan check-out.');
+    } catch (err: unknown) {
+      notify(getErrorMessage(err, 'Gagal melakukan check-out.'), 'error');
     } finally {
       setLoading(false);
     }
@@ -47,20 +48,22 @@ export function GuruKehadiranPage() {
           </div>
           <div>
             <h3 className="text-lg font-bold text-neutral-900 dark:text-neutral-50">Status Kehadiran Hari Ini</h3>
-            <p className="text-xs text-neutral-500 mt-1">{new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+            <p className="text-xs text-neutral-500 mt-1">
+              {formatDateWIB(new Date(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            </p>
           </div>
 
           <div className="flex justify-center gap-4 py-3">
             <div className="p-4 rounded-xl bg-surface-muted/60 border border-border-subtle flex-1">
               <p className="text-xs text-neutral-500 font-medium">Jam Masuk</p>
               <p className="font-mono text-base font-bold text-neutral-900 dark:text-neutral-100 mt-1">
-                {myRecord?.check_in ? new Date(myRecord.check_in).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                {myRecord?.check_in ? formatTimeWIB(myRecord.check_in) : '--:--'}
               </p>
             </div>
             <div className="p-4 rounded-xl bg-surface-muted/60 border border-border-subtle flex-1">
               <p className="text-xs text-neutral-500 font-medium">Jam Pulang</p>
               <p className="font-mono text-base font-bold text-neutral-900 dark:text-neutral-100 mt-1">
-                {myRecord?.check_out ? new Date(myRecord.check_out).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                {myRecord?.check_out ? formatTimeWIB(myRecord.check_out) : '--:--'}
               </p>
             </div>
           </div>
@@ -98,12 +101,12 @@ export function GuruKehadiranPage() {
                 <tbody className="divide-y divide-border-subtle">
                   {teacherAttendances.filter((t) => t.teacher_id === session?.id).map((t) => (
                     <tr key={t.id} className="hover:bg-surface-muted/40">
-                      <td className="px-4 py-3 font-mono">{new Date(t.date).toLocaleDateString('id-ID')}</td>
+                      <td className="px-4 py-3 font-mono">{formatDateWIB(t.date)}</td>
                       <td className="px-4 py-3">
                         <Badge variant={t.status === 'hadir' ? 'success' : 'warning'}>{t.status.toUpperCase()}</Badge>
                       </td>
-                      <td className="px-4 py-3 font-mono">{t.check_in ? new Date(t.check_in).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'}</td>
-                      <td className="px-4 py-3 font-mono">{t.check_out ? new Date(t.check_out).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'}</td>
+                      <td className="px-4 py-3 font-mono">{t.check_in ? formatTimeWIB(t.check_in) : '-'}</td>
+                      <td className="px-4 py-3 font-mono">{t.check_out ? formatTimeWIB(t.check_out) : '-'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -117,8 +120,8 @@ export function GuruKehadiranPage() {
 }
 
 export function AdminRekapGuruPage() {
-  const { teacherAttendances, profiles, upsertTeacherAttendance } = useEduCore();
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const { teacherAttendances, profiles, upsertTeacherAttendance, notify } = useEduCore();
+  const [selectedDate, setSelectedDate] = useState(() => getTodayWIBIso());
   const [overrideModal, setOverrideModal] = useState(false);
   const [targetTeacherId, setTargetTeacherId] = useState('');
   const [overrideStatus, setOverrideStatus] = useState<TeacherAttendanceStatus>('hadir');
@@ -136,12 +139,12 @@ export function AdminRekapGuruPage() {
         teacher_id: targetTeacherId,
         date: selectedDate,
         status: overrideStatus,
-        note: overrideNote,
+        note: overrideNote.trim(),
       });
       setOverrideModal(false);
       setOverrideNote('');
-    } catch (err: any) {
-      alert(err.message || 'Gagal mengubah kehadiran guru.');
+    } catch (err: unknown) {
+      notify(getErrorMessage(err, 'Gagal mengubah kehadiran guru.'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -196,8 +199,8 @@ export function AdminRekapGuruPage() {
                           {record ? record.status.toUpperCase() : 'BELUM CHECK-IN'}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 font-mono">{record?.check_in ? new Date(record.check_in).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'}</td>
-                      <td className="px-4 py-3 font-mono">{record?.check_out ? new Date(record.check_out).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'}</td>
+                      <td className="px-4 py-3 font-mono">{record?.check_in ? formatTimeWIB(record.check_in) : '-'}</td>
+                      <td className="px-4 py-3 font-mono">{record?.check_out ? formatTimeWIB(record.check_out) : '-'}</td>
                       <td className="px-4 py-3 text-neutral-600">{record?.note || '-'}</td>
                     </tr>
                   );

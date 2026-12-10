@@ -1,46 +1,83 @@
-import React, { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
-import { Button, Card, CardBody, CardHeader, Input, Select, Badge, PageHeader, PageBody } from '../../components/ui';
-import { FileSpreadsheet, Printer, Download } from 'lucide-react';
+import { Button, Card, CardBody, CardHeader, Input, Select, PageHeader, PageBody } from '../../components/ui';
+import { Printer, Download } from 'lucide-react';
 import Papa from 'papaparse';
+import { getTodayWIBIso } from '../../lib/datetime';
+
+type ReportCategory = 'ringkasan' | 'keuangan' | 'presensi' | 'sarpras';
 
 export function LaporanTerpaduPage() {
-  const { schoolSettings, students, classes, invoices, tickets, schoolAssets, libraryBooks, attendances } = useEduCore();
-  const [reportType, setReportType] = useState<'ringkasan' | 'keuangan' | 'presensi' | 'sarpras'>('ringkasan');
+  const { schoolSettings, students, classes, invoices, tickets, schoolAssets, libraryBooks, attendances, notify } = useEduCore();
+  const [reportType, setReportType] = useState<ReportCategory>('ringkasan');
   const [dateFrom, setDateFrom] = useState('2026-01-01');
-  const [dateTo, setDateTo] = useState(new Date().toISOString().split('T')[0]);
+  const [dateTo, setDateTo] = useState(() => getTodayWIBIso());
+
+  const filteredAttendances = useMemo(
+    () =>
+      attendances.filter(
+        (att) => (!dateFrom || att.date >= dateFrom) && (!dateTo || att.date <= dateTo)
+      ),
+    [attendances, dateFrom, dateTo]
+  );
+
+  const filteredTickets = useMemo(
+    () =>
+      tickets.filter((t) => {
+        const createdDay = t.created_at.slice(0, 10);
+        return (!dateFrom || createdDay >= dateFrom) && (!dateTo || createdDay <= dateTo);
+      }),
+    [tickets, dateFrom, dateTo]
+  );
 
   const totalInvoices = invoices.reduce((sum, i) => sum + i.amount, 0);
   const paidInvoices = invoices.filter((i) => i.status === 'paid').reduce((sum, i) => sum + i.amount, 0);
 
   const exportCsv = () => {
-    let dataToExport: any[] = [];
+    let dataToExport: Array<Record<string, string | number>> = [];
     let filename = 'laporan_educore.csv';
 
     if (reportType === 'keuangan') {
-      dataToExport = invoices.map((inv) => ({ ID: inv.id, Nominal: inv.amount, Bulan: inv.period_month, Tahun: inv.period_year, Status: inv.status }));
-      filename = 'laporan_keuangan_spp.csv';
+      dataToExport = invoices.map((inv) => ({
+        ID: inv.id,
+        Nominal: inv.amount,
+        Bulan: inv.period_month,
+        Tahun: inv.period_year,
+        Status: inv.status,
+      }));
+      filename = `laporan_keuangan_spp_${getTodayWIBIso()}.csv`;
     } else if (reportType === 'presensi') {
-      dataToExport = attendances.map((att) => ({ SiswaID: att.student_id, Tanggal: att.date, Status: att.status, Catatan: att.note || '' }));
-      filename = 'laporan_presensi_siswa.csv';
+      dataToExport = filteredAttendances.map((att) => ({
+        SiswaID: att.student_id,
+        Tanggal: att.date,
+        Status: att.status,
+        Catatan: att.note || '',
+      }));
+      filename = `laporan_presensi_siswa_${dateFrom}_${dateTo}.csv`;
     } else if (reportType === 'sarpras') {
-      dataToExport = schoolAssets.map((asst) => ({ Nama: asst.name, Kategori: asst.category, Kondisi: asst.condition, Jumlah: asst.quantity }));
-      filename = 'laporan_aset_sarpras.csv';
+      dataToExport = schoolAssets.map((asst) => ({
+        Nama: asst.name,
+        Kategori: asst.category || 'Umum',
+        Kondisi: asst.condition,
+        Jumlah: asst.quantity,
+      }));
+      filename = `laporan_aset_sarpras_${getTodayWIBIso()}.csv`;
     } else {
       dataToExport = [
         { Kategori: 'Total Siswa', Jumlah: students.length },
         { Kategori: 'Total Kelas', Jumlah: classes.length },
+        { Kategori: 'Catatan Presensi (Rentang Tanggal)', Jumlah: filteredAttendances.length },
         { Kategori: 'Total Tagihan SPP', Jumlah: `Rp ${totalInvoices.toLocaleString('id-ID')}` },
         { Kategori: 'Total Pendapatan Lunas', Jumlah: `Rp ${paidInvoices.toLocaleString('id-ID')}` },
         { Kategori: 'Total Aset Sarpras', Jumlah: schoolAssets.length },
         { Kategori: 'Total Buku Perpustakaan', Jumlah: libraryBooks.length },
-        { Kategori: 'Total Tiket Layanan', Jumlah: tickets.length },
+        { Kategori: 'Total Tiket Layanan (Rentang Tanggal)', Jumlah: filteredTickets.length },
       ];
-      filename = 'ringkasan_eksekutif_sekolah.csv';
+      filename = `ringkasan_eksekutif_sekolah_${getTodayWIBIso()}.csv`;
     }
 
     const csv = Papa.unparse(dataToExport);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -48,6 +85,8 @@ export function LaporanTerpaduPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    notify(`${dataToExport.length} baris laporan (${reportType}) berhasil diekspor ke CSV.`, 'success');
   };
 
   return (
@@ -73,7 +112,7 @@ export function LaporanTerpaduPage() {
           description="Pilih jenis laporan dan rentang tanggal yang ingin dianalisis."
           action={
             <div className="flex flex-wrap items-center gap-2 print:hidden">
-              <Select value={reportType} onChange={(e) => setReportType(e.target.value as any)}>
+              <Select value={reportType} onChange={(e) => setReportType(e.target.value as ReportCategory)}>
                 <option value="ringkasan">Ringkasan Eksekutif</option>
                 <option value="keuangan">Keuangan SPP</option>
                 <option value="presensi">Presensi Siswa</option>
@@ -102,12 +141,12 @@ export function LaporanTerpaduPage() {
               <h4 className="text-xl font-bold font-mono text-success-600 mt-1">Rp {paidInvoices.toLocaleString('id-ID')}</h4>
             </div>
             <div className="p-4 rounded-xl bg-surface-muted/60 border border-border-subtle">
-              <p className="text-xs text-neutral-500 font-medium">Total Aset Sarpras</p>
-              <h4 className="text-2xl font-bold font-mono mt-1">{schoolAssets.length}</h4>
+              <p className="text-xs text-neutral-500 font-medium">Catatan Presensi (Filter)</p>
+              <h4 className="text-2xl font-bold font-mono mt-1">{filteredAttendances.length}</h4>
             </div>
             <div className="p-4 rounded-xl bg-surface-muted/60 border border-border-subtle">
-              <p className="text-xs text-neutral-500 font-medium">Tiket Layanan Masuk</p>
-              <h4 className="text-2xl font-bold font-mono mt-1">{tickets.length}</h4>
+              <p className="text-xs text-neutral-500 font-medium">Tiket Layanan (Filter)</p>
+              <h4 className="text-2xl font-bold font-mono mt-1">{filteredTickets.length}</h4>
             </div>
           </div>
 
@@ -132,6 +171,11 @@ export function LaporanTerpaduPage() {
                     <td className="px-4 py-3 font-semibold">Total Koleksi Buku Perpustakaan</td>
                     <td className="px-4 py-3 font-mono">{libraryBooks.length} Judul Buku</td>
                     <td className="px-4 py-3 text-neutral-500">Tersedia sirkulasi digital</td>
+                  </tr>
+                  <tr className="hover:bg-surface-muted/40">
+                    <td className="px-4 py-3 font-semibold">Total Aset & Sarpras</td>
+                    <td className="px-4 py-3 font-mono">{schoolAssets.length} Item Inventaris</td>
+                    <td className="px-4 py-3 text-neutral-500">Pemantauan kondisi sarana sekolah</td>
                   </tr>
                   <tr className="hover:bg-surface-muted/40">
                     <td className="px-4 py-3 font-semibold">Total Tagihan SPP Periode</td>

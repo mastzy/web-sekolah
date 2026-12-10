@@ -23,6 +23,7 @@ import { DashboardLayout } from '../../components/DashboardLayout';
 import { EmptyState } from '../../components/UiStates';
 import { QrCodeSvg } from '../../components/QrCodeSvg';
 import { useEduCore } from '../../context/EduCoreContext';
+import { getTodayWIBIso } from '../../lib/datetime';
 import { env } from '../../lib/env';
 import { maskStudentName } from '../../lib/demoData';
 import type { InvoiceStatus } from '../../types/educore';
@@ -348,7 +349,7 @@ export function AdminKeuanganPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `rekap-spp-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `rekap-spp-${getTodayWIBIso()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     notify(`${rows.length} tagihan SPP berhasil diekspor ke CSV.`, 'success');

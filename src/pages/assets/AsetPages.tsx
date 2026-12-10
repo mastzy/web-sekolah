@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
-import { Button, Card, CardBody, CardHeader, Input, Select, Modal, Badge, SearchInput, FileUpload, PageHeader, PageBody } from '../../components/ui';
+import { Button, Card, CardBody, CardHeader, Input, Select, Modal, ConfirmDialog, Badge, SearchInput, FileUpload, PageHeader, PageBody } from '../../components/ui';
+import { EmptyState } from '../../components/UiStates';
 import { Package, Plus, FileSpreadsheet, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import Papa from 'papaparse';
+import { getErrorMessage, getTodayWIBIso } from '../../lib/datetime';
 import type { SchoolAsset, AssetCondition } from '../../types/educore';
 
 export function AdminAsetPage() {
-  const { session, schoolAssets, createSchoolAsset, updateSchoolAsset, deleteSchoolAsset } = useEduCore();
+  const { schoolAssets, createSchoolAsset, updateSchoolAsset, deleteSchoolAsset, notify } = useEduCore();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [conditionFilter, setConditionFilter] = useState('ALL');
@@ -23,6 +25,8 @@ export function AdminAsetPage() {
   const [notes, setNotes] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<SchoolAsset | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const categories = Array.from(new Set(schoolAssets.map((a) => a.category || 'Umum')));
 
@@ -46,26 +50,26 @@ export function AdminAsetPage() {
     try {
       if (editAsset) {
         await updateSchoolAsset(editAsset.id, {
-          name,
-          category,
-          code,
-          location,
+          name: name.trim(),
+          category: category.trim() || 'Umum',
+          code: code.trim(),
+          location: location.trim(),
           condition,
           quantity,
           purchase_price: purchasePrice,
-          notes,
+          notes: notes.trim(),
           photoFile,
         });
       } else {
         await createSchoolAsset({
-          name,
-          category,
-          code,
-          location,
+          name: name.trim(),
+          category: category.trim() || 'Umum',
+          code: code.trim(),
+          location: location.trim(),
           condition,
           quantity,
           purchase_price: purchasePrice,
-          notes,
+          notes: notes.trim(),
           photoFile,
         });
       }
@@ -75,10 +79,23 @@ export function AdminAsetPage() {
       setCode('');
       setNotes('');
       setPhotoFile(null);
-    } catch (err: any) {
-      alert(err.message || 'Gagal menyimpan aset.');
+    } catch (err: unknown) {
+      notify(getErrorMessage(err, 'Gagal menyimpan aset.'), 'error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteSchoolAsset(deleteTarget.id);
+      setDeleteTarget(null);
+    } catch (err: unknown) {
+      notify(getErrorMessage(err, 'Gagal menghapus aset.'), 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -94,14 +111,16 @@ export function AdminAsetPage() {
         HargaBeli: a.purchase_price || 0,
       }))
     );
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `rekap_aset_sarpras_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `rekap_aset_sarpras_${getTodayWIBIso()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    notify(`${schoolAssets.length} data aset sarpras diekspor ke CSV.`, 'success');
   };
 
   return (
@@ -192,54 +211,64 @@ export function AdminAsetPage() {
           }
         />
         <CardBody className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500">
-                <tr>
-                  <th className="px-4 py-3">Nama Aset & Kode</th>
-                  <th className="px-4 py-3">Kategori</th>
-                  <th className="px-4 py-3">Lokasi</th>
-                  <th className="px-4 py-3">Kondisi</th>
-                  <th className="px-4 py-3 text-right">Jumlah</th>
-                  <th className="px-4 py-3 text-right">Harga Beli</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-subtle">
-                {filteredAssets.map((asset) => (
-                  <tr key={asset.id} className="hover:bg-surface-muted/40">
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-neutral-900 dark:text-neutral-100">{asset.name}</div>
-                      <div className="text-[11px] font-mono text-neutral-500">{asset.code || 'Tanpa Kode'}</div>
-                    </td>
-                    <td className="px-4 py-3 text-neutral-700 dark:text-neutral-300">
-                      <span className="bg-surface-muted px-2 py-0.5 rounded font-medium">{asset.category || 'Umum'}</span>
-                    </td>
-                    <td className="px-4 py-3 text-neutral-700 dark:text-neutral-300">{asset.location || '-'}</td>
-                    <td className="px-4 py-3">
-                      <Badge variant={asset.condition === 'baik' ? 'success' : asset.condition === 'rusak_ringan' ? 'warning' : 'danger'}>
-                        {asset.condition === 'baik' ? 'Baik' : asset.condition === 'rusak_ringan' ? 'Rusak Ringan' : 'Rusak Berat'}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-semibold">{asset.quantity}</td>
-                    <td className="px-4 py-3 text-right font-mono text-neutral-600">
-                      {asset.purchase_price ? `Rp ${asset.purchase_price.toLocaleString('id-ID')}` : '-'}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex justify-end gap-1.5">
-                        <Button size="sm" variant="ghost" onClick={() => { setEditAsset(asset); setName(asset.name); setCategory(asset.category || 'Elektronik'); setCode(asset.code || ''); setLocation(asset.location || ''); setCondition(asset.condition); setQuantity(asset.quantity); setPurchasePrice(asset.purchase_price || 0); setNotes(asset.notes || ''); setPhotoFile(null); setModalOpen(true); }}>
-                          Edit
-                        </Button>
-                        <Button size="sm" variant="ghost" className="text-danger-600" onClick={async () => { if (confirm('Hapus aset ini?')) await deleteSchoolAsset(asset.id); }}>
-                          Hapus
-                        </Button>
-                      </div>
-                    </td>
+          {filteredAssets.length === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                icon={Package}
+                title="Tidak ada aset sarpras yang cocok"
+                description="Sesuaikan filter kategori, kondisi, atau kata kunci pencarian."
+              />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500">
+                  <tr>
+                    <th className="px-4 py-3">Nama Aset & Kode</th>
+                    <th className="px-4 py-3">Kategori</th>
+                    <th className="px-4 py-3">Lokasi</th>
+                    <th className="px-4 py-3">Kondisi</th>
+                    <th className="px-4 py-3 text-right">Jumlah</th>
+                    <th className="px-4 py-3 text-right">Harga Beli</th>
+                    <th className="px-4 py-3 text-right">Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {filteredAssets.map((asset) => (
+                    <tr key={asset.id} className="hover:bg-surface-muted/40">
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-neutral-900 dark:text-neutral-100">{asset.name}</div>
+                        <div className="text-[11px] font-mono text-neutral-500">{asset.code || 'Tanpa Kode'}</div>
+                      </td>
+                      <td className="px-4 py-3 text-neutral-700 dark:text-neutral-300">
+                        <span className="bg-surface-muted px-2 py-0.5 rounded font-medium">{asset.category || 'Umum'}</span>
+                      </td>
+                      <td className="px-4 py-3 text-neutral-700 dark:text-neutral-300">{asset.location || '-'}</td>
+                      <td className="px-4 py-3">
+                        <Badge variant={asset.condition === 'baik' ? 'success' : asset.condition === 'rusak_ringan' ? 'warning' : 'danger'}>
+                          {asset.condition === 'baik' ? 'Baik' : asset.condition === 'rusak_ringan' ? 'Rusak Ringan' : 'Rusak Berat'}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono font-semibold">{asset.quantity}</td>
+                      <td className="px-4 py-3 text-right font-mono text-neutral-600">
+                        {asset.purchase_price ? `Rp ${asset.purchase_price.toLocaleString('id-ID')}` : '-'}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex justify-end gap-1.5">
+                          <Button size="sm" variant="ghost" onClick={() => { setEditAsset(asset); setName(asset.name); setCategory(asset.category || 'Elektronik'); setCode(asset.code || ''); setLocation(asset.location || ''); setCondition(asset.condition); setQuantity(asset.quantity); setPurchasePrice(asset.purchase_price || 0); setNotes(asset.notes || ''); setPhotoFile(null); setModalOpen(true); }}>
+                            Edit
+                          </Button>
+                          <Button size="sm" variant="ghost" className="text-danger-600" onClick={() => setDeleteTarget(asset)}>
+                            Hapus
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardBody>
       </Card>
 
@@ -271,6 +300,21 @@ export function AdminAsetPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        loading={deleting}
+        title="Hapus Aset Sarpras"
+        message={
+          <>
+            Apakah Anda yakin ingin menghapus data aset{' '}
+            <strong className="text-neutral-900 dark:text-neutral-100">{deleteTarget?.name}</strong>?
+          </>
+        }
+        confirmText="Ya, Hapus"
+      />
     </PageBody>
   );
 }

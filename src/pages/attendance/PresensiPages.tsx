@@ -3,6 +3,7 @@ import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Download, Save }
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { useEduCore } from '../../context/EduCoreContext';
 import { exportMonthlyAttendanceMatrixCsv } from '../../lib/csv';
+import { getTodayWIBIso } from '../../lib/datetime';
 import type { Attendance, AttendanceStatus } from '../../types/educore';
 
 const STATUS_OPTIONS: Array<{
@@ -70,7 +71,7 @@ export function GuruPresensiPage() {
     homeroomClasses[0]?.id || ''
   );
   const [selectedDate, setSelectedDate] = useState(
-    new Date().toISOString().slice(0, 10)
+    () => getTodayWIBIso()
   );
   const [draftMap, setDraftMap] = useState<Record<string, AttendanceStatus>>({});
   const [noteMap, setNoteMap] = useState<Record<string, string>>({});

@@ -71,6 +71,20 @@ function getSelectedModel(): string {
   return process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 }
 
+export function redactPiiForAi(input: string): string {
+  return input
+    .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[EMAIL_DISENSOR]')
+    .replace(/(?:\+62|62|0)8[1-9][0-9\s-]{6,12}/g, '[NO_HP_DISENSOR]')
+    .replace(/\b\d{16}\b/g, '[NIK_DISENSOR]')
+    .replace(/\b00\d{8}\b/g, '[NISN_DISENSOR]');
+}
+
+function stripMarkdownJsonFence(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
 async function generateContentWithFallback(
   ai: GoogleGenAI,
   request: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>
@@ -134,7 +148,9 @@ export async function triageTicketWithGemini(params: {
   }
 
   try {
-    const prompt = `Jenis Tiket: ${params.ticketType}\nJudul: ${params.title}\nDeskripsi: ${params.description}`;
+    const safeTitle = redactPiiForAi(params.title);
+    const safeDescription = redactPiiForAi(params.description);
+    const prompt = `Jenis Tiket: ${params.ticketType}\nJudul: ${safeTitle}\nDeskripsi: ${safeDescription}`;
 
     const timeoutPromise = new Promise<never>((_, reject) =>
       setTimeout(() => reject(new Error('Gemini triage timeout')), 10000)
@@ -163,7 +179,7 @@ export async function triageTicketWithGemini(params: {
     });
 
     const response = await Promise.race([apiPromise, timeoutPromise]);
-    const rawText = (response.text ?? '').trim();
+    const rawText = stripMarkdownJsonFence(response.text ?? '');
     if (!rawText) {
       return ruleBasedTriageFallback(params.title, params.description, params.ticketType);
     }
@@ -242,15 +258,17 @@ export async function generateCbtQuestionsWithGemini(params: {
     );
   }
 
+  const safeMaterial = params.source_material?.trim()
+    ? redactPiiForAi(params.source_material.trim()).slice(0, 6000)
+    : '';
+
   const prompt = [
     `Buat tepat ${params.question_count} soal pilihan ganda (A, B, C, D) dalam Bahasa Indonesia baku untuk ujian CBT sekolah.`,
-    `Mata Pelajaran: ${params.subject}`,
-    `Tingkat/Kelas: ${params.grade_level}`,
-    `Topik Utama: ${params.topic}`,
+    `Mata Pelajaran: ${redactPiiForAi(params.subject)}`,
+    `Tingkat/Kelas: ${redactPiiForAi(params.grade_level)}`,
+    `Topik Utama: ${redactPiiForAi(params.topic)}`,
     `Tingkat Kesulitan: ${params.difficulty}`,
-    params.source_material?.trim()
-      ? `Materi Referensi:\n${params.source_material.trim().slice(0, 6000)}`
-      : '',
+    safeMaterial ? `Materi Referensi:\n${safeMaterial}` : '',
     'Pastikan setiap soal memiliki 1 kunci jawaban yang benar dan pembahasan singkat.',
   ]
     .filter(Boolean)
@@ -311,7 +329,7 @@ export async function generateCbtQuestionsWithGemini(params: {
   }
 
   try {
-    const parsedJson = JSON.parse(rawText);
+    const parsedJson = JSON.parse(stripMarkdownJsonFence(rawText));
     const validated = GeneratedQuestionsResponseSchema.parse(parsedJson);
     return validated.questions.slice(0, params.question_count);
   } catch {

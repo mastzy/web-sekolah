@@ -356,6 +356,9 @@ export function LandingPage() {
           <span>EduCore SIM · Sistem Informasi Manajemen Sekolah Terpadu</span>
           <div className="flex items-center gap-4">
             <ConnectionStatusBadge />
+            <Link to="/developers" className="hover:text-neutral-900 dark:hover:text-white transition-colors">
+              Developer API
+            </Link>
             <Link to="/login" className="font-medium text-primary-600 dark:text-primary-400 hover:underline">
               Masuk Portal
             </Link>

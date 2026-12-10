@@ -1,3 +1,4 @@
+import { addDaysWIBIso, getTodayWIBIso } from './datetime';
 import type {
   AcademicEvent,
   AiBriefing,
@@ -207,12 +208,12 @@ export const INITIAL_STUDENTS: Student[] = [
   },
 ];
 
-const todayIso = new Date().toISOString().slice(0, 10);
-const yesterdayIso = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-const twoDaysAgoIso = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+const todayIso = getTodayWIBIso();
+const yesterdayIso = addDaysWIBIso(todayIso, -1);
+const twoDaysAgoIso = addDaysWIBIso(todayIso, -2);
 
 function daysAgoIso(days: number): string {
-  return new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  return addDaysWIBIso(todayIso, -days);
 }
 
 export const INITIAL_ATTENDANCES: Attendance[] = [
@@ -918,9 +919,9 @@ export const INITIAL_LIBRARY_BOOKS: LibraryBook[] = [
   },
 ];
 
-const fiveDaysAgoDate = new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10);
-const twoDaysAgoDate = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
-const fourDaysAheadDate = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
+const fiveDaysAgoDate = addDaysWIBIso(todayIso, -5);
+const twoDaysAgoDate = addDaysWIBIso(todayIso, -2);
+const fourDaysAheadDate = addDaysWIBIso(todayIso, 4);
 
 export const INITIAL_LIBRARY_LOANS: LibraryLoan[] = [
   {
@@ -1107,7 +1108,7 @@ export const INITIAL_STUDENT_RECORDS: StudentRecord[] = [
   },
 ];
 
-const todayIsoDate = new Date().toISOString().slice(0, 10);
+const todayIsoDate = getTodayWIBIso();
 const currentMonthPrefix = todayIsoDate.slice(0, 7);
 
 export const INITIAL_ACADEMIC_EVENTS: AcademicEvent[] = [

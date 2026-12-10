@@ -1878,7 +1878,7 @@ export function AdminMasterDataPage() {
                 {importResult.errors.length > 0 && (
                   <ul className="space-y-1 text-red-700 max-h-24 overflow-y-auto">
                     {importResult.errors.map((err, idx) => (
-                      <li key={idx}>
+                      <li key={`${err.row}-${err.nisn}-${idx}`}>
                         Baris {err.row} ({err.nisn}): {err.reason}
                       </li>
                     ))}

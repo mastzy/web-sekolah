@@ -140,6 +140,8 @@ Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint `a
 | `R2_BUCKET_NAME` | **Server-Only** | Nama bucket R2 (default: `educore-uploads`) |
 | `TURNSTILE_SECRET_KEY` | **Server-Only** | Secret key Cloudflare Turnstile untuk verifikasi server |
 | `APP_URL` | **Server-Only** | Domain produksi untuk CORS & tautan server (`https://sekolah.toikzakiyudin.my.id`) |
+| `BACKUP_ENCRYPTION_KEY` | **Server-Only (Opsional)** | Kunci enkripsi AES-256-GCM untuk file backup CSV sebelum upload R2 |
+| `BACKUP_CRON_SECRET` | **Server-Only (Opsional)** | Rahasia header `x-cron-secret` untuk otomatisasi endpoint `POST /api/admin/backup/create` & `/cleanup` |
 
 3. Setelah menambahkan atau memperbarui env, lakukan **Redeploy** manual dari dashboard Vercel (**Deployments → Redeploy**) agar nilai `VITE_*` yang baru ikut ter-bundle.
 
@@ -176,3 +178,60 @@ Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint `a
   cloudflared tunnel run --url http://localhost:3000 educore-sim
   ```
 - Pastikan `APP_URL` dan `VITE_PUBLIC_APP_URL` diisi dengan URL lengkap `https://sekolah.toikzakiyudin.my.id` agar CORS dan QR Code verifikasi kuitansi menggunakan domain resmi sekolah.
+
+---
+
+## 8. Ekosistem Tahap 9 (Search 2.0, Developer API, Webhooks, Backup & Observability)
+
+Jalankan dua migrasi additive tambahan berikut di **Supabase SQL Editor** setelah migrasi Tahap 1–3:
+- `supabase/migrations/20261211_phase9_search_apikeys.sql` (index trigram `pg_trgm`, RPC `search_students(q)`, tabel `api_keys`, `api_requests_log`, kolom `school_settings.developers_portal_published`)
+- `supabase/migrations/20261212_phase9_webhooks_backup_observability.sql` (tabel `webhooks`, `webhook_deliveries`, `backups`, `backup_schedules`, `ai_usage_log`, `app_runtime_meta`, fungsi `get_database_size_bytes()`)
+
+### A. Search 2.0 & Developer API (`/api/v1/*`)
+- **Search 2.0**: Tekan `⌘K` / `Ctrl+K` atau buka `/search?q=...` untuk pencarian lintas entitas (siswa, guru, materi, buku perpustakaan, aset, tiket, tagihan) terproteksi RBAC per role.
+- **API Keys (`/dashboard/admin/api-keys`)**: Buat API key berformat `ec_...` (disimpan sebagai hash SHA-256), atur scope (`read:students`, `read:classes`, `read:invoices`, `read:attendance`, `read:tickets`) dan rate limit per jam, serta publikasikan portal dokumentasi `/developers`. Endpoint `/api/v1/tickets` mengecualikan seluruh tiket `konseling` dan laporan anonim.
+
+### B. Webhooks & Batasan Worker (`/dashboard/admin/webhooks`)
+- Event didukung: `invoice.paid`, `student.created`, `ticket.created`, `ppdb.accepted`, dan `result.published`.
+- Setiap URL divalidasi terhadap serangan **SSRF** (menolak `localhost`, IP loopback, RFC1918, dan link-local metadata `169.254.169.254` termasuk hasil resolusi DNS) serta ditandatangani dengan header `X-EduCore-Signature: sha256=HMAC(body, secret)`.
+- **Batasan Worker In-Process (`setTimeout`)**: Saat ini pengiriman & retry (exponential backoff 1 detik → 4 detik, maksimal 3 percobaan) dijalankan in-process tanpa broker antrean eksternal (Redis/BullMQ). **Konsekuensinya, antrean retry yang masih tertunda akan hilang apabila server/serverless instance restart.**
+
+### C. Backup & Disaster Recovery (`/dashboard/admin/backup`)
+- Klik **Buat Backup Sekarang** (`POST /api/admin/backup/create`) untuk mengekspor 16 tabel inti ke file CSV terpisah (`backups/YYYY-MM-DD/<backupId>/<table>.csv[.enc]`) dan menyimpannya ke Cloudflare R2 (atau buffer preview lokal bila R2 belum disetel). Catatan: pengunduhan dilakukan per file tabel (bundling `.zip` dapat ditambahkan jika library arsip disetujui).
+- **Jadwal Otomatis (Vercel Cron / GitHub Actions / Crontab)**:
+  ```bash
+  curl -X POST "https://sekolah.toikzakiyudin.my.id/api/admin/backup/create" \
+    -H "x-cron-secret: $BACKUP_CRON_SECRET"
+  # Bersihkan snapshot melewati retensi 30 hari:
+  curl -X POST "https://sekolah.toikzakiyudin.my.id/api/admin/backup/cleanup" \
+    -H "x-cron-secret: $BACKUP_CRON_SECRET"
+  ```
+- **Dekripsi Manual File `.csv.enc` (AES-256-GCM)**:
+  Format biner file terenkripsi adalah `ECBK1` (5 byte) + `IV` (12 byte) + `AuthTag` (16 byte) + `Ciphertext`, menggunakan kunci SHA-256 dari `BACKUP_ENCRYPTION_KEY`:
+  ```bash
+  node -e '
+    const fs = require("fs"), crypto = require("crypto");
+    const buf = fs.readFileSync(process.argv[1]);
+    const key = crypto.createHash("sha256").update(process.env.BACKUP_ENCRYPTION_KEY).digest();
+    const iv = buf.subarray(5, 17), tag = buf.subarray(17, 33), enc = buf.subarray(33);
+    const dec = crypto.createDecipheriv("aes-256-gcm", key, iv);
+    dec.setAuthTag(tag);
+    fs.writeFileSync(process.argv[1].replace(/\.enc$/, ""), Buffer.concat([dec.update(enc), dec.final()]));
+  ' students.csv.enc
+  ```
+- **Restore Penuh Database via `pg_dump` / `psql` (Disarankan untuk DR Skala Penuh)**:
+  1. Unduh Connection String PostgreSQL dari **Supabase Dashboard → Project Settings → Database**.
+  2. Buat snapshot penuh skema & data:
+     ```bash
+     pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner --no-acl -f educore_full.dump
+     ```
+  3. Untuk pemulihan darurat ke instance baru:
+     ```bash
+     pg_restore --clean --if-exists --no-owner --no-acl -d "$NEW_SUPABASE_DB_URL" educore_full.dump
+     ```
+  4. Untuk pemulihan per tabel dari ekspor CSV EduCore, gunakan fitur **Import CSV** di Supabase Table Editor atau `psql "\copy public.<table> from '<table>.csv' with (format csv, header true)"`.
+
+### D. Observability & Checklist E2E Manual
+- Buka `/dashboard/admin/health` (`super_admin`) untuk memantau status layanan `/api/health`, uptime proses, trafik endpoint 24 jam, tren error server/klien 7 hari, kapasitas PostgreSQL (`get_database_size_bytes()`), penggunaan R2, dan kuota Gemini AI harian.
+- Skenario pengujian E2E lengkap didokumentasikan pada [`docs/e2e-checklist.md`](docs/e2e-checklist.md) (status: `manual`).
+

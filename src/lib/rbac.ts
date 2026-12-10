@@ -22,7 +22,11 @@ export type NavIconName =
   | 'Settings'
   | 'UserCheck'
   | 'FileSpreadsheet'
-  | 'Flag';
+  | 'Flag'
+  | 'KeyRound'
+  | 'Webhook'
+  | 'HardDriveDownload'
+  | 'Activity';
 
 export interface RoleNavItem {
   label: string;
@@ -73,6 +77,10 @@ export const ROLE_MENUS: Record<UserRole, RoleNavItem[]> = {
     { label: 'Aset Sarpras', path: '/dashboard/admin/aset', iconName: 'Package', group: 'Operasional' },
     { label: 'Laporan Terpadu', path: '/dashboard/admin/laporan', iconName: 'FileSpreadsheet', group: 'Operasional' },
     { label: 'Pengumuman', path: '/dashboard/admin/pengumuman', iconName: 'Megaphone', group: 'Sistem' },
+    { label: 'API Keys & Developer', path: '/dashboard/admin/api-keys', iconName: 'KeyRound', group: 'Sistem' },
+    { label: 'Webhooks', path: '/dashboard/admin/webhooks', iconName: 'Webhook', group: 'Sistem' },
+    { label: 'Backup & Recovery', path: '/dashboard/admin/backup', iconName: 'HardDriveDownload', group: 'Sistem' },
+    { label: 'Kesehatan Sistem', path: '/dashboard/admin/health', iconName: 'Activity', group: 'Sistem' },
     { label: 'Pengaturan Sekolah', path: '/dashboard/admin/pengaturan', iconName: 'Settings', group: 'Sistem' },
   ],
   guru: [
@@ -130,7 +138,7 @@ export const ROLE_MENUS: Record<UserRole, RoleNavItem[]> = {
 };
 
 export function isRouteAllowedForRole(pathname: string, role: UserRole): boolean {
-  if (pathname === '/pengumuman') return true;
+  if (pathname === '/pengumuman' || pathname === '/search') return true;
   const prefixes = ROLE_ALLOWED_PREFIXES[role] || [];
   return prefixes.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)

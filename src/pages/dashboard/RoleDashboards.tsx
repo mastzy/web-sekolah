@@ -24,6 +24,7 @@ import { SvgBarChart, SvgDonutChart, SvgLineChart } from '../../components/chart
 import { Badge, Button, Card, CardBody, CardHeader, KpiCard, Select } from '../../components/ui';
 import { useEduCore } from '../../context/EduCoreContext';
 import { computeWeightedFinalScore } from '../../lib/grading';
+import { getTodayWIBIso } from '../../lib/datetime';
 
 const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -34,7 +35,7 @@ function formatRupiahShort(amount: number) {
 }
 
 function getTodayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return getTodayWIBIso();
 }
 
 // ============================================================================

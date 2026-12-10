@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import dns from 'dns/promises';
+import net from 'net';
 import express, {
   type NextFunction,
   type Request,
@@ -19,7 +21,14 @@ import {
   buildUserScopedObjectKey,
   createPresignedGetUrl,
   createPresignedPutUrl,
+  deleteObjectKey,
+  detectBufferMimeType,
+  getR2UsageSummary,
+  isR2Configured,
+  putObjectBuffer,
+  verifyLocalPreviewSignature,
 } from '../lib/r2/client';
+import { getTodayWIBIso } from '../lib/datetime';
 import { verifyTurnstileToken } from '../lib/turnstile';
 import {
   GeminiSchemaError,
@@ -59,14 +68,470 @@ import {
   maskStudentName,
 } from '../lib/demoData';
 import { computeWeightedFinalScore } from '../lib/grading';
-import type { GradeComponent, UserRole } from '../types/educore';
+import {
+  WEBHOOK_EVENTS,
+  type ApiKeyRecord,
+  type ApiRequestLogRecord,
+  type ApiScope,
+  type BackupRecord,
+  type BackupScheduleRecord,
+  type BackupTableArtifact,
+  type GlobalSearchResultItem,
+  type GradeComponent,
+  type SearchEntityType,
+  type UserRole,
+  type WebhookDeliveryRecord,
+  type WebhookEventType,
+  type WebhookRecord,
+} from '../types/educore';
 
+const SERVER_PROCESS_STARTED_AT = new Date().toISOString();
 const aiQuestionQuotaMap = new Map<string, number>();
 
+interface DemoApiKeyStored extends ApiKeyRecord {
+  key_hash: string;
+}
+
+const demoApiKeysStore: DemoApiKeyStored[] = [];
+const demoApiRequestsLogStore: ApiRequestLogRecord[] = [];
+let demoApiLogSeq = 1;
+let demoDevelopersPublished = false;
+const apiKeyRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+interface DemoWebhookStored extends WebhookRecord {
+  secret: string;
+}
+
+const demoWebhooksStore: DemoWebhookStored[] = [];
+const demoWebhookDeliveriesStore: WebhookDeliveryRecord[] = [];
+let demoWebhookDeliverySeq = 1;
+
+const demoBackupsStore: BackupRecord[] = [];
+let demoBackupSchedule: BackupScheduleRecord = {
+  id: 1,
+  is_enabled: false,
+  cron_expression: '0 2 * * *',
+  retention_days: 30,
+  last_run_at: null,
+  updated_at: SERVER_PROCESS_STARTED_AT,
+};
+
+const localBackupObjectStore = new Map<
+  string,
+  { buffer: Buffer; contentType: string; filename: string; createdAt: number }
+>();
+
+const endpointTrafficEvents: Array<{
+  ts: number;
+  endpoint: string;
+  method: string;
+  statusCode: number;
+  durationMs: number;
+}> = [];
+const serverErrorTimestamps: number[] = [];
+const clientErrorEvents: Array<{
+  ts: number;
+  message: string;
+  route?: string;
+  role?: string;
+}> = [];
+const demoAiUsageMap = new Map<
+  string,
+  { usage_date: string; feature: string; request_count: number; fallback_count: number }
+>();
+
+function maskWebhookSecret(secret: string): string {
+  if (!secret || secret.length < 10) return 'whsec_****';
+  return `${secret.slice(0, 6)}****${secret.slice(-4)}`;
+}
+
+function isPrivateOrReservedIp(rawIp: string): boolean {
+  const ip = rawIp.trim().toLowerCase();
+  if (!ip) return true;
+  if (ip.startsWith('::ffff:')) {
+    return isPrivateOrReservedIp(ip.slice('::ffff:'.length));
+  }
+  if (net.isIPv4(ip)) {
+    const parts = ip.split('.').map((p) => Number(p));
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+      return true;
+    }
+    const [a, b] = parts;
+    if (a === 0) return true; // 0.0.0.0/8
+    if (a === 10) return true; // 10.0.0.0/8
+    if (a === 127) return true; // 127.0.0.0/8 loopback
+    if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+    if (a === 192 && b === 168) return true; // 192.168.0.0/16
+    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+    if (a >= 224) return true; // Multicast & reserved
+    return false;
+  }
+  if (net.isIPv6(ip)) {
+    if (ip === '::' || ip === '::1') return true;
+    if (ip.startsWith('fc') || ip.startsWith('fd')) return true; // ULA fc00::/7
+    if (ip.startsWith('fe80') || ip.startsWith('fe90') || ip.startsWith('fea0') || ip.startsWith('feb0')) {
+      return true; // Link-local fe80::/10
+    }
+    if (ip.startsWith('ff')) return true; // Multicast
+    return false;
+  }
+  return true;
+}
+
+async function validateWebhookUrlSsrf(
+  rawUrl: string,
+  options?: { requireResolvableDns?: boolean }
+): Promise<{ ok: true; normalizedUrl: string } | { ok: false; error: string }> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return { ok: false, error: 'Format URL webhook tidak valid.' };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, error: 'URL webhook wajib menggunakan protokol http atau https.' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: 'URL webhook tidak boleh menyertakan kredensial user/password.' };
+  }
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!hostname) {
+    return { ok: false, error: 'Hostname URL webhook tidak valid.' };
+  }
+  if (
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local') ||
+    hostname.endsWith('.internal') ||
+    hostname === 'metadata.google.internal' ||
+    hostname === 'metadata'
+  ) {
+    return {
+      ok: false,
+      error: 'URL webhook ditolak oleh proteksi SSRF (host lokal/internal dilarang).',
+    };
+  }
+  if (net.isIP(hostname) !== 0) {
+    if (isPrivateOrReservedIp(hostname)) {
+      return {
+        ok: false,
+        error: 'URL webhook ditolak oleh proteksi SSRF (alamat IP privat/loopback/metadata dilarang).',
+      };
+    }
+    return { ok: true, normalizedUrl: parsed.toString() };
+  }
+
+  try {
+    const records = await dns.lookup(hostname, { all: true });
+    for (const rec of records) {
+      if (isPrivateOrReservedIp(rec.address)) {
+        return {
+          ok: false,
+          error: 'URL webhook ditolak oleh proteksi SSRF (DNS mengarah ke IP privat/lokal).',
+        };
+      }
+    }
+  } catch {
+    if (options?.requireResolvableDns) {
+      return {
+        ok: false,
+        error: 'Domain tujuan webhook tidak dapat di-resolve saat pengiriman.',
+      };
+    }
+  }
+
+  return { ok: true, normalizedUrl: parsed.toString() };
+}
+
+function signWebhookBody(bodyJson: string, secret: string): string {
+  return `sha256=${crypto.createHmac('sha256', secret).update(bodyJson).digest('hex')}`;
+}
+
+function normalizeEndpointPath(rawPath: string): string {
+  return rawPath
+    .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '/:id')
+    .replace(/\/[A-Za-z0-9_-]{12,}/g, '/:id');
+}
+
+function recordAiUsageMetric(
+  feature: 'generate_questions' | 'ticket_triage' | 'weekly_briefing',
+  usedFallback: boolean
+) {
+  const today = getTodayWIBIso();
+  const key = `${today}:${feature}`;
+  const current = demoAiUsageMap.get(key) || {
+    usage_date: today,
+    feature,
+    request_count: 0,
+    fallback_count: 0,
+  };
+  current.request_count += 1;
+  if (usedFallback) current.fallback_count += 1;
+  demoAiUsageMap.set(key, current);
+
+  const adminClient = createServerAdminClient();
+  if (adminClient) {
+    void (async () => {
+      try {
+        const { data: existing } = await adminClient
+          .from('ai_usage_log')
+          .select('id, request_count, fallback_count')
+          .eq('usage_date', today)
+          .eq('feature', feature)
+          .maybeSingle();
+        if (existing) {
+          await adminClient
+            .from('ai_usage_log')
+            .update({
+              request_count: Number(existing.request_count || 0) + 1,
+              fallback_count: Number(existing.fallback_count || 0) + (usedFallback ? 1 : 0),
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', existing.id);
+        } else {
+          await adminClient.from('ai_usage_log').insert({
+            usage_date: today,
+            feature,
+            request_count: 1,
+            fallback_count: usedFallback ? 1 : 0,
+            updated_at: new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Ignore non-fatal telemetry write errors
+      }
+    })();
+  }
+}
+
+function toCsvCell(val: unknown): string {
+  if (val === null || val === undefined) return '';
+  const str =
+    typeof val === 'object' ? JSON.stringify(val) : String(val);
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function rowsToCsvBuffer(
+  rows: Array<Record<string, unknown>>,
+  fallbackColumns: string[]
+): Buffer {
+  const cols =
+    rows.length > 0
+      ? Array.from(new Set(rows.flatMap((r) => Object.keys(r))))
+      : fallbackColumns;
+  const header = cols.map(toCsvCell).join(',');
+  const lines = rows.map((row) => cols.map((col) => toCsvCell(row[col])).join(','));
+  return Buffer.from(`\uFEFF${[header, ...lines].join('\r\n')}\r\n`, 'utf8');
+}
+
+function getBackupEncryptionKeyBuffer(): Buffer | null {
+  const raw = (process.env.BACKUP_ENCRYPTION_KEY || '').trim();
+  if (!raw || /^(MY_|dummy_|your_|placeholder)/i.test(raw)) {
+    return null;
+  }
+  return crypto.createHash('sha256').update(raw, 'utf8').digest();
+}
+
+function encryptBackupBufferIfConfigured(plain: Buffer): {
+  buffer: Buffer;
+  encrypted: boolean;
+} {
+  const key = getBackupEncryptionKeyBuffer();
+  if (!key) {
+    return { buffer: plain, encrypted: false };
+  }
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(plain), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  const header = Buffer.from('ECBK1', 'ascii');
+  return {
+    buffer: Buffer.concat([header, iv, authTag, ciphertext]),
+    encrypted: true,
+  };
+}
+
+function authorizeAdminOrCronSecret(
+  req: Request,
+  identity: RequestIdentity | null
+): { authorized: boolean; isDemo: boolean; actorId: string | null } {
+  if (identity?.role === 'super_admin') {
+    return { authorized: true, isDemo: identity.isDemo, actorId: identity.userId };
+  }
+  const configuredSecret = (process.env.BACKUP_CRON_SECRET || '').trim();
+  if (!configuredSecret) {
+    return { authorized: false, isDemo: false, actorId: null };
+  }
+  const headerSecret =
+    (typeof req.headers['x-cron-secret'] === 'string' && req.headers['x-cron-secret']) ||
+    (typeof req.headers.authorization === 'string' &&
+    req.headers.authorization.startsWith('Bearer cron_')
+      ? req.headers.authorization.slice('Bearer '.length).trim()
+      : '');
+  if (!headerSecret) {
+    return { authorized: false, isDemo: false, actorId: null };
+  }
+  const a = Buffer.from(configuredSecret, 'utf8');
+  const b = Buffer.from(headerSecret, 'utf8');
+  if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+    return { authorized: true, isDemo: !isServerSupabaseConfigured(), actorId: null };
+  }
+  return { authorized: false, isDemo: false, actorId: null };
+}
+
+function checkApiKeyHourlyRateLimit(
+  keyId: string,
+  limitPerHour: number
+): { allowed: boolean; limit: number; remaining: number; resetEpochSec: number } {
+  const now = Date.now();
+  const windowMs = 60 * 60 * 1000;
+  const limit = Math.max(1, Math.min(limitPerHour || 100, 100000));
+  if (apiKeyRateBuckets.size > 2000) {
+    for (const [k, v] of apiKeyRateBuckets.entries()) {
+      if (now >= v.resetAt) apiKeyRateBuckets.delete(k);
+    }
+  }
+  const existing = apiKeyRateBuckets.get(keyId);
+  if (!existing || now >= existing.resetAt) {
+    const resetAt = now + windowMs;
+    apiKeyRateBuckets.set(keyId, { count: 1, resetAt });
+    return {
+      allowed: true,
+      limit,
+      remaining: Math.max(0, limit - 1),
+      resetEpochSec: Math.ceil(resetAt / 1000),
+    };
+  }
+  if (existing.count >= limit) {
+    return {
+      allowed: false,
+      limit,
+      remaining: 0,
+      resetEpochSec: Math.ceil(existing.resetAt / 1000),
+    };
+  }
+  existing.count += 1;
+  return {
+    allowed: true,
+    limit,
+    remaining: Math.max(0, limit - existing.count),
+    resetEpochSec: Math.ceil(existing.resetAt / 1000),
+  };
+}
+
+function hashApiKeySha256(rawKey: string): string {
+  return crypto.createHash('sha256').update(rawKey).digest('hex');
+}
+
+function sanitizePostgrestFilter(raw: string): string {
+  return raw.replace(/[(),%*\\]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function computeFuzzyRank(query: string, primary: string, secondary = ''): number {
+  const q = query.trim().toLowerCase();
+  if (!q) return 0;
+  const p = primary.toLowerCase();
+  const s = secondary.toLowerCase();
+  if (p === q) return 1.0;
+  if (p.startsWith(q)) return 0.94;
+  if (p.includes(q)) return 0.86;
+  if (s.includes(q)) return 0.72;
+  const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
+  if (tokens.length > 0) {
+    const combined = `${p} ${s}`;
+    const matched = tokens.filter((t) => combined.includes(t)).length;
+    if (matched > 0) {
+      return Number((0.45 + (matched / tokens.length) * 0.25).toFixed(2));
+    }
+  }
+  // Simple bigram similarity for typo tolerance
+  if (q.length >= 3 && p.length >= 3) {
+    const bigrams = (str: string) => {
+      const set = new Set<string>();
+      for (let i = 0; i < str.length - 1; i += 1) {
+        set.add(str.slice(i, i + 2));
+      }
+      return set;
+    };
+    const qb = bigrams(q);
+    const pb = bigrams(p);
+    let hit = 0;
+    for (const bg of qb) {
+      if (pb.has(bg)) hit += 1;
+    }
+    const sim = (2 * hit) / (qb.size + pb.size || 1);
+    if (sim >= 0.35) return Number(Math.min(0.65, sim).toFixed(2));
+  }
+  return 0;
+}
+
+const MAX_LOCAL_PREVIEW_OBJECTS = 200;
+const LOCAL_PREVIEW_TTL_MS = 2 * 60 * 60 * 1000;
 const localObjectPreviewStore = new Map<
   string,
   { buffer: Buffer; contentType: string; uploadedBy: string; createdAt: number }
 >();
+
+function setLocalPreviewObject(
+  key: string,
+  entry: { buffer: Buffer; contentType: string; uploadedBy: string; createdAt: number }
+) {
+  const now = Date.now();
+  for (const [k, v] of localObjectPreviewStore.entries()) {
+    if (now - v.createdAt > LOCAL_PREVIEW_TTL_MS) {
+      localObjectPreviewStore.delete(k);
+    }
+  }
+  while (localObjectPreviewStore.size >= MAX_LOCAL_PREVIEW_OBJECTS) {
+    const oldestKey = localObjectPreviewStore.keys().next().value;
+    if (!oldestKey) break;
+    localObjectPreviewStore.delete(oldestKey);
+  }
+  localObjectPreviewStore.set(key, entry);
+}
+
+const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkSlidingRateLimit(
+  bucketKey: string,
+  maxRequests: number,
+  windowMs: number
+): boolean {
+  const now = Date.now();
+  if (rateLimitBuckets.size > 2000) {
+    for (const [k, v] of rateLimitBuckets.entries()) {
+      if (now >= v.resetAt) rateLimitBuckets.delete(k);
+    }
+  }
+  const existing = rateLimitBuckets.get(bucketKey);
+  if (!existing || now >= existing.resetAt) {
+    rateLimitBuckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (existing.count >= maxRequests) {
+    return false;
+  }
+  existing.count += 1;
+  return true;
+}
+
+const idempotencyCache = new Map<
+  string,
+  { status: number; body: unknown; expiresAt: number }
+>();
+
+const ALLOWED_UPLOAD_ROLES_BY_PURPOSE: Record<string, UserRole[]> = {
+  invoice_proof: ['wali_murid', 'super_admin'],
+  question_image: ['guru', 'super_admin'],
+  ticket_attachment: ['siswa', 'guru', 'guru_bk', 'super_admin'],
+  material_file: ['guru', 'super_admin'],
+  asset_photo: ['super_admin'],
+  school_logo: ['super_admin'],
+};
 
 interface RequestIdentity {
   userId: string;
@@ -492,8 +957,16 @@ export function createApiApp() {
   const app = express();
   app.set('trust proxy', true);
 
-  // Strict CORS Policy: localhost, *.my.id, Vercel, and APP_URL
+  // Security Headers + Strict CORS Policy: localhost, *.my.id, Vercel, and APP_URL
   app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=()'
+    );
+
     const origin = req.headers.origin;
     if (origin && isAllowedCorsOrigin(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
@@ -501,7 +974,7 @@ export function createApiApp() {
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Content-Type, Authorization, x-demo-user-id, x-demo-user-name'
+        'Content-Type, Authorization, Idempotency-Key, x-demo-user-id, x-demo-user-name'
       );
       res.setHeader(
         'Access-Control-Allow-Methods',
@@ -525,20 +998,117 @@ export function createApiApp() {
 
   app.use(express.json({ limit: '1mb' }));
 
+  // Lightweight endpoint traffic & 5xx observability recorder (rolling 24h / 7d in-memory)
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (!req.path.startsWith('/api/')) {
+      next();
+      return;
+    }
+    const startedAt = Date.now();
+    res.on('finish', () => {
+      const now = Date.now();
+      const durationMs = Math.max(0, now - startedAt);
+      const normalized = normalizeEndpointPath(req.path);
+      endpointTrafficEvents.push({
+        ts: now,
+        endpoint: normalized,
+        method: req.method,
+        statusCode: res.statusCode,
+        durationMs,
+      });
+      if (endpointTrafficEvents.length > 5000) {
+        const cutoff24h = now - 24 * 60 * 60 * 1000;
+        const idx = endpointTrafficEvents.findIndex((e) => e.ts >= cutoff24h);
+        if (idx > 0) endpointTrafficEvents.splice(0, idx);
+        if (endpointTrafficEvents.length > 5000) {
+          endpointTrafficEvents.splice(0, endpointTrafficEvents.length - 5000);
+        }
+      }
+      if (res.statusCode >= 500) {
+        serverErrorTimestamps.push(now);
+        if (serverErrorTimestamps.length > 2000) {
+          serverErrorTimestamps.splice(0, serverErrorTimestamps.length - 2000);
+        }
+      }
+    });
+    next();
+  });
+
+  // Lightweight Idempotency-Key middleware for critical POST mutations
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'POST') {
+      next();
+      return;
+    }
+    const rawKey = req.headers['idempotency-key'];
+    const idempKey = typeof rawKey === 'string' ? rawKey.trim() : '';
+    if (!idempKey || idempKey.length > 128) {
+      next();
+      return;
+    }
+    const now = Date.now();
+    if (idempotencyCache.size > 1000) {
+      for (const [k, v] of idempotencyCache.entries()) {
+        if (now >= v.expiresAt) idempotencyCache.delete(k);
+      }
+    }
+    const authDigest = crypto
+      .createHash('sha256')
+      .update(String(req.headers.authorization || 'anon'))
+      .digest('hex')
+      .slice(0, 16);
+    const cacheKey = `${authDigest}:${req.method}:${req.originalUrl}:${idempKey}`;
+    const hit = idempotencyCache.get(cacheKey);
+    if (hit && now < hit.expiresAt) {
+      res.setHeader('X-Idempotency-Replayed', 'true');
+      res.status(hit.status).json(hit.body);
+      return;
+    }
+
+    const originalJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        idempotencyCache.set(cacheKey, {
+          status: res.statusCode,
+          body,
+          expiresAt: Date.now() + 5 * 60 * 1000,
+        });
+      }
+      return originalJson(body);
+    }) as Response['json'];
+    next();
+  });
+
   // --------------------------------------------------------------------------
   // Health Check
   // --------------------------------------------------------------------------
   app.get('/api/health', (_req: Request, res: Response) => {
+    const geminiConfigured = Boolean(
+      process.env.GEMINI_API_KEY &&
+        process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
+    );
+    const supabaseConfigured = isServerSupabaseConfigured();
+    const r2Configured = isR2Configured();
+    const backupEncryptionConfigured = Boolean(getBackupEncryptionKeyBuffer());
+    const uptimeSeconds = Math.floor(process.uptime());
     res.json({
       data: {
         status: 'ok',
-        supabaseConfigured: isServerSupabaseConfigured(),
-        geminiConfigured: Boolean(
-          process.env.GEMINI_API_KEY &&
-            process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
-        ),
+        dateWib: getTodayWIBIso(),
+        supabaseConfigured,
+        geminiConfigured,
+        r2Configured,
+        backupEncryptionConfigured,
+        uptimeSeconds,
+        startedAt: SERVER_PROCESS_STARTED_AT,
       },
       status: 'ok',
+      dateWib: getTodayWIBIso(),
+      supabaseConfigured,
+      geminiConfigured,
+      r2Configured,
+      backupEncryptionConfigured,
+      uptimeSeconds,
     });
   });
 
@@ -548,6 +1118,13 @@ export function createApiApp() {
   app.post(
     '/api/auth/parent',
     asyncHandler(async (req: Request, res: Response) => {
+      const clientIp = getClientIp(req) || 'unknown';
+      if (!checkSlidingRateLimit(`parent_login:${clientIp}`, 20, 60_000)) {
+        res.status(429).json({
+          error: 'Terlalu banyak percobaan login. Silakan tunggu 1 menit sebelum mencoba lagi.',
+        });
+        return;
+      }
       const parsed = ParentLoginSchema.safeParse(req.body);
       if (!parsed.success) {
         res.status(400).json({
@@ -792,6 +1369,8 @@ export function createApiApp() {
           .select()
           .single();
         if (stuErr) {
+          await adminClient.from('profiles').delete().eq('id', userId);
+          await adminClient.auth.admin.deleteUser(userId);
           res.status(400).json({ error: stuErr.message });
           return;
         }
@@ -812,6 +1391,19 @@ export function createApiApp() {
         entity_id: userId,
         payload: { role: payload.role, full_name: payload.full_name },
       });
+
+      if (payload.role === 'siswa' && studentRow) {
+        void emitWebhook(
+          'student.created',
+          {
+            student_id: (studentRow as { id?: string }).id ?? null,
+            profile_id: userId,
+            class_id: payload.class_id ?? null,
+            enrollment_year: payload.enrollment_year ?? new Date().getFullYear(),
+          },
+          { isDemo: false }
+        );
+      }
 
       res.status(201).json({ data: { profile, student: studentRow } });
     })
@@ -1354,6 +1946,14 @@ export function createApiApp() {
         },
       });
 
+      if (inserted > 0) {
+        void emitWebhook(
+          'student.created',
+          { batch: true, inserted, skipped },
+          { isDemo: false }
+        );
+      }
+
       res.json({
         data: {
           inserted,
@@ -1398,6 +1998,14 @@ export function createApiApp() {
           recorded_by: identity.userId,
           created_at: nowIso,
         }));
+        void emitWebhook(
+          'result.published',
+          {
+            source: 'grade_entries',
+            count: demoRows.length,
+          },
+          { isDemo: true }
+        );
         res.json({
           data: demoRows,
           weights: { tugas: 0.3, uts: 0.3, uas: 0.4 },
@@ -1432,6 +2040,14 @@ export function createApiApp() {
         res.status(400).json({ error: error.message });
         return;
       }
+      void emitWebhook(
+        'result.published',
+        {
+          source: 'grade_entries',
+          count: rows.length,
+        },
+        { isDemo: false }
+      );
       res.json({ data, weights: { tugas: 0.3, uts: 0.3, uas: 0.4 } });
     })
   );
@@ -1794,16 +2410,7 @@ export function createApiApp() {
         return;
       }
 
-      const allowedRolesByPurpose: Record<string, UserRole[]> = {
-        invoice_proof: ['wali_murid', 'super_admin'],
-        question_image: ['guru', 'super_admin'],
-        ticket_attachment: ['siswa', 'guru', 'guru_bk', 'super_admin'],
-        material_file: ['guru', 'super_admin'],
-        asset_photo: ['super_admin'],
-        school_logo: ['super_admin'],
-      };
-
-      if (!allowedRolesByPurpose[purpose].includes(identity.role)) {
+      if (!ALLOWED_UPLOAD_ROLES_BY_PURPOSE[purpose].includes(identity.role)) {
         res.status(403).json({
           error: 'Role Anda tidak memiliki izin untuk mengunggah file jenis ini.',
         });
@@ -1875,13 +2482,20 @@ export function createApiApp() {
   );
 
   // --------------------------------------------------------------------------
-  // PUT & GET /api/upload/local-* — Preview buffer when R2 isn't configured
+  // PUT & GET /api/upload/local-* — Signed preview buffer when R2 isn't configured
   // --------------------------------------------------------------------------
   app.put('/api/upload/local-put', (req: Request, res: Response) => {
     const key = typeof req.query.key === 'string' ? req.query.key : '';
-    const contentType = req.headers['content-type'] || '';
-    if (!key || !key.startsWith('users/')) {
+    const exp = typeof req.query.exp === 'string' ? Number(req.query.exp) : NaN;
+    const sig = typeof req.query.sig === 'string' ? req.query.sig : '';
+    const contentType = String(req.headers['content-type'] || '').split(';')[0].trim();
+
+    if (!key || !key.startsWith('users/') || key.includes('..')) {
       res.status(400).json({ error: 'Object key tidak valid.' });
+      return;
+    }
+    if (!verifyLocalPreviewSignature({ key, op: 'put', exp, sig })) {
+      res.status(403).json({ error: 'Tanda tangan URL unggah pratinjau tidak valid atau kedaluwarsa.' });
       return;
     }
     if (
@@ -1894,12 +2508,19 @@ export function createApiApp() {
     }
     const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.from('');
     if (buf.byteLength === 0 || buf.byteLength > MAX_UPLOAD_BYTES) {
-      res.status(400).json({ error: 'Ukuran file melebihi batas 2 MB.' });
+      res.status(400).json({ error: 'Ukuran file kosong atau melebihi batas 2 MB.' });
       return;
     }
-    localObjectPreviewStore.set(key, {
+    const detectedMime = detectBufferMimeType(buf);
+    if (!detectedMime || detectedMime !== contentType) {
+      res.status(400).json({
+        error: 'Konten berkas tidak cocok dengan tipe MIME yang dideklarasikan.',
+      });
+      return;
+    }
+    setLocalPreviewObject(key, {
       buffer: buf,
-      contentType,
+      contentType: detectedMime,
       uploadedBy: key.split('/')[1] || 'unknown',
       createdAt: Date.now(),
     });
@@ -1908,12 +2529,31 @@ export function createApiApp() {
 
   app.get('/api/upload/local-get', (req: Request, res: Response) => {
     const key = typeof req.query.key === 'string' ? req.query.key : '';
+    const exp = typeof req.query.exp === 'string' ? Number(req.query.exp) : NaN;
+    const sig = typeof req.query.sig === 'string' ? req.query.sig : '';
+    if (!key || key.includes('..') || !verifyLocalPreviewSignature({ key, op: 'get', exp, sig })) {
+      res.status(403).json({ error: 'Tanda tangan URL pratinjau tidak valid atau kedaluwarsa.' });
+      return;
+    }
+    const backupEntry = localBackupObjectStore.get(key);
+    if (backupEntry) {
+      res.setHeader('Content-Type', backupEntry.contentType);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${backupEntry.filename.replace(/"/g, '')}"`
+      );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.send(backupEntry.buffer);
+      return;
+    }
     const entry = localObjectPreviewStore.get(key);
     if (!entry) {
       res.status(404).json({ error: 'Lampiran pratinjau tidak ditemukan.' });
       return;
     }
     res.setHeader('Content-Type', entry.contentType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.send(entry.buffer);
   });
@@ -1937,8 +2577,15 @@ export function createApiApp() {
       }
 
       const { purpose, entity_id, object_key } = parsed.data;
+      if (!ALLOWED_UPLOAD_ROLES_BY_PURPOSE[purpose].includes(identity.role)) {
+        res.status(403).json({
+          error: 'Role Anda tidak memiliki izin menautkan berkas jenis ini.',
+        });
+        return;
+      }
+
       const expectedPrefix = `users/${identity.userId.replace(/[^a-zA-Z0-9_-]/g, '')}/${purpose}/`;
-      if (!object_key.startsWith(expectedPrefix)) {
+      if (!object_key.startsWith(expectedPrefix) || object_key.includes('..')) {
         res.status(403).json({
           error: 'Object key tidak sesuai dengan prefix kepemilikan sesi Anda.',
         });
@@ -1972,6 +2619,26 @@ export function createApiApp() {
               return;
             }
           } else if (purpose === 'question_image') {
+            const { data: qRow } = await adminClient
+              .from('cbt_questions')
+              .select('id, exam_id')
+              .eq('id', entity_id)
+              .maybeSingle();
+            if (!qRow) {
+              res.status(404).json({ error: 'Soal CBT tidak ditemukan.' });
+              return;
+            }
+            if (identity.role === 'guru') {
+              const { data: examRow } = await adminClient
+                .from('cbt_exams')
+                .select('created_by')
+                .eq('id', qRow.exam_id)
+                .maybeSingle();
+              if (!examRow || examRow.created_by !== identity.userId) {
+                res.status(403).json({ error: 'Anda tidak berwenang menautkan gambar pada soal ini.' });
+                return;
+              }
+            }
             const { error: qErr } = await adminClient
               .from('cbt_questions')
               .update({ image_key: object_key })
@@ -1989,11 +2656,33 @@ export function createApiApp() {
               payload: { object_key },
             });
           } else if (purpose === 'material_file') {
+            const { data: matRow } = await adminClient
+              .from('materials')
+              .select('id, teacher_id')
+              .eq('id', entity_id)
+              .maybeSingle();
+            if (!matRow) {
+              res.status(404).json({ error: 'Materi ajar tidak ditemukan.' });
+              return;
+            }
+            if (identity.role === 'guru' && matRow.teacher_id !== identity.userId) {
+              res.status(403).json({ error: 'Anda tidak berwenang mengubah file materi ini.' });
+              return;
+            }
             await adminClient
               .from('materials')
               .update({ file_key: object_key })
               .eq('id', entity_id);
           } else if (purpose === 'asset_photo') {
+            const { data: assetRow } = await adminClient
+              .from('assets')
+              .select('id')
+              .eq('id', entity_id)
+              .maybeSingle();
+            if (!assetRow) {
+              res.status(404).json({ error: 'Aset sarpras tidak ditemukan.' });
+              return;
+            }
             await adminClient
               .from('assets')
               .update({ photo_key: object_key })
@@ -2029,8 +2718,8 @@ export function createApiApp() {
         return;
       }
       const key = typeof req.query.key === 'string' ? req.query.key : '';
-      if (!key) {
-        res.status(400).json({ error: 'Parameter key wajib diisi.' });
+      if (!key || key.includes('..')) {
+        res.status(400).json({ error: 'Parameter key wajib diisi dan valid.' });
         return;
       }
 
@@ -2042,6 +2731,32 @@ export function createApiApp() {
           objectKey: key,
         });
         return;
+      }
+
+      if (key.startsWith('users/')) {
+        const segments = key.split('/');
+        const ownerSegment = segments[1] || '';
+        const purposeSegment = segments[2] || '';
+        const sanitizedSelf = identity.userId.replace(/[^a-zA-Z0-9_-]/g, '');
+        if (
+          purposeSegment === 'invoice_proof' &&
+          ownerSegment !== sanitizedSelf &&
+          identity.role !== 'super_admin' &&
+          identity.role !== 'kepala_sekolah'
+        ) {
+          res.status(403).json({ error: 'Akses bukti pembayaran ditolak.' });
+          return;
+        }
+        if (
+          purposeSegment === 'ticket_attachment' &&
+          ownerSegment !== sanitizedSelf &&
+          identity.role !== 'super_admin' &&
+          identity.role !== 'guru_bk' &&
+          identity.role !== 'kepala_sekolah'
+        ) {
+          res.status(403).json({ error: 'Akses lampiran tiket ditolak.' });
+          return;
+        }
       }
 
       const signed = await createPresignedGetUrl(key);
@@ -2131,9 +2846,33 @@ export function createApiApp() {
             payload: updatePayload,
           });
 
+          if (decision === 'approve') {
+            void emitWebhook(
+              'invoice.paid',
+              {
+                invoice_id: invoiceId,
+                receipt_code: receiptCode,
+                verified_at: nowIso,
+              },
+              { isDemo: false }
+            );
+          }
+
           res.json({ data: { invoice: updated }, invoice: updated });
           return;
         }
+      }
+
+      if (decision === 'approve') {
+        void emitWebhook(
+          'invoice.paid',
+          {
+            invoice_id: invoiceId,
+            receipt_code: receiptCode,
+            verified_at: nowIso,
+          },
+          { isDemo: true }
+        );
       }
 
       const demoRes = {
@@ -2372,16 +3111,26 @@ export function createApiApp() {
       if (!identity.isDemo) {
         const adminClient = createServerAdminClient();
         if (adminClient) {
+          const { data: stu } = await adminClient
+            .from('students')
+            .select('id')
+            .eq('profile_id', identity.userId)
+            .maybeSingle();
+
           const { data: attempt } = await adminClient
             .from('cbt_attempts')
             .select(
-              'id, exam_id, tab_switch_count, is_terminated, submitted_at'
+              'id, exam_id, student_id, tab_switch_count, is_terminated, submitted_at'
             )
             .eq('id', attemptId)
             .single();
 
           if (!attempt) {
             res.status(404).json({ error: 'Attempt ujian tidak ditemukan.' });
+            return;
+          }
+          if (!stu || attempt.student_id !== stu.id) {
+            res.status(403).json({ error: 'Attempt ujian ini bukan milik akun Anda.' });
             return;
           }
 
@@ -2465,6 +3214,12 @@ export function createApiApp() {
       if (!identity.isDemo) {
         const adminClient = createServerAdminClient();
         if (adminClient) {
+          const { data: stu } = await adminClient
+            .from('students')
+            .select('id')
+            .eq('profile_id', identity.userId)
+            .maybeSingle();
+
           const { data: attempt } = await adminClient
             .from('cbt_attempts')
             .select('*')
@@ -2473,6 +3228,10 @@ export function createApiApp() {
 
           if (!attempt) {
             res.status(404).json({ error: 'Attempt ujian tidak ditemukan.' });
+            return;
+          }
+          if (!stu || attempt.student_id !== stu.id) {
+            res.status(403).json({ error: 'Attempt ujian ini bukan milik akun Anda.' });
             return;
           }
 
@@ -2707,6 +3466,13 @@ export function createApiApp() {
           res.status(400).json({ error: error.message });
           return;
         }
+        if (is_published === true) {
+          void emitWebhook(
+            'result.published',
+            { source: 'cbt_exam', exam_id: examId, is_published: true },
+            { isDemo: false }
+          );
+        }
         res.json({ data: updated });
         return;
       }
@@ -2719,6 +3485,11 @@ export function createApiApp() {
           });
           return;
         }
+        void emitWebhook(
+          'result.published',
+          { source: 'cbt_exam', exam_id: examId, is_published: true },
+          { isDemo: true }
+        );
       }
       res.json({ data: { id: examId, ...parsed.data } });
     })
@@ -2744,6 +3515,19 @@ export function createApiApp() {
         const adminClient = createServerAdminClient();
         if (!adminClient) {
           res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data: exam } = await adminClient
+          .from('cbt_exams')
+          .select('id, created_by')
+          .eq('id', parsed.data.exam_id)
+          .maybeSingle();
+        if (!exam) {
+          res.status(404).json({ error: 'Paket ujian tidak ditemukan.' });
+          return;
+        }
+        if (identity.role === 'guru' && exam.created_by !== identity.userId) {
+          res.status(403).json({ error: 'Anda tidak memiliki izin menambah soal pada ujian ini.' });
           return;
         }
         const { count } = await adminClient
@@ -2876,6 +3660,26 @@ export function createApiApp() {
           res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
           return;
         }
+        const { data: existingQuestion } = await adminClient
+          .from('cbt_questions')
+          .select('id, exam_id')
+          .eq('id', req.params.id)
+          .maybeSingle();
+        if (!existingQuestion) {
+          res.status(404).json({ error: 'Soal CBT tidak ditemukan.' });
+          return;
+        }
+        if (identity.role === 'guru') {
+          const { data: exam } = await adminClient
+            .from('cbt_exams')
+            .select('created_by')
+            .eq('id', existingQuestion.exam_id)
+            .maybeSingle();
+          if (!exam || exam.created_by !== identity.userId) {
+            res.status(403).json({ error: 'Anda tidak memiliki izin mengubah soal ujian ini.' });
+            return;
+          }
+        }
         const { data, error } = await adminClient
           .from('cbt_questions')
           .update(parsed.data)
@@ -2909,6 +3713,26 @@ export function createApiApp() {
           res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
           return;
         }
+        const { data: existingQuestion } = await adminClient
+          .from('cbt_questions')
+          .select('id, exam_id')
+          .eq('id', req.params.id)
+          .maybeSingle();
+        if (!existingQuestion) {
+          res.status(404).json({ error: 'Soal CBT tidak ditemukan.' });
+          return;
+        }
+        if (identity.role === 'guru') {
+          const { data: exam } = await adminClient
+            .from('cbt_exams')
+            .select('created_by')
+            .eq('id', existingQuestion.exam_id)
+            .maybeSingle();
+          if (!exam || exam.created_by !== identity.userId) {
+            res.status(403).json({ error: 'Anda tidak memiliki izin menghapus soal ujian ini.' });
+            return;
+          }
+        }
         const { error } = await adminClient
           .from('cbt_questions')
           .delete()
@@ -2941,6 +3765,19 @@ export function createApiApp() {
         const adminClient = createServerAdminClient();
         if (!adminClient) {
           res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data: exam } = await adminClient
+          .from('cbt_exams')
+          .select('id, created_by')
+          .eq('id', parsed.data.exam_id)
+          .maybeSingle();
+        if (!exam) {
+          res.status(404).json({ error: 'Paket ujian tidak ditemukan.' });
+          return;
+        }
+        if (identity.role === 'guru' && exam.created_by !== identity.userId) {
+          res.status(403).json({ error: 'Anda tidak memiliki izin mengurutkan soal ujian ini.' });
           return;
         }
         for (let i = 0; i < parsed.data.ordered_question_ids.length; i += 1) {
@@ -2977,7 +3814,7 @@ export function createApiApp() {
         return;
       }
 
-      const todayKey = `${identity.userId}:${new Date().toISOString().slice(0, 10)}`;
+      const todayKey = `${identity.userId}:${getTodayWIBIso()}`;
       const usedToday = aiQuestionQuotaMap.get(todayKey) ?? 0;
       const MAX_DAILY_AI_QUESTIONS = 3;
       if (usedToday >= MAX_DAILY_AI_QUESTIONS) {
@@ -2991,6 +3828,7 @@ export function createApiApp() {
       try {
         const questions = await generateCbtQuestionsWithGemini(parsed.data);
         aiQuestionQuotaMap.set(todayKey, usedToday + 1);
+        recordAiUsageMetric('generate_questions', false);
         const remainingQuota = Math.max(0, MAX_DAILY_AI_QUESTIONS - (usedToday + 1));
 
         res.json({
@@ -3286,6 +4124,17 @@ export function createApiApp() {
             })
             .eq('id', ticket_id);
 
+          recordAiUsageMetric('ticket_triage', result.ai_fallback_used);
+          void emitWebhook(
+            'ticket.created',
+            {
+              ticket_id,
+              ticket_type: ticketType,
+              urgency: result.urgency,
+              is_anonymous: false,
+            },
+            { isDemo: false }
+          );
           res.json({ data: { ticket_id, ...result }, ticket_id, ...result });
           return;
         }
@@ -3310,6 +4159,17 @@ export function createApiApp() {
         description,
         ticketType,
       });
+      recordAiUsageMetric('ticket_triage', result.ai_fallback_used);
+      void emitWebhook(
+        'ticket.created',
+        {
+          ticket_id,
+          ticket_type: ticketType,
+          urgency: result.urgency,
+          is_anonymous: false,
+        },
+        { isDemo: true }
+      );
       res.json({ data: { ticket_id, ...result }, ticket_id, ...result });
     })
   );
@@ -3322,6 +4182,12 @@ export function createApiApp() {
         res
           .status(401)
           .json({ error: 'Sesi diperlukan untuk mengakses formulir sekolah.' });
+        return;
+      }
+      if (!checkSlidingRateLimit(`anon_ticket:${identity.userId}`, 10, 60_000)) {
+        res.status(429).json({
+          error: 'Terlalu banyak pengiriman laporan anonim. Mohon tunggu sebentar.',
+        });
         return;
       }
 
@@ -3375,6 +4241,19 @@ export function createApiApp() {
             res.status(500).json({ error: error.message });
             return;
           }
+          recordAiUsageMetric('ticket_triage', triage.ai_fallback_used);
+          // STRICT PRIVACY: never emit counseling title/description in webhook payload
+          void emitWebhook(
+            'ticket.created',
+            {
+              ticket_id: created.id,
+              ticket_type: 'konseling',
+              urgency: triage.urgency,
+              is_anonymous: true,
+              created_at: created.created_at,
+            },
+            { isDemo: false }
+          );
           res.json({ data: { ticket: created, triage }, ticket: created, triage });
           return;
         }
@@ -3397,6 +4276,18 @@ export function createApiApp() {
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
+      recordAiUsageMetric('ticket_triage', triage.ai_fallback_used);
+      void emitWebhook(
+        'ticket.created',
+        {
+          ticket_id: demoTicket.id,
+          ticket_type: 'konseling',
+          urgency: triage.urgency,
+          is_anonymous: true,
+          created_at: demoTicket.created_at,
+        },
+        { isDemo: true }
+      );
       res.json({ data: { ticket: demoTicket, triage }, ticket: demoTicket, triage });
     })
   );
@@ -3695,6 +4586,12 @@ export function createApiApp() {
         });
         return;
       }
+      if (!checkSlidingRateLimit(`ai_briefing:${identity.userId}`, 10, 60_000)) {
+        res.status(429).json({
+          error: 'Permintaan AI Weekly Briefing terlalu sering. Silakan tunggu 1 menit.',
+        });
+        return;
+      }
 
       const parsed = AiBriefingSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -3834,6 +4731,7 @@ export function createApiApp() {
               briefing: saved,
               content,
             });
+            recordAiUsageMetric('weekly_briefing', false);
             return;
           }
         }
@@ -3846,6 +4744,7 @@ export function createApiApp() {
           generated_by: identity.userId,
           created_at: new Date().toISOString(),
         };
+        recordAiUsageMetric('weekly_briefing', false);
         res.json({
           data: { briefing_id: demoBriefing.id, briefing: demoBriefing, content },
           briefing_id: demoBriefing.id,
@@ -4371,6 +5270,19 @@ export function createApiApp() {
           res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
           return;
         }
+        const { data: existingAssignment } = await adminClient
+          .from('assignments')
+          .select('id, created_by')
+          .eq('id', req.params.id)
+          .maybeSingle();
+        if (!existingAssignment) {
+          res.status(404).json({ error: 'Tugas kelas tidak ditemukan.' });
+          return;
+        }
+        if (identity.role === 'guru' && existingAssignment.created_by !== identity.userId) {
+          res.status(403).json({ error: 'Anda tidak memiliki izin menghapus tugas guru lain.' });
+          return;
+        }
         const { error } = await adminClient.from('assignments').delete().eq('id', req.params.id);
         if (error) {
           res.status(400).json({ error: error.message });
@@ -4836,7 +5748,13 @@ export function createApiApp() {
         res.status(400).json({ error: 'Data peminjaman tidak valid.' });
         return;
       }
-      const borrowedAt = parsed.data.borrowed_at || new Date().toISOString().slice(0, 10);
+      const borrowedAt = parsed.data.borrowed_at || getTodayWIBIso();
+      if (parsed.data.due_at < borrowedAt) {
+        res.status(400).json({
+          error: 'Tanggal jatuh tempo tidak boleh lebih awal dari tanggal peminjaman.',
+        });
+        return;
+      }
 
       if (!identity.isDemo) {
         const adminClient = createServerAdminClient();
@@ -4857,6 +5775,17 @@ export function createApiApp() {
           res.status(400).json({ error: 'Stok buku tersedia sedang habis (0 eksemplar).' });
           return;
         }
+        const { data: decBook, error: decErr } = await adminClient
+          .from('library_books')
+          .update({ available_copies: book.available_copies - 1 })
+          .eq('id', book.id)
+          .gt('available_copies', 0)
+          .select('id')
+          .maybeSingle();
+        if (decErr || !decBook) {
+          res.status(409).json({ error: 'Stok buku baru saja habis dipinjam.' });
+          return;
+        }
         const { data: loan, error: loanErr } = await adminClient
           .from('library_loans')
           .insert({
@@ -4871,13 +5800,13 @@ export function createApiApp() {
           .select()
           .single();
         if (loanErr) {
+          await adminClient
+            .from('library_books')
+            .update({ available_copies: book.available_copies })
+            .eq('id', book.id);
           res.status(400).json({ error: loanErr.message });
           return;
         }
-        await adminClient
-          .from('library_books')
-          .update({ available_copies: book.available_copies - 1 })
-          .eq('id', book.id);
         res.status(201).json({ data: loan });
         return;
       }
@@ -4910,7 +5839,7 @@ export function createApiApp() {
       const returnedAt =
         typeof req.body?.returned_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.returned_at)
           ? req.body.returned_at
-          : new Date().toISOString().slice(0, 10);
+          : getTodayWIBIso();
 
       if (!identity.isDemo) {
         const adminClient = createServerAdminClient();
@@ -4946,10 +5875,15 @@ export function createApiApp() {
             handled_by: identity.userId,
           })
           .eq('id', loan.id)
+          .neq('status', 'returned')
           .select()
-          .single();
+          .maybeSingle();
         if (updErr) {
           res.status(400).json({ error: updErr.message });
+          return;
+        }
+        if (!updatedLoan) {
+          res.status(409).json({ error: 'Pengembalian buku sudah diproses sebelumnya.' });
           return;
         }
 
@@ -5199,6 +6133,16 @@ export function createApiApp() {
           .single();
         if (!ekskul || !ekskul.is_active) {
           res.status(404).json({ error: 'Ekstrakurikuler tidak aktif atau tidak ditemukan.' });
+          return;
+        }
+        const { data: existingMember } = await adminClient
+          .from('extracurricular_members')
+          .select('*')
+          .eq('extracurricular_id', ekskul.id)
+          .eq('student_id', stu.id)
+          .maybeSingle();
+        if (existingMember?.status === 'active') {
+          res.json({ data: existingMember });
           return;
         }
         const { count } = await adminClient
@@ -5784,7 +6728,12 @@ export function createApiApp() {
           return;
         }
       }
-      res.json({ data: INITIAL_SCHOOL_SETTINGS });
+      res.json({
+        data: {
+          ...INITIAL_SCHOOL_SETTINGS,
+          developers_portal_published: demoDevelopersPublished,
+        },
+      });
     })
   );
 
@@ -5828,6 +6777,7 @@ export function createApiApp() {
         data: {
           ...INITIAL_SCHOOL_SETTINGS,
           ...parsed.data,
+          developers_portal_published: demoDevelopersPublished,
           id: 1,
           updated_at: nowIso,
         },
@@ -5883,7 +6833,7 @@ export function createApiApp() {
         res.status(403).json({ error: 'Hanya guru yang dapat melakukan check-in harian.' });
         return;
       }
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getTodayWIBIso();
       const nowIso = new Date().toISOString();
       const note =
         typeof req.body?.note === 'string' && req.body.note.trim()
@@ -5950,7 +6900,7 @@ export function createApiApp() {
         res.status(403).json({ error: 'Hanya guru yang dapat melakukan check-out harian.' });
         return;
       }
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getTodayWIBIso();
       const nowIso = new Date().toISOString();
 
       if (!identity.isDemo) {
@@ -6220,8 +7170,605 @@ export function createApiApp() {
   );
 
   // --------------------------------------------------------------------------
-  // MODUL 9 — Global Search (/api/search)
+  // MODUL 9 (Search 2.0) — Full-Text + Trigram Unified Search (/api/search)
   // --------------------------------------------------------------------------
+  const EMPTY_COUNTS = (): Record<SearchEntityType, number> => ({
+    siswa: 0,
+    guru: 0,
+    berita: 0,
+    materi: 0,
+    buku: 0,
+    aset: 0,
+    tiket: 0,
+    tagihan: 0,
+  });
+
+  async function runUnifiedSearch(
+    identity: RequestIdentity,
+    rawQuery: string,
+    typeFilter: SearchEntityType | 'all',
+    limit: number,
+    page: number
+  ) {
+    const q = rawQuery.trim();
+    const countsByType = EMPTY_COUNTS();
+    if (q.length < 2) {
+      return {
+        query: q,
+        type: typeFilter,
+        page,
+        limit,
+        total: 0,
+        countsByType,
+        semanticEnabled: false,
+        fallbackUsed: false,
+        items: [] as GlobalSearchResultItem[],
+      };
+    }
+
+    const role = identity.role;
+    const studentUrl =
+      role === 'super_admin'
+        ? '/dashboard/admin/master'
+        : role === 'guru'
+          ? '/dashboard/guru/presensi'
+          : role === 'guru_bk'
+            ? '/dashboard/bk/disiplin'
+            : '/dashboard/kepsek/disiplin';
+    const staffUrl =
+      role === 'super_admin'
+        ? '/dashboard/admin/master'
+        : role === 'kepala_sekolah'
+          ? '/dashboard/kepsek/kehadiran-guru'
+          : role === 'guru'
+            ? '/dashboard/guru/jadwal'
+            : role === 'guru_bk'
+              ? '/dashboard/bk'
+              : role === 'siswa'
+                ? '/dashboard/siswa/jadwal'
+                : '/dashboard/wali/jadwal';
+    const newsUrl =
+      role === 'super_admin'
+        ? '/dashboard/admin/pengumuman'
+        : role === 'kepala_sekolah'
+          ? '/dashboard/kepsek/pengumuman'
+          : '/pengumuman';
+    const materialUrl =
+      role === 'guru'
+        ? '/dashboard/guru/materi'
+        : role === 'siswa'
+          ? '/dashboard/siswa/materi'
+          : role === 'wali_murid'
+            ? '/dashboard/wali/materi'
+            : role === 'super_admin'
+              ? '/dashboard/admin/jadwal'
+              : '/dashboard/kepsek/laporan';
+    const bookUrl =
+      role === 'super_admin'
+        ? '/dashboard/admin/perpustakaan'
+        : role === 'guru'
+          ? '/dashboard/guru/perpustakaan'
+          : role === 'siswa'
+            ? '/dashboard/siswa/perpustakaan'
+            : role === 'wali_murid'
+              ? '/dashboard/wali/perpustakaan'
+              : role === 'guru_bk'
+                ? '/dashboard/bk'
+                : '/dashboard/kepsek';
+    const assetUrl =
+      role === 'super_admin'
+        ? '/dashboard/admin/aset'
+        : role === 'kepala_sekolah'
+          ? '/dashboard/kepsek/laporan'
+          : role === 'guru'
+            ? '/dashboard/guru/tiket'
+            : '/dashboard/bk';
+    const ticketUrl =
+      role === 'super_admin'
+        ? '/dashboard/admin/tiket-sarpras'
+        : role === 'guru_bk'
+          ? '/dashboard/bk/tiket'
+          : role === 'guru'
+            ? '/dashboard/guru/tiket'
+            : role === 'siswa'
+              ? '/dashboard/siswa/tiket'
+              : '/dashboard/kepsek';
+
+    const canSearchStudents = ['super_admin', 'guru', 'guru_bk', 'kepala_sekolah'].includes(role);
+    const canSearchMaterials = ['super_admin', 'guru', 'siswa', 'wali_murid', 'kepala_sekolah'].includes(role);
+    const canSearchAssets = ['super_admin', 'guru', 'guru_bk', 'kepala_sekolah'].includes(role);
+    const canSearchTickets = role !== 'wali_murid';
+    const canSearchInvoices = ['super_admin', 'kepala_sekolah', 'wali_murid', 'siswa'].includes(role);
+
+    const allItems: GlobalSearchResultItem[] = [];
+    const safeQ = sanitizePostgrestFilter(q);
+
+    if (!identity.isDemo && identity.accessToken) {
+      const userClient = createServerUserClient(identity.accessToken);
+      if (userClient && safeQ.length >= 2) {
+        const studentPromise = canSearchStudents
+          ? (async () => {
+              const rpcRes = await userClient.rpc('search_students', {
+                q,
+                lim: 25,
+              });
+              if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+                return rpcRes.data as Array<{
+                  student_id: string;
+                  full_name: string;
+                  nisn: string | null;
+                  class_name: string | null;
+                  rank: number;
+                }>;
+              }
+              const [stuRes, profRes, clsRes] = await Promise.all([
+                userClient.from('students').select('id, profile_id, class_id, is_active').limit(200),
+                userClient.from('profiles').select('id, full_name, nisn').eq('role', 'siswa').limit(250),
+                userClient.from('classes').select('id, name').limit(100),
+              ]);
+              const profMap = new Map(
+                ((profRes.data || []) as Array<{ id: string; full_name: string; nisn: string | null }>).map((p) => [
+                  p.id,
+                  p,
+                ])
+              );
+              const clsMap = new Map(
+                ((clsRes.data || []) as Array<{ id: string; name: string }>).map((c) => [c.id, c.name])
+              );
+              return ((stuRes.data || []) as Array<{ id: string; profile_id: string; class_id: string }>)
+                .map((row) => {
+                  const prof = profMap.get(row.profile_id);
+                  const fullName = prof?.full_name || '';
+                  const nisn = prof?.nisn || null;
+                  const className = clsMap.get(row.class_id) || '-';
+                  const rank = computeFuzzyRank(q, fullName, `${nisn || ''} ${className}`);
+                  return {
+                    student_id: row.id,
+                    full_name: fullName,
+                    nisn,
+                    class_name: className,
+                    rank,
+                  };
+                })
+                .filter((r) => r.rank > 0);
+            })()
+          : Promise.resolve([]);
+
+        const staffPromise = userClient
+          .from('profiles')
+          .select('id, full_name, nip, role')
+          .in('role', ['super_admin', 'guru', 'guru_bk', 'kepala_sekolah'])
+          .or(`full_name.ilike.%${safeQ}%,nip.ilike.%${safeQ}%`)
+          .limit(20);
+
+        const newsPromise = userClient
+          .from('announcements')
+          .select('id, title, content, is_active, created_at')
+          .or(`title.ilike.%${safeQ}%,content.ilike.%${safeQ}%`)
+          .limit(20);
+
+        const materialsPromise = canSearchMaterials
+          ? userClient
+              .from('materials')
+              .select('id, subject, title, description')
+              .or(`title.ilike.%${safeQ}%,description.ilike.%${safeQ}%,subject.ilike.%${safeQ}%`)
+              .limit(20)
+          : Promise.resolve({ data: [] });
+
+        const booksPromise = userClient
+          .from('library_books')
+          .select('id, title, author, isbn, category, available_copies, total_copies')
+          .or(`title.ilike.%${safeQ}%,author.ilike.%${safeQ}%,isbn.ilike.%${safeQ}%`)
+          .limit(20);
+
+        const assetsPromise = canSearchAssets
+          ? userClient
+              .from('assets')
+              .select('id, name, code, category, location, condition')
+              .or(`name.ilike.%${safeQ}%,code.ilike.%${safeQ}%,location.ilike.%${safeQ}%`)
+              .limit(20)
+          : Promise.resolve({ data: [] });
+
+        const ticketsPromise = canSearchTickets
+          ? userClient
+              .from('service_tickets')
+              .select('id, title, description, ticket_type, status, urgency')
+              .or(`title.ilike.%${safeQ}%,description.ilike.%${safeQ}%`)
+              .limit(20)
+          : Promise.resolve({ data: [] });
+
+        const invoicesPromise = canSearchInvoices
+          ? Promise.all([
+              userClient
+                .from('invoices')
+                .select('id, student_id, receipt_code, period_month, period_year, status, amount')
+                .order('created_at', { ascending: false })
+                .limit(100),
+              userClient.from('students').select('id, profile_id').limit(250),
+              userClient.from('profiles').select('id, full_name').eq('role', 'siswa').limit(250),
+            ]).then(([invRes, stuRes, profRes]) => {
+              const profMap = new Map(
+                ((profRes.data || []) as Array<{ id: string; full_name: string }>).map((p) => [
+                  p.id,
+                  p.full_name,
+                ])
+              );
+              const stuNameMap = new Map(
+                ((stuRes.data || []) as Array<{ id: string; profile_id: string }>).map((s) => [
+                  s.id,
+                  profMap.get(s.profile_id) || '',
+                ])
+              );
+              return {
+                data: ((invRes.data || []) as Array<Record<string, unknown>>).map((inv) => ({
+                  ...inv,
+                  student_name: stuNameMap.get(String(inv.student_id || '')) || '',
+                })),
+              };
+            })
+          : Promise.resolve({ data: [] as Array<Record<string, unknown>> });
+
+        const [
+          stuRows,
+          staffRes,
+          newsRes,
+          matRes,
+          bookRes,
+          assetRes,
+          tktRes,
+          invRes,
+        ] = await Promise.all([
+          studentPromise,
+          staffPromise,
+          newsPromise,
+          materialsPromise,
+          booksPromise,
+          assetsPromise,
+          ticketsPromise,
+          invoicesPromise,
+        ]);
+
+        for (const s of stuRows) {
+          allItems.push({
+            id: `siswa:${s.student_id}`,
+            rank: Number((s.rank || 0.7).toFixed(3)),
+            type: 'siswa',
+            title: s.full_name,
+            subtitle: `NISN ${s.nisn || '-'} · Kelas ${s.class_name || '-'}`,
+            url: studentUrl,
+            icon: 'User',
+          });
+        }
+
+        for (const g of (staffRes.data || []) as Array<{ id: string; full_name: string; nip: string | null; role: string }>) {
+          const rank = computeFuzzyRank(q, g.full_name, g.nip || g.role) || 0.65;
+          allItems.push({
+            id: `guru:${g.id}`,
+            rank,
+            type: 'guru',
+            title: g.full_name,
+            subtitle: `NIP ${g.nip || '-'} · ${g.role.replace('_', ' ')}`,
+            url: staffUrl,
+            icon: 'UserCheck',
+          });
+        }
+
+        for (const a of (newsRes.data || []) as Array<{ id: string; title: string; content: string }>) {
+          const rank = computeFuzzyRank(q, a.title, a.content) || 0.65;
+          allItems.push({
+            id: `berita:${a.id}`,
+            rank,
+            type: 'berita',
+            title: a.title,
+            subtitle: a.content.slice(0, 110),
+            url: newsUrl,
+            icon: 'Megaphone',
+          });
+        }
+
+        for (const m of (matRes.data || []) as Array<{ id: string; subject: string; title: string; description: string | null }>) {
+          const rank = computeFuzzyRank(q, m.title, `${m.subject} ${m.description || ''}`) || 0.65;
+          allItems.push({
+            id: `materi:${m.id}`,
+            rank,
+            type: 'materi',
+            title: m.title,
+            subtitle: `${m.subject}${m.description ? ` · ${m.description.slice(0, 80)}` : ''}`,
+            url: materialUrl,
+            icon: 'FileText',
+          });
+        }
+
+        for (const b of (bookRes.data || []) as Array<{ id: string; title: string; author: string | null; isbn: string | null; available_copies: number; total_copies: number }>) {
+          const rank = computeFuzzyRank(q, b.title, `${b.author || ''} ${b.isbn || ''}`) || 0.65;
+          allItems.push({
+            id: `buku:${b.id}`,
+            rank,
+            type: 'buku',
+            title: b.title,
+            subtitle: `${b.author || 'Anonim'} · ISBN ${b.isbn || '-'} · ${b.available_copies}/${b.total_copies} eks`,
+            url: bookUrl,
+            icon: 'BookOpen',
+          });
+        }
+
+        for (const ast of (assetRes.data || []) as Array<{ id: string; name: string; code: string | null; location: string | null; condition: string }>) {
+          const rank = computeFuzzyRank(q, ast.name, `${ast.code || ''} ${ast.location || ''}`) || 0.65;
+          allItems.push({
+            id: `aset:${ast.id}`,
+            rank,
+            type: 'aset',
+            title: ast.name,
+            subtitle: `Kode ${ast.code || '-'} · ${ast.location || '-'} · ${ast.condition}`,
+            url: assetUrl,
+            icon: 'Package',
+          });
+        }
+
+        for (const t of (tktRes.data || []) as Array<{ id: string; title: string; ticket_type: string; status: string; urgency: string; description: string }>) {
+          const rank = computeFuzzyRank(q, t.title, t.description) || 0.65;
+          allItems.push({
+            id: `tiket:${t.id}`,
+            rank,
+            type: 'tiket',
+            title: t.title,
+            subtitle: `${t.ticket_type.toUpperCase()} · ${t.urgency} · ${t.status}`,
+            url: ticketUrl,
+            icon: 'Ticket',
+          });
+        }
+
+        for (const inv of (invRes.data || []) as Array<Record<string, unknown>>) {
+          const studentName = String(inv.student_name || '');
+          const receiptCode = (inv.receipt_code as string | null) || '';
+          const periodLabel = `${inv.period_month}/${inv.period_year}`;
+          const rank = computeFuzzyRank(q, `${receiptCode} ${studentName}`, `${periodLabel} ${inv.status}`);
+          if (rank > 0) {
+            const invUrl =
+              role === 'super_admin'
+                ? `/dashboard/admin/keuangan/${inv.id}`
+                : role === 'wali_murid'
+                  ? '/dashboard/wali/tagihan'
+                  : role === 'kepala_sekolah'
+                    ? '/dashboard/kepsek/laporan'
+                    : '/dashboard/siswa';
+            allItems.push({
+              id: `tagihan:${inv.id}`,
+              rank,
+              type: 'tagihan',
+              title: receiptCode || `Tagihan SPP ${periodLabel}`,
+              subtitle: `${studentName ? `${studentName} · ` : ''}Rp${Number(inv.amount || 0).toLocaleString('id-ID')} · ${inv.status}`,
+              url: invUrl,
+              icon: 'Receipt',
+            });
+          }
+        }
+      }
+    } else {
+      // Demo Mode Search 2.0 across all demo entities with strict role isolation
+      if (canSearchStudents) {
+        for (const stu of INITIAL_STUDENTS) {
+          const p = INITIAL_PROFILES.find((pr) => pr.id === stu.profile_id);
+          if (!p) continue;
+          const cls = INITIAL_CLASSES.find((c) => c.id === stu.class_id);
+          const rank = computeFuzzyRank(q, p.full_name, `${p.nisn || ''} ${cls?.name || ''}`);
+          if (rank > 0) {
+            allItems.push({
+              id: `siswa:${stu.id}`,
+              rank,
+              type: 'siswa',
+              title: p.full_name,
+              subtitle: `NISN ${p.nisn || '-'} · Kelas ${cls?.name || '-'}`,
+              url: studentUrl,
+              icon: 'User',
+            });
+          }
+        }
+      }
+
+      for (const g of INITIAL_PROFILES.filter((pr) =>
+        ['super_admin', 'guru', 'guru_bk', 'kepala_sekolah'].includes(pr.role)
+      )) {
+        const rank = computeFuzzyRank(q, g.full_name, `${g.nip || ''} ${g.role}`);
+        if (rank > 0) {
+          allItems.push({
+            id: `guru:${g.id}`,
+            rank,
+            type: 'guru',
+            title: g.full_name,
+            subtitle: `NIP ${g.nip || '-'} · ${g.role.replace('_', ' ')}`,
+            url: staffUrl,
+            icon: 'UserCheck',
+          });
+        }
+      }
+
+      for (const a of INITIAL_ANNOUNCEMENTS) {
+        const visible =
+          a.target_roles.includes(role) &&
+          (role === 'super_admin' || role === 'kepala_sekolah' || a.is_active);
+        if (!visible) continue;
+        const rank = computeFuzzyRank(q, a.title, a.content);
+        if (rank > 0) {
+          allItems.push({
+            id: `berita:${a.id}`,
+            rank,
+            type: 'berita',
+            title: a.title,
+            subtitle: a.content.slice(0, 110),
+            url: newsUrl,
+            icon: 'Megaphone',
+          });
+        }
+      }
+
+      if (canSearchMaterials) {
+        const allowedClassIds = new Set(
+          INITIAL_STUDENTS.filter((s) =>
+            role === 'siswa'
+              ? s.profile_id === identity.userId
+              : role === 'wali_murid'
+                ? s.guardian_id === identity.userId
+                : true
+          ).map((s) => s.class_id)
+        );
+        for (const m of INITIAL_MATERIALS) {
+          if ((role === 'siswa' || role === 'wali_murid') && !allowedClassIds.has(m.class_id)) {
+            continue;
+          }
+          const rank = computeFuzzyRank(q, m.title, `${m.subject} ${m.description || ''}`);
+          if (rank > 0) {
+            allItems.push({
+              id: `materi:${m.id}`,
+              rank,
+              type: 'materi',
+              title: m.title,
+              subtitle: `${m.subject}${m.description ? ` · ${m.description.slice(0, 80)}` : ''}`,
+              url: materialUrl,
+              icon: 'FileText',
+            });
+          }
+        }
+      }
+
+      for (const b of INITIAL_LIBRARY_BOOKS) {
+        const rank = computeFuzzyRank(q, b.title, `${b.author || ''} ${b.isbn || ''}`);
+        if (rank > 0) {
+          allItems.push({
+            id: `buku:${b.id}`,
+            rank,
+            type: 'buku',
+            title: b.title,
+            subtitle: `${b.author || 'Anonim'} · ISBN ${b.isbn || '-'} · ${b.available_copies}/${b.total_copies} eks`,
+            url: bookUrl,
+            icon: 'BookOpen',
+          });
+        }
+      }
+
+      if (canSearchAssets) {
+        for (const ast of INITIAL_SCHOOL_ASSETS) {
+          const rank = computeFuzzyRank(q, ast.name, `${ast.code || ''} ${ast.location || ''}`);
+          if (rank > 0) {
+            allItems.push({
+              id: `aset:${ast.id}`,
+              rank,
+              type: 'aset',
+              title: ast.name,
+              subtitle: `Kode ${ast.code || '-'} · ${ast.location || '-'} · ${ast.condition}`,
+              url: assetUrl,
+              icon: 'Package',
+            });
+          }
+        }
+      }
+
+      if (canSearchTickets) {
+        for (const t of INITIAL_TICKETS) {
+          const allowedTicket =
+            role === 'guru_bk'
+              ? t.ticket_type === 'konseling' || t.submitted_by === identity.userId
+              : role === 'super_admin' || role === 'kepala_sekolah'
+                ? t.ticket_type !== 'konseling' || t.submitted_by === identity.userId
+                : t.submitted_by === identity.userId;
+          if (!allowedTicket) continue;
+          const rank = computeFuzzyRank(q, t.title, t.description);
+          if (rank > 0) {
+            allItems.push({
+              id: `tiket:${t.id}`,
+              rank,
+              type: 'tiket',
+              title: t.title,
+              subtitle: `${t.ticket_type.toUpperCase()} · ${t.urgency} · ${t.status}`,
+              url: ticketUrl,
+              icon: 'Ticket',
+            });
+          }
+        }
+      }
+
+      if (canSearchInvoices) {
+        const allowedStudentIds = new Set(
+          INITIAL_STUDENTS.filter((s) =>
+            role === 'siswa'
+              ? s.profile_id === identity.userId
+              : role === 'wali_murid'
+                ? s.guardian_id === identity.userId
+                : true
+          ).map((s) => s.id)
+        );
+        for (const inv of INITIAL_INVOICES) {
+          if ((role === 'siswa' || role === 'wali_murid') && !allowedStudentIds.has(inv.student_id)) {
+            continue;
+          }
+          const stu = INITIAL_STUDENTS.find((s) => s.id === inv.student_id);
+          const prof = stu ? INITIAL_PROFILES.find((p) => p.id === stu.profile_id) : null;
+          const studentName = prof?.full_name || '';
+          const periodLabel = `${inv.period_month}/${inv.period_year}`;
+          const rank = computeFuzzyRank(
+            q,
+            `${inv.receipt_code || ''} ${studentName}`,
+            `${periodLabel} ${inv.status}`
+          );
+          if (rank > 0) {
+            const invUrl =
+              role === 'super_admin'
+                ? `/dashboard/admin/keuangan/${inv.id}`
+                : role === 'wali_murid'
+                  ? '/dashboard/wali/tagihan'
+                  : role === 'kepala_sekolah'
+                    ? '/dashboard/kepsek/laporan'
+                    : '/dashboard/siswa';
+            allItems.push({
+              id: `tagihan:${inv.id}`,
+              rank,
+              type: 'tagihan',
+              title: inv.receipt_code || `Tagihan SPP ${periodLabel}`,
+              subtitle: `${studentName ? `${studentName} · ` : ''}Rp${inv.amount.toLocaleString('id-ID')} · ${inv.status}`,
+              url: invUrl,
+              icon: 'Receipt',
+            });
+          }
+        }
+      }
+    }
+
+    for (const item of allItems) {
+      countsByType[item.type] += 1;
+    }
+
+    const filtered = (
+      typeFilter === 'all' ? allItems : allItems.filter((item) => item.type === typeFilter)
+    ).sort((a, b) => b.rank - a.rank || a.title.localeCompare(b.title));
+
+    const total = filtered.length;
+    const startIdx = (page - 1) * limit;
+    const paged = filtered.slice(startIdx, startIdx + limit);
+
+    return {
+      query: q,
+      type: typeFilter,
+      page,
+      limit,
+      total,
+      countsByType,
+      semanticEnabled: false,
+      fallbackUsed: false,
+      items: paged,
+    };
+  }
+
+  const VALID_SEARCH_TYPES = new Set<SearchEntityType>([
+    'siswa',
+    'guru',
+    'berita',
+    'materi',
+    'buku',
+    'aset',
+    'tiket',
+    'tagihan',
+  ]);
+
   app.get(
     '/api/search',
     asyncHandler(async (req: Request, res: Response) => {
@@ -6230,135 +7777,2161 @@ export function createApiApp() {
         res.status(401).json({ error: 'Sesi tidak valid.' });
         return;
       }
-      const q = (typeof req.query.q === 'string' ? req.query.q : '').trim().toLowerCase();
-      if (q.length < 2) {
-        res.json({
-          data: {
-            students: [],
-            invoices: [],
-            tickets: [],
-            books: [],
-          },
-        });
+      const q = typeof req.query.q === 'string' ? req.query.q : '';
+      const rawType = typeof req.query.type === 'string' ? req.query.type : 'all';
+      const typeFilter: SearchEntityType | 'all' = VALID_SEARCH_TYPES.has(
+        rawType as SearchEntityType
+      )
+        ? (rawType as SearchEntityType)
+        : 'all';
+      const limitRaw = Number(req.query.limit || 20);
+      const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(50, Math.floor(limitRaw))) : 20;
+      const pageRaw = Number(req.query.page || 1);
+      const page = Number.isFinite(pageRaw) ? Math.max(1, Math.floor(pageRaw)) : 1;
+
+      const data = await runUnifiedSearch(identity, q, typeFilter, limit, page);
+      res.json({ data });
+    })
+  );
+
+  // Semantic search endpoint — gracefully falls back to Search 2.0 full-text until pgvector is approved
+  app.get(
+    '/api/search/semantic',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
         return;
       }
+      const q = typeof req.query.q === 'string' ? req.query.q : '';
+      const rawType = typeof req.query.type === 'string' ? req.query.type : 'all';
+      const typeFilter: SearchEntityType | 'all' = VALID_SEARCH_TYPES.has(
+        rawType as SearchEntityType
+      )
+        ? (rawType as SearchEntityType)
+        : 'all';
+      const limitRaw = Number(req.query.limit || 20);
+      const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(50, Math.floor(limitRaw))) : 20;
+      const pageRaw = Number(req.query.page || 1);
+      const page = Number.isFinite(pageRaw) ? Math.max(1, Math.floor(pageRaw)) : 1;
 
-      if (!identity.isDemo) {
-        const adminClient = createServerAdminClient();
-        const userClient = identity.accessToken
-          ? createServerUserClient(identity.accessToken)
-          : null;
-        if (adminClient && userClient) {
-          const canSearchStudents = ['super_admin', 'guru', 'guru_bk', 'kepala_sekolah'].includes(
-            identity.role
-          );
-          const canSearchInvoices = identity.role === 'super_admin';
-          const canSearchTickets = ['super_admin', 'guru_bk', 'kepala_sekolah'].includes(
-            identity.role
-          );
+      const result = await runUnifiedSearch(identity, q, typeFilter, limit, page);
+      res.json({
+        data: {
+          ...result,
+          semanticEnabled: false,
+          fallbackUsed: true,
+        },
+      });
+    })
+  );
 
-          const [stuProfilesRes, invRes, tktRes, booksRes] = await Promise.all([
-            canSearchStudents
-              ? adminClient
-                  .from('profiles')
-                  .select('id, full_name, nisn')
-                  .eq('role', 'siswa')
-                  .or(`full_name.ilike.%${q}%,nisn.ilike.%${q}%`)
-                  .limit(5)
-              : Promise.resolve({ data: [] }),
-            canSearchInvoices
-              ? adminClient
-                  .from('invoices')
-                  .select('id, receipt_code, period_month, period_year, status, amount')
-                  .ilike('receipt_code', `%${q}%`)
-                  .limit(5)
-              : Promise.resolve({ data: [] }),
-            canSearchTickets
-              ? userClient
-                  .from('service_tickets')
-                  .select('id, title, ticket_type, status, urgency')
-                  .ilike('title', `%${q}%`)
-                  .limit(5)
-              : Promise.resolve({ data: [] }),
-            userClient
-              .from('library_books')
-              .select('id, title, author, category')
-              .or(`title.ilike.%${q}%,author.ilike.%${q}%`)
-              .limit(5),
-          ]);
+  // --------------------------------------------------------------------------
+  // MODUL 4A — Developer API Keys Management & Public /api/v1/* Endpoints
+  // --------------------------------------------------------------------------
+  const ApiKeyCreateSchema = z.object({
+    name: z.string().trim().min(2).max(100),
+    scopes: z
+      .array(
+        z.enum([
+          'read:students',
+          'read:classes',
+          'read:invoices',
+          'read:attendance',
+          'read:tickets',
+        ])
+      )
+      .min(1),
+    rate_limit_per_hour: z.number().int().min(10).max(100000).default(100),
+    expires_at: z.string().nullable().optional(),
+  });
 
+  const ApiKeyPatchSchema = z.object({
+    name: z.string().trim().min(2).max(100).optional(),
+    is_active: z.boolean().optional(),
+    rate_limit_per_hour: z.number().int().min(10).max(100000).optional(),
+    scopes: z
+      .array(
+        z.enum([
+          'read:students',
+          'read:classes',
+          'read:invoices',
+          'read:attendance',
+          'read:tickets',
+        ])
+      )
+      .min(1)
+      .optional(),
+  });
+
+  app.get(
+    '/api/developers/docs-config',
+    asyncHandler(async (_req: Request, res: Response) => {
+      const adminClient = createServerAdminClient();
+      if (adminClient) {
+        const { data } = await adminClient
+          .from('school_settings')
+          .select('school_name, developers_portal_published')
+          .eq('id', 1)
+          .maybeSingle();
+        if (data) {
           res.json({
             data: {
-              students: (stuProfilesRes.data || []).slice(0, 5),
-              invoices: (invRes.data || []).slice(0, 5),
-              tickets: (tktRes.data || []).slice(0, 5),
-              books: (booksRes.data || []).slice(0, 5),
+              published: Boolean((data as { developers_portal_published?: boolean }).developers_portal_published),
+              school_name: (data as { school_name?: string }).school_name || INITIAL_SCHOOL_SETTINGS.school_name,
             },
           });
           return;
         }
       }
+      res.json({
+        data: {
+          published: demoDevelopersPublished,
+          school_name: INITIAL_SCHOOL_SETTINGS.school_name,
+        },
+      });
+    })
+  );
 
-      const canSearchStudents = ['super_admin', 'guru', 'guru_bk', 'kepala_sekolah'].includes(
-        identity.role
+  app.patch(
+    '/api/admin/developers-portal',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang berwenang mengatur portal developer.' });
+        return;
+      }
+      const parsed = z.object({ published: z.boolean() }).safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload tidak valid.' });
+        return;
+      }
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { error } = await adminClient
+          .from('school_settings')
+          .update({
+            developers_portal_published: parsed.data.published,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', 1);
+        if (error) {
+          res.status(400).json({ error: error.message });
+          return;
+        }
+      } else {
+        demoDevelopersPublished = parsed.data.published;
+      }
+
+      res.json({ data: { published: parsed.data.published } });
+    })
+  );
+
+  app.get(
+    '/api/admin/api-keys',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat mengelola API keys.' });
+        return;
+      }
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const [keysRes, logsRes, settingsRes] = await Promise.all([
+          adminClient
+            .from('api_keys')
+            .select('id, name, key_prefix, scopes, rate_limit_per_hour, is_active, last_used_at, expires_at, created_by, created_at')
+            .order('created_at', { ascending: false }),
+          adminClient
+            .from('api_requests_log')
+            .select('id, api_key_id, endpoint, method, status_code, duration_ms, ip, created_at')
+            .order('created_at', { ascending: false })
+            .limit(100),
+          adminClient
+            .from('school_settings')
+            .select('developers_portal_published')
+            .eq('id', 1)
+            .maybeSingle(),
+        ]);
+        if (keysRes.error) {
+          res.status(400).json({ error: keysRes.error.message });
+          return;
+        }
+        res.json({
+          data: {
+            keys: keysRes.data || [],
+            logs: logsRes.data || [],
+            developers_portal_published: Boolean(
+              (settingsRes.data as { developers_portal_published?: boolean } | null)
+                ?.developers_portal_published
+            ),
+          },
+        });
+        return;
+      }
+
+      res.json({
+        data: {
+          keys: demoApiKeysStore.map(({ key_hash: _omit, ...rest }) => rest),
+          logs: demoApiRequestsLogStore.slice(0, 100),
+          developers_portal_published: demoDevelopersPublished,
+        },
+      });
+    })
+  );
+
+  app.post(
+    '/api/admin/api-keys',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat membuat API key.' });
+        return;
+      }
+      const parsed = ApiKeyCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Konfigurasi API key tidak valid.' });
+        return;
+      }
+
+      const plaintextKey = `ec_${nanoid(32)}`;
+      const keyHash = hashApiKeySha256(plaintextKey);
+      const keyPrefix = plaintextKey.slice(0, 11);
+      const nowIso = new Date().toISOString();
+      const expiresAtIso =
+        parsed.data.expires_at && !Number.isNaN(Date.parse(parsed.data.expires_at))
+          ? new Date(parsed.data.expires_at).toISOString()
+          : null;
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('api_keys')
+          .insert({
+            name: parsed.data.name,
+            key_hash: keyHash,
+            key_prefix: keyPrefix,
+            scopes: parsed.data.scopes,
+            rate_limit_per_hour: parsed.data.rate_limit_per_hour,
+            is_active: true,
+            expires_at: expiresAtIso,
+            created_by: identity.userId,
+          })
+          .select('id, name, key_prefix, scopes, rate_limit_per_hour, is_active, last_used_at, expires_at, created_by, created_at')
+          .single();
+        if (error || !data) {
+          res.status(400).json({ error: error?.message || 'Gagal menyimpan API key.' });
+          return;
+        }
+        await adminClient.from('audit_logs').insert({
+          actor_id: identity.userId,
+          action: 'CREATE_API_KEY',
+          entity: 'api_keys',
+          entity_id: data.id,
+          payload: { name: data.name, key_prefix: data.key_prefix, scopes: data.scopes },
+        });
+        res.status(201).json({
+          data: {
+            ...data,
+            key: plaintextKey,
+          },
+        });
+        return;
+      }
+
+      const demoRecord: DemoApiKeyStored = {
+        id: crypto.randomUUID(),
+        name: parsed.data.name,
+        key_hash: keyHash,
+        key_prefix: keyPrefix,
+        scopes: parsed.data.scopes,
+        rate_limit_per_hour: parsed.data.rate_limit_per_hour,
+        is_active: true,
+        last_used_at: null,
+        expires_at: expiresAtIso,
+        created_by: identity.userId,
+        created_at: nowIso,
+      };
+      demoApiKeysStore.unshift(demoRecord);
+      const { key_hash: _omit, ...safeRecord } = demoRecord;
+      res.status(201).json({
+        data: {
+          ...safeRecord,
+          key: plaintextKey,
+        },
+      });
+    })
+  );
+
+  app.patch(
+    '/api/admin/api-keys/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat mengubah API key.' });
+        return;
+      }
+      const parsed = ApiKeyPatchSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Data pembaruan API key tidak valid.' });
+        return;
+      }
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('api_keys')
+          .update(parsed.data)
+          .eq('id', req.params.id)
+          .select('id, name, key_prefix, scopes, rate_limit_per_hour, is_active, last_used_at, expires_at, created_by, created_at')
+          .single();
+        if (error || !data) {
+          res.status(400).json({ error: error?.message || 'API key tidak ditemukan.' });
+          return;
+        }
+        res.json({ data });
+        return;
+      }
+
+      const idx = demoApiKeysStore.findIndex((k) => k.id === req.params.id);
+      if (idx === -1) {
+        res.status(404).json({ error: 'API key tidak ditemukan.' });
+        return;
+      }
+      demoApiKeysStore[idx] = {
+        ...demoApiKeysStore[idx],
+        ...parsed.data,
+      };
+      const { key_hash: _omit, ...safeRecord } = demoApiKeysStore[idx];
+      res.json({ data: safeRecord });
+    })
+  );
+
+  app.delete(
+    '/api/admin/api-keys/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat menghapus API key.' });
+        return;
+      }
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { error } = await adminClient
+          .from('api_keys')
+          .delete()
+          .eq('id', req.params.id);
+        if (error) {
+          res.status(400).json({ error: error.message });
+          return;
+        }
+        res.json({ data: { deleted: true } });
+        return;
+      }
+
+      const idx = demoApiKeysStore.findIndex((k) => k.id === req.params.id);
+      if (idx !== -1) {
+        demoApiKeysStore.splice(idx, 1);
+      }
+      res.json({ data: { deleted: true } });
+    })
+  );
+
+  interface VerifiedApiKeyContext {
+    keyId: string;
+    scopes: string[];
+    rateLimitPerHour: number;
+    source: 'live' | 'demo';
+  }
+
+  async function recordApiV1Log(
+    ctx: VerifiedApiKeyContext | null,
+    req: Request,
+    statusCode: number,
+    startedAtMs: number
+  ) {
+    const durationMs = Math.max(0, Date.now() - startedAtMs);
+    const endpoint = req.path;
+    const method = req.method;
+    const ip = getClientIp(req) || null;
+    if (!ctx) return;
+
+    if (ctx.source === 'live') {
+      const adminClient = createServerAdminClient();
+      if (adminClient) {
+        await Promise.all([
+          adminClient.from('api_requests_log').insert({
+            api_key_id: ctx.keyId,
+            endpoint,
+            method,
+            status_code: statusCode,
+            duration_ms: durationMs,
+            ip,
+          }),
+          adminClient
+            .from('api_keys')
+            .update({ last_used_at: new Date().toISOString() })
+            .eq('id', ctx.keyId),
+        ]);
+      }
+      return;
+    }
+
+    const stored = demoApiKeysStore.find((k) => k.id === ctx.keyId);
+    if (stored) {
+      stored.last_used_at = new Date().toISOString();
+    }
+    demoApiRequestsLogStore.unshift({
+      id: demoApiLogSeq++,
+      api_key_id: ctx.keyId,
+      endpoint,
+      method,
+      status_code: statusCode,
+      duration_ms: durationMs,
+      ip,
+      created_at: new Date().toISOString(),
+    });
+    if (demoApiRequestsLogStore.length > 500) {
+      demoApiRequestsLogStore.length = 500;
+    }
+  }
+
+  function requirePublicApiScope(requiredScope: ApiScope) {
+    return asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
+      const startedAt = Date.now();
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ec_')) {
+        res.status(401).json({ error: 'Header Authorization: Bearer ec_... wajib disertakan.' });
+        return;
+      }
+      const rawKey = authHeader.slice('Bearer '.length).trim();
+      const keyHash = hashApiKeySha256(rawKey);
+
+      let resolvedKey: {
+        id: string;
+        scopes: string[];
+        rate_limit_per_hour: number;
+        is_active: boolean;
+        expires_at: string | null;
+        source: 'live' | 'demo';
+      } | null = null;
+
+      const adminClient = createServerAdminClient();
+      if (adminClient) {
+        const { data } = await adminClient
+          .from('api_keys')
+          .select('id, scopes, rate_limit_per_hour, is_active, expires_at')
+          .eq('key_hash', keyHash)
+          .maybeSingle();
+        if (data) {
+          resolvedKey = {
+            id: data.id as string,
+            scopes: (data.scopes as string[]) || [],
+            rate_limit_per_hour: Number(data.rate_limit_per_hour || 100),
+            is_active: Boolean(data.is_active),
+            expires_at: (data.expires_at as string | null) || null,
+            source: 'live',
+          };
+        }
+      }
+
+      if (!resolvedKey) {
+        const demoHit = demoApiKeysStore.find((k) => k.key_hash === keyHash);
+        if (demoHit) {
+          resolvedKey = {
+            id: demoHit.id,
+            scopes: demoHit.scopes,
+            rate_limit_per_hour: demoHit.rate_limit_per_hour,
+            is_active: demoHit.is_active,
+            expires_at: demoHit.expires_at,
+            source: 'demo',
+          };
+        }
+      }
+
+      if (!resolvedKey) {
+        res.status(401).json({ error: 'API key tidak valid.' });
+        return;
+      }
+
+      const keyCtx: VerifiedApiKeyContext = {
+        keyId: resolvedKey.id,
+        scopes: resolvedKey.scopes,
+        rateLimitPerHour: resolvedKey.rate_limit_per_hour,
+        source: resolvedKey.source,
+      };
+
+      if (!resolvedKey.is_active) {
+        await recordApiV1Log(keyCtx, req, 403, startedAt);
+        res.status(403).json({ error: 'API key tidak aktif / dicabut.' });
+        return;
+      }
+
+      if (resolvedKey.expires_at && new Date(resolvedKey.expires_at).getTime() <= Date.now()) {
+        await recordApiV1Log(keyCtx, req, 403, startedAt);
+        res.status(403).json({ error: 'API key telah kedaluwarsa.' });
+        return;
+      }
+
+      const rl = checkApiKeyHourlyRateLimit(resolvedKey.id, resolvedKey.rate_limit_per_hour);
+      res.setHeader('X-RateLimit-Limit', String(rl.limit));
+      res.setHeader('X-RateLimit-Remaining', String(rl.remaining));
+      res.setHeader('X-RateLimit-Reset', String(rl.resetEpochSec));
+
+      if (!rl.allowed) {
+        await recordApiV1Log(keyCtx, req, 429, startedAt);
+        res.status(429).json({ error: 'Rate limit per jam untuk API key ini telah terlampaui.' });
+        return;
+      }
+
+      if (!resolvedKey.scopes.includes(requiredScope)) {
+        await recordApiV1Log(keyCtx, req, 403, startedAt);
+        res.status(403).json({
+          error: `Scope '${requiredScope}' diperlukan untuk mengakses endpoint ini.`,
+        });
+        return;
+      }
+
+      res.locals.apiV1Context = keyCtx;
+      res.locals.apiV1StartedAt = startedAt;
+      res.on('finish', () => {
+        void recordApiV1Log(keyCtx, req, res.statusCode, startedAt);
+      });
+
+      next();
+    });
+  }
+
+  app.get(
+    '/api/v1/students',
+    requirePublicApiScope('read:students'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const ctx = res.locals.apiV1Context as VerifiedApiKeyContext;
+      const limitRaw = Number(req.query.limit || 50);
+      const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(200, Math.floor(limitRaw))) : 50;
+
+      if (ctx.source === 'live') {
+        const adminClient = createServerAdminClient();
+        if (adminClient) {
+          const [stuRes, profRes, clsRes] = await Promise.all([
+            adminClient
+              .from('students')
+              .select('id, profile_id, class_id, enrollment_year, is_active')
+              .limit(limit),
+            adminClient.from('profiles').select('id, full_name, nisn').eq('role', 'siswa'),
+            adminClient.from('classes').select('id, name'),
+          ]);
+          if (stuRes.error) {
+            res.status(400).json({ error: stuRes.error.message });
+            return;
+          }
+          const profMap = new Map(
+            ((profRes.data || []) as Array<{ id: string; full_name: string; nisn: string | null }>).map((p) => [
+              p.id,
+              p,
+            ])
+          );
+          const clsMap = new Map(
+            ((clsRes.data || []) as Array<{ id: string; name: string }>).map((c) => [c.id, c.name])
+          );
+          const items = ((stuRes.data || []) as Array<{
+            id: string;
+            profile_id: string;
+            class_id: string;
+            enrollment_year: number;
+            is_active: boolean;
+          }>).map((row) => {
+            const prof = profMap.get(row.profile_id);
+            return {
+              id: row.id,
+              full_name: prof?.full_name || '-',
+              nisn: prof?.nisn || null,
+              class_name: clsMap.get(row.class_id) || '-',
+              enrollment_year: row.enrollment_year,
+              is_active: row.is_active,
+            };
+          });
+          res.json({ data: { count: items.length, items } });
+          return;
+        }
+      }
+
+      const items = INITIAL_STUDENTS.slice(0, limit).map((stu) => {
+        const prof = INITIAL_PROFILES.find((p) => p.id === stu.profile_id);
+        const cls = INITIAL_CLASSES.find((c) => c.id === stu.class_id);
+        return {
+          id: stu.id,
+          full_name: prof?.full_name || '-',
+          nisn: prof?.nisn || null,
+          class_name: cls?.name || '-',
+          enrollment_year: stu.enrollment_year,
+          is_active: stu.is_active,
+        };
+      });
+      res.json({ data: { count: items.length, items } });
+    })
+  );
+
+  app.get(
+    '/api/v1/classes',
+    requirePublicApiScope('read:classes'),
+    asyncHandler(async (_req: Request, res: Response) => {
+      const ctx = res.locals.apiV1Context as VerifiedApiKeyContext;
+      if (ctx.source === 'live') {
+        const adminClient = createServerAdminClient();
+        if (adminClient) {
+          const [clsRes, profRes] = await Promise.all([
+            adminClient
+              .from('classes')
+              .select('id, name, grade_level, homeroom_teacher_id, created_at')
+              .order('grade_level', { ascending: true })
+              .order('name', { ascending: true }),
+            adminClient.from('profiles').select('id, full_name'),
+          ]);
+          if (clsRes.error) {
+            res.status(400).json({ error: clsRes.error.message });
+            return;
+          }
+          const profMap = new Map(
+            ((profRes.data || []) as Array<{ id: string; full_name: string }>).map((p) => [
+              p.id,
+              p.full_name,
+            ])
+          );
+          const items = ((clsRes.data || []) as Array<{
+            id: string;
+            name: string;
+            grade_level: number;
+            homeroom_teacher_id: string | null;
+            created_at: string;
+          }>).map((row) => ({
+            id: row.id,
+            name: row.name,
+            grade_level: row.grade_level,
+            homeroom_teacher_name: row.homeroom_teacher_id
+              ? profMap.get(row.homeroom_teacher_id) || null
+              : null,
+            created_at: row.created_at,
+          }));
+          res.json({ data: { count: items.length, items } });
+          return;
+        }
+      }
+
+      const items = INITIAL_CLASSES.map((cls) => {
+        const teacher = cls.homeroom_teacher_id
+          ? INITIAL_PROFILES.find((p) => p.id === cls.homeroom_teacher_id)
+          : null;
+        return {
+          id: cls.id,
+          name: cls.name,
+          grade_level: cls.grade_level,
+          homeroom_teacher_name: teacher?.full_name || null,
+          created_at: cls.created_at,
+        };
+      });
+      res.json({ data: { count: items.length, items } });
+    })
+  );
+
+  app.get(
+    '/api/v1/invoices',
+    requirePublicApiScope('read:invoices'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const ctx = res.locals.apiV1Context as VerifiedApiKeyContext;
+      const limitRaw = Number(req.query.limit || 50);
+      const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(200, Math.floor(limitRaw))) : 50;
+      const monthFilter = req.query.period_month ? Number(req.query.period_month) : null;
+      const yearFilter = req.query.period_year ? Number(req.query.period_year) : null;
+      const statusFilter = typeof req.query.status === 'string' ? req.query.status : null;
+
+      let rows: Array<{
+        id: string;
+        period_month: number;
+        period_year: number;
+        amount: number;
+        status: string;
+        receipt_code: string | null;
+        verified_at: string | null;
+        created_at: string;
+      }> = [];
+
+      if (ctx.source === 'live') {
+        const adminClient = createServerAdminClient();
+        if (adminClient) {
+          let query = adminClient
+            .from('invoices')
+            .select('id, period_month, period_year, amount, status, receipt_code, verified_at, created_at')
+            .order('created_at', { ascending: false })
+            .limit(limit);
+          if (monthFilter) query = query.eq('period_month', monthFilter);
+          if (yearFilter) query = query.eq('period_year', yearFilter);
+          if (statusFilter) query = query.eq('status', statusFilter);
+          const { data, error } = await query;
+          if (error) {
+            res.status(400).json({ error: error.message });
+            return;
+          }
+          rows = (data || []) as typeof rows;
+        }
+      } else {
+        rows = INITIAL_INVOICES.filter((inv) => {
+          if (monthFilter && inv.period_month !== monthFilter) return false;
+          if (yearFilter && inv.period_year !== yearFilter) return false;
+          if (statusFilter && inv.status !== statusFilter) return false;
+          return true;
+        })
+          .slice(0, limit)
+          .map((inv) => ({
+            id: inv.id,
+            period_month: inv.period_month,
+            period_year: inv.period_year,
+            amount: inv.amount,
+            status: inv.status,
+            receipt_code: inv.receipt_code,
+            verified_at: inv.verified_at,
+            created_at: inv.created_at,
+          }));
+      }
+
+      const summary = {
+        total_count: rows.length,
+        total_amount: rows.reduce((s, r) => s + Number(r.amount || 0), 0),
+        paid_count: rows.filter((r) => r.status === 'paid').length,
+        unpaid_count: rows.filter((r) => r.status === 'unpaid').length,
+        pending_count: rows.filter((r) => r.status === 'pending_verification').length,
+      };
+      res.json({ data: { summary, items: rows } });
+    })
+  );
+
+  app.get(
+    '/api/v1/attendance',
+    requirePublicApiScope('read:attendance'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const ctx = res.locals.apiV1Context as VerifiedApiKeyContext;
+      const limitRaw = Number(req.query.limit || 100);
+      const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(500, Math.floor(limitRaw))) : 100;
+      const classId = typeof req.query.class_id === 'string' ? req.query.class_id : null;
+      const dateFilter = typeof req.query.date === 'string' ? req.query.date : null;
+
+      let items: Array<{
+        id: string;
+        student_id: string;
+        class_id: string;
+        date: string;
+        status: string;
+        created_at: string;
+      }> = [];
+
+      if (ctx.source === 'live') {
+        const adminClient = createServerAdminClient();
+        if (adminClient) {
+          let query = adminClient
+            .from('attendances')
+            .select('id, student_id, class_id, date, status, created_at')
+            .order('date', { ascending: false })
+            .limit(limit);
+          if (classId) query = query.eq('class_id', classId);
+          if (dateFilter) query = query.eq('date', dateFilter);
+          const { data, error } = await query;
+          if (error) {
+            res.status(400).json({ error: error.message });
+            return;
+          }
+          items = (data || []) as typeof items;
+        }
+      } else {
+        items = INITIAL_ATTENDANCES.filter((a) => {
+          if (classId && a.class_id !== classId) return false;
+          if (dateFilter && a.date !== dateFilter) return false;
+          return true;
+        })
+          .slice(0, limit)
+          .map((a) => ({
+            id: a.id,
+            student_id: a.student_id,
+            class_id: a.class_id,
+            date: a.date,
+            status: a.status,
+            created_at: a.created_at,
+          }));
+      }
+
+      res.json({ data: { count: items.length, items } });
+    })
+  );
+
+  app.get(
+    '/api/v1/tickets',
+    requirePublicApiScope('read:tickets'),
+    asyncHandler(async (req: Request, res: Response) => {
+      const ctx = res.locals.apiV1Context as VerifiedApiKeyContext;
+      const limitRaw = Number(req.query.limit || 50);
+      const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(200, Math.floor(limitRaw))) : 50;
+      const statusFilter = typeof req.query.status === 'string' ? req.query.status : null;
+
+      // STRICT PRIVACY: never expose konseling or anonymous tickets via public API
+      let items: Array<{
+        id: string;
+        ticket_type: string;
+        title: string;
+        urgency: string;
+        status: string;
+        created_at: string;
+        updated_at: string;
+      }> = [];
+
+      if (ctx.source === 'live') {
+        const adminClient = createServerAdminClient();
+        if (adminClient) {
+          let query = adminClient
+            .from('service_tickets')
+            .select('id, ticket_type, title, urgency, status, created_at, updated_at')
+            .neq('ticket_type', 'konseling')
+            .eq('is_anonymous', false)
+            .order('created_at', { ascending: false })
+            .limit(limit);
+          if (statusFilter) query = query.eq('status', statusFilter);
+          const { data, error } = await query;
+          if (error) {
+            res.status(400).json({ error: error.message });
+            return;
+          }
+          items = (data || []) as typeof items;
+        }
+      } else {
+        items = INITIAL_TICKETS.filter((t) => {
+          if (t.ticket_type === 'konseling' || t.is_anonymous) return false;
+          if (statusFilter && t.status !== statusFilter) return false;
+          return true;
+        })
+          .slice(0, limit)
+          .map((t) => ({
+            id: t.id,
+            ticket_type: t.ticket_type,
+            title: t.title,
+            urgency: t.urgency,
+            status: t.status,
+            created_at: t.created_at,
+            updated_at: t.updated_at,
+          }));
+      }
+
+      res.json({ data: { count: items.length, items } });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 4B — Webhooks (CRUD + In-process Retry Worker + HMAC + SSRF Guard)
+  // ==========================================================================
+  const WebhookCreateSchema = z.object({
+    name: z.string().trim().min(2).max(120),
+    url: z.string().trim().url().max(500),
+    secret: z.string().trim().min(8).max(160).optional(),
+    events: z.array(z.enum(WEBHOOK_EVENTS)).min(1),
+    is_active: z.boolean().default(true),
+  });
+
+  const WebhookPatchSchema = z.object({
+    name: z.string().trim().min(2).max(120).optional(),
+    url: z.string().trim().url().max(500).optional(),
+    events: z.array(z.enum(WEBHOOK_EVENTS)).min(1).optional(),
+    is_active: z.boolean().optional(),
+  });
+
+  async function executeWebhookAttempt(params: {
+    deliveryId: number;
+    webhookId: string;
+    url: string;
+    secret: string;
+    event: string;
+    payload: Record<string, unknown>;
+    attempt: number;
+    isDemo: boolean;
+  }): Promise<{
+    delivery_status: 'delivered' | 'failed' | 'pending';
+    status_code: number | null;
+    response_body: string | null;
+    attempts: number;
+  }> {
+    const bodyObject = {
+      id: params.deliveryId,
+      event: params.event,
+      timestamp: new Date().toISOString(),
+      data: params.payload,
+    };
+    const bodyJson = JSON.stringify(bodyObject);
+    const signature = signWebhookBody(bodyJson, params.secret);
+
+    let statusCode: number | null = null;
+    let responseBody: string | null = null;
+    let succeeded = false;
+
+    const ssrfCheck = await validateWebhookUrlSsrf(params.url, { requireResolvableDns: true });
+    if (!ssrfCheck.ok) {
+      responseBody = ssrfCheck.error;
+    } else {
+      try {
+        const resp = await fetch(ssrfCheck.normalizedUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'User-Agent': 'EduCore-Webhook/1.0',
+            'X-EduCore-Event': params.event,
+            'X-EduCore-Delivery': String(params.deliveryId),
+            'X-EduCore-Signature': signature,
+          },
+          body: bodyJson,
+          redirect: 'error',
+          signal: AbortSignal.timeout(8000),
+        });
+        statusCode = resp.status;
+        const text = await resp.text().catch(() => '');
+        responseBody = text.slice(0, 500) || `HTTP ${resp.status}`;
+        succeeded = resp.ok;
+      } catch (err) {
+        responseBody =
+          err instanceof Error ? err.message.slice(0, 500) : 'Koneksi webhook gagal.';
+      }
+    }
+
+    const willRetry = !succeeded && params.attempt < 3;
+    const nextStatus: 'delivered' | 'failed' | 'pending' = succeeded
+      ? 'delivered'
+      : willRetry
+        ? 'pending'
+        : 'failed';
+    const deliveredAt = succeeded ? new Date().toISOString() : null;
+
+    if (!params.isDemo) {
+      const adminClient = createServerAdminClient();
+      if (adminClient) {
+        await adminClient
+          .from('webhook_deliveries')
+          .update({
+            delivery_status: nextStatus,
+            status_code: statusCode,
+            response_body: responseBody,
+            attempts: params.attempt,
+            delivered_at: deliveredAt,
+          })
+          .eq('id', params.deliveryId);
+      }
+    } else {
+      const target = demoWebhookDeliveriesStore.find((d) => d.id === params.deliveryId);
+      if (target) {
+        target.delivery_status = nextStatus;
+        target.status_code = statusCode;
+        target.response_body = responseBody;
+        target.attempts = params.attempt;
+        target.delivered_at = deliveredAt;
+      }
+    }
+
+    if (willRetry) {
+      const backoffMs = params.attempt === 1 ? 1000 : 4000;
+      setTimeout(() => {
+        void executeWebhookAttempt({
+          ...params,
+          attempt: params.attempt + 1,
+        });
+      }, backoffMs);
+    }
+
+    return {
+      delivery_status: nextStatus,
+      status_code: statusCode,
+      response_body: responseBody,
+      attempts: params.attempt,
+    };
+  }
+
+  async function emitWebhook(
+    event: WebhookEventType,
+    payload: Record<string, unknown>,
+    options?: { isDemo?: boolean }
+  ): Promise<void> {
+    const useDemo = Boolean(options?.isDemo) || !isServerSupabaseConfigured();
+    try {
+      if (!useDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) return;
+        const { data: hooks } = await adminClient
+          .from('webhooks')
+          .select('id, url, secret, events, is_active')
+          .eq('is_active', true)
+          .contains('events', [event]);
+        for (const hook of hooks || []) {
+          const { data: deliveryRow } = await adminClient
+            .from('webhook_deliveries')
+            .insert({
+              webhook_id: hook.id,
+              event,
+              payload,
+              delivery_status: 'pending',
+              attempts: 1,
+            })
+            .select('id')
+            .single();
+          if (deliveryRow?.id) {
+            setTimeout(() => {
+              void executeWebhookAttempt({
+                deliveryId: Number(deliveryRow.id),
+                webhookId: String(hook.id),
+                url: String(hook.url),
+                secret: String(hook.secret),
+                event,
+                payload,
+                attempt: 1,
+                isDemo: false,
+              });
+            }, 15);
+          }
+        }
+        return;
+      }
+
+      const matchingHooks = demoWebhooksStore.filter(
+        (h) => h.is_active && h.events.includes(event)
       );
-      const canSearchInvoices = identity.role === 'super_admin';
-      const canSearchTickets = ['super_admin', 'guru_bk', 'kepala_sekolah'].includes(
-        identity.role
-      );
+      for (const hook of matchingHooks) {
+        const deliveryId = demoWebhookDeliverySeq++;
+        demoWebhookDeliveriesStore.unshift({
+          id: deliveryId,
+          webhook_id: hook.id,
+          event,
+          payload,
+          delivery_status: 'pending',
+          status_code: null,
+          response_body: null,
+          attempts: 1,
+          delivered_at: null,
+          created_at: new Date().toISOString(),
+        });
+        if (demoWebhookDeliveriesStore.length > 500) {
+          demoWebhookDeliveriesStore.length = 500;
+        }
+        setTimeout(() => {
+          void executeWebhookAttempt({
+            deliveryId,
+            webhookId: hook.id,
+            url: hook.url,
+            secret: hook.secret,
+            event,
+            payload,
+            attempt: 1,
+            isDemo: true,
+          });
+        }, 15);
+      }
+    } catch {
+      // Never fail primary business request if webhook emission fails
+    }
+  }
 
-      const students = canSearchStudents
-        ? INITIAL_PROFILES.filter(
-            (p) =>
-              p.role === 'siswa' &&
-              (p.full_name.toLowerCase().includes(q) || (p.nisn || '').toLowerCase().includes(q))
-          )
-            .slice(0, 5)
-            .map((p) => ({ id: p.id, full_name: p.full_name, nisn: p.nisn }))
-        : [];
+  app.get(
+    '/api/admin/webhooks',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang berwenang mengelola webhook.' });
+        return;
+      }
 
-      const invoices = canSearchInvoices
-        ? INITIAL_INVOICES.filter(
-            (i) =>
-              (i.receipt_code || '').toLowerCase().includes(q) ||
-              `${i.period_month}/${i.period_year}`.includes(q)
-          )
-            .slice(0, 5)
-            .map((i) => ({
-              id: i.id,
-              receipt_code: i.receipt_code,
-              period_month: i.period_month,
-              period_year: i.period_year,
-              status: i.status,
-              amount: i.amount,
-            }))
-        : [];
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const [hooksRes, delRes] = await Promise.all([
+          adminClient
+            .from('webhooks')
+            .select('id, name, url, secret, events, is_active, created_by, created_at')
+            .order('created_at', { ascending: false }),
+          adminClient
+            .from('webhook_deliveries')
+            .select('id, webhook_id, event, payload, delivery_status, status_code, response_body, attempts, delivered_at, created_at')
+            .order('created_at', { ascending: false })
+            .limit(100),
+        ]);
+        if (hooksRes.error) {
+          res.status(400).json({ error: hooksRes.error.message });
+          return;
+        }
+        const safeHooks: WebhookRecord[] = (hooksRes.data || []).map((row) => ({
+          id: String(row.id),
+          name: String(row.name),
+          url: String(row.url),
+          secret_masked: maskWebhookSecret(String(row.secret || '')),
+          events: (row.events as WebhookEventType[]) || [],
+          is_active: Boolean(row.is_active),
+          created_by: String(row.created_by),
+          created_at: String(row.created_at),
+        }));
+        res.json({
+          data: {
+            webhooks: safeHooks,
+            deliveries: delRes.data || [],
+          },
+        });
+        return;
+      }
 
-      const tickets = canSearchTickets
-        ? INITIAL_TICKETS.filter((t) => t.title.toLowerCase().includes(q))
-            .slice(0, 5)
-            .map((t) => ({
-              id: t.id,
-              title: t.title,
-              ticket_type: t.ticket_type,
-              status: t.status,
-              urgency: t.urgency,
-            }))
-        : [];
+      res.json({
+        data: {
+          webhooks: demoWebhooksStore.map(({ secret, ...rest }) => ({
+            ...rest,
+            secret_masked: maskWebhookSecret(secret),
+          })),
+          deliveries: demoWebhookDeliveriesStore.slice(0, 100),
+        },
+      });
+    })
+  );
 
-      const books = INITIAL_LIBRARY_BOOKS.filter(
-        (b) =>
-          b.title.toLowerCase().includes(q) || (b.author || '').toLowerCase().includes(q)
-      )
-        .slice(0, 5)
-        .map((b) => ({
-          id: b.id,
-          title: b.title,
-          author: b.author,
-          category: b.category,
+  app.post(
+    '/api/admin/webhooks',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang berwenang membuat webhook.' });
+        return;
+      }
+      const parsed = WebhookCreateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Konfigurasi webhook tidak valid.' });
+        return;
+      }
+      const ssrfCheck = await validateWebhookUrlSsrf(parsed.data.url);
+      if (!ssrfCheck.ok) {
+        res.status(400).json({ error: ssrfCheck.error });
+        return;
+      }
+
+      const plaintextSecret = parsed.data.secret || `whsec_${nanoid(24)}`;
+      const nowIso = new Date().toISOString();
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('webhooks')
+          .insert({
+            name: parsed.data.name,
+            url: ssrfCheck.normalizedUrl,
+            secret: plaintextSecret,
+            events: parsed.data.events,
+            is_active: parsed.data.is_active,
+            created_by: identity.userId,
+          })
+          .select('id, name, url, secret, events, is_active, created_by, created_at')
+          .single();
+        if (error || !data) {
+          res.status(400).json({ error: error?.message || 'Gagal menyimpan webhook.' });
+          return;
+        }
+        await adminClient.from('audit_logs').insert({
+          actor_id: identity.userId,
+          action: 'CREATE_WEBHOOK',
+          entity: 'webhooks',
+          entity_id: data.id,
+          payload: { name: data.name, events: data.events },
+        });
+        res.status(201).json({
+          data: {
+            id: data.id,
+            name: data.name,
+            url: data.url,
+            secret_masked: maskWebhookSecret(String(data.secret)),
+            secret: plaintextSecret,
+            events: data.events,
+            is_active: data.is_active,
+            created_by: data.created_by,
+            created_at: data.created_at,
+          },
+        });
+        return;
+      }
+
+      const demoHook: DemoWebhookStored = {
+        id: crypto.randomUUID(),
+        name: parsed.data.name,
+        url: ssrfCheck.normalizedUrl,
+        secret: plaintextSecret,
+        secret_masked: maskWebhookSecret(plaintextSecret),
+        events: parsed.data.events,
+        is_active: parsed.data.is_active,
+        created_by: identity.userId,
+        created_at: nowIso,
+      };
+      demoWebhooksStore.unshift(demoHook);
+      const { secret: _omit, ...safeHook } = demoHook;
+      res.status(201).json({
+        data: {
+          ...safeHook,
+          secret: plaintextSecret,
+        },
+      });
+    })
+  );
+
+  app.patch(
+    '/api/admin/webhooks/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang berwenang mengubah webhook.' });
+        return;
+      }
+      const parsed = WebhookPatchSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload pembaruan webhook tidak valid.' });
+        return;
+      }
+      const updates: Record<string, unknown> = { ...parsed.data };
+      if (parsed.data.url) {
+        const ssrfCheck = await validateWebhookUrlSsrf(parsed.data.url);
+        if (!ssrfCheck.ok) {
+          res.status(400).json({ error: ssrfCheck.error });
+          return;
+        }
+        updates.url = ssrfCheck.normalizedUrl;
+      }
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('webhooks')
+          .update(updates)
+          .eq('id', req.params.id)
+          .select('id, name, url, secret, events, is_active, created_by, created_at')
+          .single();
+        if (error || !data) {
+          res.status(400).json({ error: error?.message || 'Webhook tidak ditemukan.' });
+          return;
+        }
+        res.json({
+          data: {
+            id: data.id,
+            name: data.name,
+            url: data.url,
+            secret_masked: maskWebhookSecret(String(data.secret)),
+            events: data.events,
+            is_active: data.is_active,
+            created_by: data.created_by,
+            created_at: data.created_at,
+          },
+        });
+        return;
+      }
+
+      const idx = demoWebhooksStore.findIndex((w) => w.id === req.params.id);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Webhook tidak ditemukan.' });
+        return;
+      }
+      demoWebhooksStore[idx] = {
+        ...demoWebhooksStore[idx],
+        ...(updates as Partial<DemoWebhookStored>),
+      };
+      const { secret, ...safeHook } = demoWebhooksStore[idx];
+      res.json({ data: { ...safeHook, secret_masked: maskWebhookSecret(secret) } });
+    })
+  );
+
+  app.delete(
+    '/api/admin/webhooks/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang berwenang menghapus webhook.' });
+        return;
+      }
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { error } = await adminClient.from('webhooks').delete().eq('id', req.params.id);
+        if (error) {
+          res.status(400).json({ error: error.message });
+          return;
+        }
+        res.json({ data: { deleted: true } });
+        return;
+      }
+      const idx = demoWebhooksStore.findIndex((w) => w.id === req.params.id);
+      if (idx !== -1) demoWebhooksStore.splice(idx, 1);
+      res.json({ data: { deleted: true } });
+    })
+  );
+
+  app.post(
+    '/api/admin/webhooks/:id/test',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang berwenang menguji webhook.' });
+        return;
+      }
+      const parsedBody = z
+        .object({ event: z.enum(WEBHOOK_EVENTS).optional() })
+        .safeParse(req.body || {});
+      const requestedEvent = parsedBody.success ? parsedBody.data.event : undefined;
+
+      let hook: { id: string; url: string; secret: string; events: string[] } | null = null;
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data } = await adminClient
+          .from('webhooks')
+          .select('id, url, secret, events')
+          .eq('id', req.params.id)
+          .maybeSingle();
+        if (data) {
+          hook = {
+            id: String(data.id),
+            url: String(data.url),
+            secret: String(data.secret),
+            events: (data.events as string[]) || [],
+          };
+        }
+      } else {
+        const found = demoWebhooksStore.find((w) => w.id === req.params.id);
+        if (found) {
+          hook = { id: found.id, url: found.url, secret: found.secret, events: found.events };
+        }
+      }
+
+      if (!hook) {
+        res.status(404).json({ error: 'Webhook tidak ditemukan.' });
+        return;
+      }
+
+      const ssrfCheck = await validateWebhookUrlSsrf(hook.url);
+      if (!ssrfCheck.ok) {
+        res.status(400).json({ error: ssrfCheck.error });
+        return;
+      }
+
+      const eventToSend = requestedEvent || hook.events[0] || 'invoice.paid';
+      const testPayload = {
+        test: true,
+        sample_event: eventToSend,
+        triggered_by: identity.fullName,
+        school: INITIAL_SCHOOL_SETTINGS.school_name,
+      };
+
+      let deliveryId = 0;
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient()!;
+        const { data: delRow, error: delErr } = await adminClient
+          .from('webhook_deliveries')
+          .insert({
+            webhook_id: hook.id,
+            event: eventToSend,
+            payload: testPayload,
+            delivery_status: 'pending',
+            attempts: 1,
+          })
+          .select('id')
+          .single();
+        if (delErr || !delRow) {
+          res.status(400).json({ error: delErr?.message || 'Gagal mencatat test delivery.' });
+          return;
+        }
+        deliveryId = Number(delRow.id);
+      } else {
+        deliveryId = demoWebhookDeliverySeq++;
+        demoWebhookDeliveriesStore.unshift({
+          id: deliveryId,
+          webhook_id: hook.id,
+          event: eventToSend,
+          payload: testPayload,
+          delivery_status: 'pending',
+          status_code: null,
+          response_body: null,
+          attempts: 1,
+          delivered_at: null,
+          created_at: new Date().toISOString(),
+        });
+      }
+
+      const attemptResult = await executeWebhookAttempt({
+        deliveryId,
+        webhookId: hook.id,
+        url: ssrfCheck.normalizedUrl,
+        secret: hook.secret,
+        event: eventToSend,
+        payload: testPayload,
+        attempt: 1,
+        isDemo: identity.isDemo,
+      });
+
+      res.json({
+        data: {
+          delivery_id: deliveryId,
+          event: eventToSend,
+          ...attemptResult,
+        },
+      });
+    })
+  );
+
+  app.get(
+    '/api/admin/webhooks/:id/deliveries',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang dapat melihat riwayat delivery.' });
+        return;
+      }
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('webhook_deliveries')
+          .select('id, webhook_id, event, payload, delivery_status, status_code, response_body, attempts, delivered_at, created_at')
+          .eq('webhook_id', req.params.id)
+          .order('created_at', { ascending: false })
+          .limit(50);
+        if (error) {
+          res.status(400).json({ error: error.message });
+          return;
+        }
+        res.json({ data: data || [] });
+        return;
+      }
+      res.json({
+        data: demoWebhookDeliveriesStore
+          .filter((d) => d.webhook_id === req.params.id)
+          .slice(0, 50),
+      });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 5A — Automated Backup & Disaster Recovery
+  // ==========================================================================
+  const BACKUP_TABLE_SPECS: Array<{
+    name: string;
+    columns: string[];
+    demoRows: Array<Record<string, unknown>>;
+  }> = [
+    { name: 'profiles', columns: ['id', 'role', 'full_name', 'nisn', 'nip', 'phone', 'created_at'], demoRows: INITIAL_PROFILES as unknown as Array<Record<string, unknown>> },
+    { name: 'classes', columns: ['id', 'name', 'grade_level', 'homeroom_teacher_id', 'created_at'], demoRows: INITIAL_CLASSES as unknown as Array<Record<string, unknown>> },
+    { name: 'students', columns: ['id', 'profile_id', 'class_id', 'guardian_id', 'enrollment_year', 'is_active', 'created_at'], demoRows: INITIAL_STUDENTS as unknown as Array<Record<string, unknown>> },
+    { name: 'attendances', columns: ['id', 'student_id', 'class_id', 'date', 'status', 'note', 'recorded_by', 'created_at'], demoRows: INITIAL_ATTENDANCES as unknown as Array<Record<string, unknown>> },
+    { name: 'invoices', columns: ['id', 'student_id', 'period_month', 'period_year', 'amount', 'status', 'receipt_code', 'verified_at', 'created_at'], demoRows: INITIAL_INVOICES as unknown as Array<Record<string, unknown>> },
+    { name: 'grade_entries', columns: ['id', 'student_id', 'class_id', 'subject', 'component', 'score', 'recorded_by', 'created_at'], demoRows: INITIAL_GRADE_ENTRIES as unknown as Array<Record<string, unknown>> },
+    { name: 'service_tickets', columns: ['id', 'ticket_type', 'is_anonymous', 'title', 'urgency', 'status', 'created_at'], demoRows: INITIAL_TICKETS as unknown as Array<Record<string, unknown>> },
+    { name: 'cbt_exams', columns: ['id', 'title', 'subject', 'class_id', 'duration_minutes', 'is_published', 'created_at'], demoRows: INITIAL_CBT_EXAMS as unknown as Array<Record<string, unknown>> },
+    { name: 'schedules', columns: ['id', 'class_id', 'day_of_week', 'start_time', 'end_time', 'subject', 'teacher_id'], demoRows: INITIAL_SCHEDULES as unknown as Array<Record<string, unknown>> },
+    { name: 'materials', columns: ['id', 'class_id', 'teacher_id', 'subject', 'title', 'created_at'], demoRows: INITIAL_MATERIALS as unknown as Array<Record<string, unknown>> },
+    { name: 'library_books', columns: ['id', 'isbn', 'title', 'author', 'stock', 'available_stock'], demoRows: INITIAL_LIBRARY_BOOKS as unknown as Array<Record<string, unknown>> },
+    { name: 'assets', columns: ['id', 'code', 'name', 'category', 'location', 'condition', 'created_at'], demoRows: INITIAL_SCHOOL_ASSETS as unknown as Array<Record<string, unknown>> },
+    { name: 'student_records', columns: ['id', 'student_id', 'record_type', 'category', 'points', 'recorded_at'], demoRows: INITIAL_STUDENT_RECORDS as unknown as Array<Record<string, unknown>> },
+    { name: 'academic_events', columns: ['id', 'title', 'event_type', 'start_date', 'end_date'], demoRows: INITIAL_ACADEMIC_EVENTS as unknown as Array<Record<string, unknown>> },
+    { name: 'teacher_attendances', columns: ['id', 'teacher_id', 'date', 'status', 'checked_in_at'], demoRows: INITIAL_TEACHER_ATTENDANCES as unknown as Array<Record<string, unknown>> },
+    { name: 'school_settings', columns: ['id', 'school_name', 'npsn', 'academic_year', 'semester'], demoRows: [INITIAL_SCHOOL_SETTINGS as unknown as Record<string, unknown>] },
+  ];
+
+  app.get(
+    '/api/admin/backups',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang berwenang melihat daftar backup.' });
+        return;
+      }
+
+      const r2Configured = isR2Configured();
+      const encryptionEnabled = Boolean(getBackupEncryptionKeyBuffer());
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const [backupsRes, schedRes] = await Promise.all([
+          adminClient
+            .from('backups')
+            .select('id, filename, size_bytes, tables, checksum, encrypted, storage_mode, created_by, created_at, expires_at')
+            .order('created_at', { ascending: false })
+            .limit(60),
+          adminClient
+            .from('backup_schedules')
+            .select('id, is_enabled, cron_expression, retention_days, last_run_at, updated_at')
+            .eq('id', 1)
+            .maybeSingle(),
+        ]);
+        if (backupsRes.error) {
+          res.status(400).json({ error: backupsRes.error.message });
+          return;
+        }
+        res.json({
+          data: {
+            backups: backupsRes.data || [],
+            schedule: schedRes.data || demoBackupSchedule,
+            r2Configured,
+            encryptionEnabled,
+          },
+        });
+        return;
+      }
+
+      res.json({
+        data: {
+          backups: demoBackupsStore,
+          schedule: demoBackupSchedule,
+          r2Configured,
+          encryptionEnabled,
+        },
+      });
+    })
+  );
+
+  app.post(
+    '/api/admin/backup/create',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      const auth = authorizeAdminOrCronSecret(req, identity);
+      if (!auth.authorized) {
+        res.status(403).json({ error: 'Hanya Super Admin atau Cron Secret valid yang dapat membuat backup.' });
+        return;
+      }
+
+      const backupId = crypto.randomUUID();
+      const dateFolder = getTodayWIBIso();
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const encryptionEnabled = Boolean(getBackupEncryptionKeyBuffer());
+      const useR2 = isR2Configured();
+      const adminClient = !auth.isDemo ? createServerAdminClient() : null;
+
+      let retentionDays = demoBackupSchedule.retention_days || 30;
+      if (adminClient) {
+        const { data: schedRow } = await adminClient
+          .from('backup_schedules')
+          .select('retention_days')
+          .eq('id', 1)
+          .maybeSingle();
+        if (schedRow?.retention_days) {
+          retentionDays = Number(schedRow.retention_days);
+        }
+      }
+
+      const combinedHash = crypto.createHash('sha256');
+      const tableArtifacts: BackupTableArtifact[] = [];
+      let totalSizeBytes = 0;
+
+      for (const spec of BACKUP_TABLE_SPECS) {
+        let rows: Array<Record<string, unknown>> = spec.demoRows;
+        if (adminClient) {
+          const { data: dbRows, error } = await adminClient
+            .from(spec.name)
+            .select('*')
+            .limit(10000);
+          if (!error && Array.isArray(dbRows)) {
+            rows = dbRows as Array<Record<string, unknown>>;
+          } else {
+            rows = [];
+          }
+        }
+
+        const plainCsv = rowsToCsvBuffer(rows, spec.columns);
+        const { buffer: finalBuffer, encrypted } = encryptBackupBufferIfConfigured(plainCsv);
+        combinedHash.update(spec.name);
+        combinedHash.update(finalBuffer);
+
+        const ext = encrypted ? 'csv.enc' : 'csv';
+        const filename = `${spec.name}.${ext}`;
+        const objectKey = `backups/${dateFolder}/${backupId}/${filename}`;
+        const contentType = encrypted ? 'application/octet-stream' : 'text/csv; charset=utf-8';
+
+        if (useR2) {
+          await putObjectBuffer({
+            objectKey,
+            body: finalBuffer,
+            contentType,
+          });
+        } else {
+          localBackupObjectStore.set(objectKey, {
+            buffer: finalBuffer,
+            contentType,
+            filename,
+            createdAt: Date.now(),
+          });
+          if (localBackupObjectStore.size > 400) {
+            const oldest = localBackupObjectStore.keys().next().value;
+            if (oldest) localBackupObjectStore.delete(oldest);
+          }
+        }
+
+        totalSizeBytes += finalBuffer.byteLength;
+        tableArtifacts.push({
+          table: spec.name,
+          row_count: rows.length,
+          object_key: objectKey,
+          filename,
+          size_bytes: finalBuffer.byteLength,
+          encrypted,
+        });
+      }
+
+      const checksum = combinedHash.digest('hex');
+      const expiresAtIso = new Date(
+        now.getTime() + retentionDays * 24 * 60 * 60 * 1000
+      ).toISOString();
+      const folderLabel = `backups/${dateFolder}/${backupId} (${tableArtifacts.length} file CSV${encryptionEnabled ? ' terenkripsi AES-256-GCM' : ''})`;
+      const storageMode: 'r2' | 'preview_local' = useR2 ? 'r2' : 'preview_local';
+
+      if (adminClient) {
+        const { data: inserted, error: insErr } = await adminClient
+          .from('backups')
+          .insert({
+            id: backupId,
+            filename: folderLabel,
+            size_bytes: totalSizeBytes,
+            tables: tableArtifacts,
+            checksum,
+            encrypted: encryptionEnabled,
+            storage_mode: storageMode,
+            created_by: auth.actorId,
+            expires_at: expiresAtIso,
+          })
+          .select()
+          .single();
+        if (insErr || !inserted) {
+          res.status(400).json({ error: insErr?.message || 'Gagal mencatat metadata backup.' });
+          return;
+        }
+        await Promise.all([
+          adminClient
+            .from('backup_schedules')
+            .update({ last_run_at: nowIso, updated_at: nowIso })
+            .eq('id', 1),
+          adminClient.from('audit_logs').insert({
+            actor_id: auth.actorId,
+            action: 'CREATE_BACKUP',
+            entity: 'backups',
+            entity_id: backupId,
+            payload: {
+              tables_count: tableArtifacts.length,
+              size_bytes: totalSizeBytes,
+              encrypted: encryptionEnabled,
+              storage_mode: storageMode,
+            },
+          }),
+        ]);
+        res.status(201).json({ data: inserted });
+        return;
+      }
+
+      const demoBackup: BackupRecord = {
+        id: backupId,
+        filename: folderLabel,
+        size_bytes: totalSizeBytes,
+        tables: tableArtifacts,
+        checksum,
+        encrypted: encryptionEnabled,
+        storage_mode: storageMode,
+        created_by: auth.actorId,
+        created_at: nowIso,
+        expires_at: expiresAtIso,
+      };
+      demoBackupsStore.unshift(demoBackup);
+      demoBackupSchedule = {
+        ...demoBackupSchedule,
+        last_run_at: nowIso,
+        updated_at: nowIso,
+      };
+      res.status(201).json({ data: demoBackup });
+    })
+  );
+
+  app.get(
+    '/api/admin/backup/:id/files/:table/download-url',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang berwenang mengunduh file backup.' });
+        return;
+      }
+      const { id, table } = req.params;
+      let backup: BackupRecord | null = null;
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data } = await adminClient
+          .from('backups')
+          .select('*')
+          .eq('id', id)
+          .maybeSingle();
+        if (data) backup = data as BackupRecord;
+      } else {
+        backup = demoBackupsStore.find((b) => b.id === id) || null;
+      }
+
+      if (!backup) {
+        res.status(404).json({ error: 'Snapshot backup tidak ditemukan.' });
+        return;
+      }
+      const artifact = (backup.tables || []).find((t) => t.table === table);
+      if (!artifact) {
+        res.status(404).json({ error: `Tabel '${table}' tidak ada di dalam backup ini.` });
+        return;
+      }
+
+      const signed = await createPresignedGetUrl(artifact.object_key);
+      res.json({
+        data: {
+          downloadUrl: signed.viewUrl,
+          filename: artifact.filename,
+          encrypted: artifact.encrypted,
+          mode: signed.mode,
+        },
+      });
+    })
+  );
+
+  app.post(
+    '/api/admin/backup/cleanup',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      const auth = authorizeAdminOrCronSecret(req, identity);
+      if (!auth.authorized) {
+        res.status(403).json({ error: 'Hanya Super Admin atau Cron Secret valid yang dapat membersihkan backup kedaluwarsa.' });
+        return;
+      }
+      const nowIso = new Date().toISOString();
+
+      if (!auth.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data: expired } = await adminClient
+          .from('backups')
+          .select('id, tables')
+          .lt('expires_at', nowIso);
+
+        let deletedObjects = 0;
+        for (const b of expired || []) {
+          const artifacts = (b.tables as BackupTableArtifact[] | null) || [];
+          for (const art of artifacts) {
+            localBackupObjectStore.delete(art.object_key);
+            if (isR2Configured()) {
+              try {
+                await deleteObjectKey(art.object_key);
+              } catch {
+                // Ignore missing R2 objects during cleanup
+              }
+            }
+            deletedObjects += 1;
+          }
+        }
+        const expiredIds = (expired || []).map((b) => b.id);
+        if (expiredIds.length > 0) {
+          await adminClient.from('backups').delete().in('id', expiredIds);
+        }
+        res.json({
+          data: {
+            deleted_backups: expiredIds.length,
+            deleted_objects: deletedObjects,
+          },
+        });
+        return;
+      }
+
+      const nowMs = Date.now();
+      let deletedBackups = 0;
+      let deletedObjects = 0;
+      for (let i = demoBackupsStore.length - 1; i >= 0; i -= 1) {
+        if (new Date(demoBackupsStore[i].expires_at).getTime() < nowMs) {
+          for (const art of demoBackupsStore[i].tables) {
+            localBackupObjectStore.delete(art.object_key);
+            deletedObjects += 1;
+          }
+          demoBackupsStore.splice(i, 1);
+          deletedBackups += 1;
+        }
+      }
+      res.json({
+        data: {
+          deleted_backups: deletedBackups,
+          deleted_objects: deletedObjects,
+        },
+      });
+    })
+  );
+
+  app.put(
+    '/api/admin/backup/schedule',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang berwenang mengatur jadwal backup.' });
+        return;
+      }
+      const parsed = z
+        .object({
+          is_enabled: z.boolean(),
+          cron_expression: z.string().trim().min(5).max(80),
+          retention_days: z.number().int().min(1).max(365),
+        })
+        .safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Konfigurasi jadwal backup tidak valid.' });
+        return;
+      }
+      const nowIso = new Date().toISOString();
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('backup_schedules')
+          .upsert({
+            id: 1,
+            is_enabled: parsed.data.is_enabled,
+            cron_expression: parsed.data.cron_expression,
+            retention_days: parsed.data.retention_days,
+            updated_at: nowIso,
+          })
+          .select()
+          .single();
+        if (error || !data) {
+          res.status(400).json({ error: error?.message || 'Gagal menyimpan jadwal backup.' });
+          return;
+        }
+        res.json({ data });
+        return;
+      }
+
+      demoBackupSchedule = {
+        ...demoBackupSchedule,
+        is_enabled: parsed.data.is_enabled,
+        cron_expression: parsed.data.cron_expression,
+        retention_days: parsed.data.retention_days,
+        updated_at: nowIso,
+      };
+      res.json({ data: demoBackupSchedule });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 5B — Observability Dashboard & Telemetry
+  // ==========================================================================
+  app.post(
+    '/api/telemetry/client-error',
+    asyncHandler(async (req: Request, res: Response) => {
+      const ip = getClientIp(req) || 'unknown';
+      if (!checkSlidingRateLimit(`client_err:${ip}`, 20, 60_000)) {
+        res.status(429).json({ error: 'Rate limit laporan error klien terlampaui.' });
+        return;
+      }
+      const parsed = z
+        .object({
+          message: z.string().trim().min(1).max(400),
+          route: z.string().trim().max(200).optional(),
+        })
+        .safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload error klien tidak valid.' });
+        return;
+      }
+      const identity = await resolveRequestIdentity(req);
+      clientErrorEvents.push({
+        ts: Date.now(),
+        message: parsed.data.message,
+        route: parsed.data.route,
+        role: identity?.role,
+      });
+      if (clientErrorEvents.length > 500) {
+        clientErrorEvents.splice(0, clientErrorEvents.length - 500);
+      }
+
+      if (identity && !identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (adminClient) {
+          await adminClient.from('audit_logs').insert({
+            actor_id: identity.userId,
+            action: 'CLIENT_ERROR',
+            entity: 'client_error',
+            entity_id: null,
+            payload: {
+              message: parsed.data.message,
+              route: parsed.data.route || null,
+            },
+          });
+        }
+      }
+      res.status(201).json({ data: { recorded: true } });
+    })
+  );
+
+  app.get(
+    '/api/admin/observability',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(403).json({ error: 'Hanya Super Admin yang berwenang melihat dashboard observability.' });
+        return;
+      }
+
+      const now = Date.now();
+      const cutoff24h = now - 24 * 60 * 60 * 1000;
+      const endpointAggMap = new Map<
+        string,
+        { endpoint: string; count: number; errorCount: number; totalLatencyMs: number }
+      >();
+
+      for (const ev of endpointTrafficEvents) {
+        if (ev.ts < cutoff24h) continue;
+        const curr = endpointAggMap.get(ev.endpoint) || {
+          endpoint: ev.endpoint,
+          count: 0,
+          errorCount: 0,
+          totalLatencyMs: 0,
+        };
+        curr.count += 1;
+        if (ev.statusCode >= 500) curr.errorCount += 1;
+        curr.totalLatencyMs += ev.durationMs;
+        endpointAggMap.set(ev.endpoint, curr);
+      }
+
+      // Include persisted /api/v1 logs in live mode
+      let dbStartedAt: string | null = null;
+      let supabaseDatabaseBytes: number | null = null;
+      let aiUsageRows: Array<{
+        usage_date: string;
+        feature: string;
+        request_count: number;
+        fallback_count: number;
+      }> = Array.from(demoAiUsageMap.values());
+      const clientErrorsByDay = new Map<string, number>();
+      for (const ce of clientErrorEvents) {
+        const day = new Date(ce.ts).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+        clientErrorsByDay.set(day, (clientErrorsByDay.get(day) || 0) + 1);
+      }
+
+      if (!identity.isDemo) {
+        const adminClient = createServerAdminClient();
+        if (adminClient) {
+          const since24hIso = new Date(cutoff24h).toISOString();
+          const since7dIso = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
+          const [v1LogsRes, dbSizeRes, metaRes, aiRes, clientErrRes] = await Promise.all([
+            adminClient
+              .from('api_requests_log')
+              .select('endpoint, status_code, duration_ms, created_at')
+              .gte('created_at', since24hIso)
+              .limit(1000),
+            adminClient.rpc('get_database_size_bytes'),
+            adminClient
+              .from('app_runtime_meta')
+              .select('started_at')
+              .eq('id', 1)
+              .maybeSingle(),
+            adminClient
+              .from('ai_usage_log')
+              .select('usage_date, feature, request_count, fallback_count')
+              .gte('usage_date', getTodayWIBIso())
+              .limit(20),
+            adminClient
+              .from('audit_logs')
+              .select('created_at')
+              .eq('entity', 'client_error')
+              .gte('created_at', since7dIso)
+              .limit(500),
+          ]);
+
+          for (const row of v1LogsRes.data || []) {
+            const ep = String(row.endpoint || '/api/v1');
+            const curr = endpointAggMap.get(ep) || {
+              endpoint: ep,
+              count: 0,
+              errorCount: 0,
+              totalLatencyMs: 0,
+            };
+            curr.count += 1;
+            if (Number(row.status_code || 0) >= 500) curr.errorCount += 1;
+            curr.totalLatencyMs += Number(row.duration_ms || 0);
+            endpointAggMap.set(ep, curr);
+          }
+
+          if (!dbSizeRes.error && typeof dbSizeRes.data === 'number') {
+            supabaseDatabaseBytes = dbSizeRes.data;
+          }
+          if (metaRes.data?.started_at) {
+            dbStartedAt = String(metaRes.data.started_at);
+          }
+          if (aiRes.data && aiRes.data.length > 0) {
+            aiUsageRows = aiRes.data as typeof aiUsageRows;
+          }
+          for (const row of clientErrRes.data || []) {
+            const day = new Date(String(row.created_at)).toLocaleDateString('en-CA', {
+              timeZone: 'Asia/Jakarta',
+            });
+            clientErrorsByDay.set(day, (clientErrorsByDay.get(day) || 0) + 1);
+          }
+        }
+      } else {
+        // Estimate demo dataset footprint cleanly
+        supabaseDatabaseBytes = Buffer.byteLength(
+          JSON.stringify({
+            INITIAL_PROFILES,
+            INITIAL_STUDENTS,
+            INITIAL_INVOICES,
+            INITIAL_ATTENDANCES,
+            INITIAL_TICKETS,
+          }),
+          'utf8'
+        );
+      }
+
+      const requestsByEndpoint = Array.from(endpointAggMap.values())
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10)
+        .map((item) => ({
+          endpoint: item.endpoint,
+          count: item.count,
+          errorCount: item.errorCount,
+          avgLatencyMs: item.count > 0 ? Math.round(item.totalLatencyMs / item.count) : 0,
         }));
 
-      res.json({ data: { students, invoices, tickets, books } });
+      const serverErrorsByDay = new Map<string, number>();
+      for (const ts of serverErrorTimestamps) {
+        const day = new Date(ts).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+        serverErrorsByDay.set(day, (serverErrorsByDay.get(day) || 0) + 1);
+      }
+
+      const errorRateSeries: Array<{
+        date: string;
+        label: string;
+        serverErrors: number;
+        clientErrors: number;
+      }> = [];
+      for (let i = 6; i >= 0; i -= 1) {
+        const d = new Date(now - i * 24 * 60 * 60 * 1000);
+        const iso = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+        const label = iso.slice(5); // MM-DD
+        errorRateSeries.push({
+          date: iso,
+          label,
+          serverErrors: serverErrorsByDay.get(iso) || 0,
+          clientErrors: clientErrorsByDay.get(iso) || 0,
+        });
+      }
+
+      const r2Summary = await getR2UsageSummary();
+      let localBackupBytes = 0;
+      for (const entry of localBackupObjectStore.values()) {
+        localBackupBytes += entry.buffer.byteLength;
+      }
+
+      const todayWib = getTodayWIBIso();
+      let activeTeacherQuotaUsed = 0;
+      for (const [k, v] of aiQuestionQuotaMap.entries()) {
+        if (k.endsWith(`:${todayWib}`)) activeTeacherQuotaUsed += v;
+      }
+
+      const todayFeatureRows = aiUsageRows.filter((r) => r.usage_date === todayWib);
+      const totalAiRequestsToday = todayFeatureRows.reduce(
+        (acc, r) => acc + Number(r.request_count || 0),
+        0
+      );
+      const totalAiFallbackToday = todayFeatureRows.reduce(
+        (acc, r) => acc + Number(r.fallback_count || 0),
+        0
+      );
+
+      res.json({
+        data: {
+          health: {
+            status: 'ok',
+            dateWib: todayWib,
+            supabaseConfigured: isServerSupabaseConfigured(),
+            geminiConfigured: Boolean(
+              process.env.GEMINI_API_KEY &&
+                process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
+            ),
+            r2Configured: r2Summary.configured,
+            backupEncryptionConfigured: Boolean(getBackupEncryptionKeyBuffer()),
+          },
+          uptime: {
+            uptimeSeconds: Math.floor(process.uptime()),
+            processStartedAt: SERVER_PROCESS_STARTED_AT,
+            dbStartedAt,
+          },
+          requestsByEndpoint,
+          errorRateSeries,
+          storage: {
+            supabaseDatabaseBytes,
+            r2: {
+              ...r2Summary,
+              localPreviewBackupBytes: localBackupBytes,
+              localPreviewBackupObjects: localBackupObjectStore.size,
+            },
+          },
+          geminiQuota: {
+            dateWib: todayWib,
+            perTeacherDailyLimit: 3,
+            activeTeacherQuestionRequestsToday: activeTeacherQuotaUsed,
+            totalRequestsToday: totalAiRequestsToday,
+            totalFallbacksToday: totalAiFallbackToday,
+            byFeature: todayFeatureRows,
+          },
+        },
+      });
     })
   );
 
@@ -6370,6 +9943,7 @@ export function createApiApp() {
   // Global Express Error Handler
   app.use(
     (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+      serverErrorTimestamps.push(Date.now());
       console.error('[EduCore API Error]', err);
       const message =
         err instanceof Error

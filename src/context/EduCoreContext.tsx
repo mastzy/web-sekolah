@@ -33,6 +33,7 @@ import {
   INITIAL_TICKETS,
 } from '../lib/demoData';
 import { createBrowserClient, isSupabaseConfigured } from '../lib/supabase/client';
+import { getTodayWIBIso } from '../lib/datetime';
 import { useToast } from './ToastContext';
 import type {
   AcademicEvent,
@@ -3476,7 +3477,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         id: makeUuid(),
         book_id: input.book_id,
         student_id: input.student_id,
-        borrowed_at: input.borrowed_at || new Date().toISOString().slice(0, 10),
+        borrowed_at: input.borrowed_at || getTodayWIBIso(),
         due_at: input.due_at,
         returned_at: null,
         fine_amount: 0,
@@ -3504,7 +3505,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
       if (!session) throw new Error('Sesi tidak ditemukan.');
       const targetLoan = libraryLoans.find((l) => l.id === loanId);
       if (!targetLoan) throw new Error('Data peminjaman tidak ditemukan.');
-      const retDate = returnedAt || new Date().toISOString().slice(0, 10);
+      const retDate = returnedAt || getTodayWIBIso();
 
       if (!session.isDemo) {
         const resp = await fetch(`/api/library/loans/${encodeURIComponent(loanId)}/return`, {
@@ -4131,7 +4132,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
   const checkInTeacher = useCallback(
     async (note?: string): Promise<TeacherAttendance> => {
       if (!session) throw new Error('Sesi tidak ditemukan.');
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getTodayWIBIso();
       if (teacherAttendances.some((a) => a.teacher_id === session.id && a.date === today && a.check_in)) {
         throw new Error('Anda sudah melakukan Check-In hari ini.');
       }
@@ -4172,7 +4173,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
 
   const checkOutTeacher = useCallback(async (): Promise<TeacherAttendance> => {
     if (!session) throw new Error('Sesi tidak ditemukan.');
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getTodayWIBIso();
     const existing = teacherAttendances.find(
       (a) => a.teacher_id === session.id && a.date === today
     );

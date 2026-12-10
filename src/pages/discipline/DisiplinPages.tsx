@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
-import { Button, Card, CardBody, CardHeader, Input, Select, Modal, Badge, Tabs, PageHeader, PageBody } from '../../components/ui';
-import { Flag, Plus, Printer, Award, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { Button, Card, CardBody, CardHeader, Input, Select, Modal, Badge, PageHeader, PageBody } from '../../components/ui';
+import { EmptyState } from '../../components/UiStates';
+import { Flag, Plus, Printer } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
-import type { StudentRecord, StudentRecordType, Student } from '../../types/educore';
+import { formatDateWIB, getErrorMessage, getTodayWIBIso } from '../../lib/datetime';
+import type { StudentRecordType, Student } from '../../types/educore';
 
 export function DisiplinPage() {
-  const { session, studentRecords, students, profiles, classes, createStudentRecord } = useEduCore();
+  const { session, studentRecords, students, profiles, classes, createStudentRecord, notify } = useEduCore();
   const [selectedClassId, setSelectedClassId] = useState('ALL');
-  const [activeTab, setActiveTab] = useState<'semua' | 'pelanggaran' | 'prestasi'>('semua');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [studentId, setStudentId] = useState('');
@@ -16,7 +17,7 @@ export function DisiplinPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [points, setPoints] = useState(10);
-  const [occurredAt, setOccurredAt] = useState(new Date().toISOString().split('T')[0]);
+  const [occurredAt, setOccurredAt] = useState(() => getTodayWIBIso());
   const [submitting, setSubmitting] = useState(false);
 
   const navigate = useNavigate();
@@ -32,17 +33,18 @@ export function DisiplinPage() {
       await createStudentRecord({
         student_id: studentId,
         record_type: recordType,
-        title,
-        description,
+        title: title.trim(),
+        description: description.trim(),
         points: Number(points),
-        occurred_at: new Date(occurredAt).toISOString(),
+        occurred_at: occurredAt.slice(0, 10),
       });
       setModalOpen(false);
       setTitle('');
       setDescription('');
       setPoints(10);
-    } catch (err: any) {
-      alert(err.message || 'Gagal menyimpan catatan.');
+      setOccurredAt(getTodayWIBIso());
+    } catch (err: unknown) {
+      notify(getErrorMessage(err, 'Gagal menyimpan catatan.'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -83,56 +85,66 @@ export function DisiplinPage() {
           }
         />
         <CardBody className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500">
-                <tr>
-                  <th className="px-4 py-3">Nama Siswa & NISN</th>
-                  <th className="px-4 py-3">Kelas</th>
-                  <th className="px-4 py-3 text-center">Total Poin Pelanggaran</th>
-                  <th className="px-4 py-3">Status Pembinaan</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-subtle">
-                {filteredStudents.map((stu: Student) => {
-                  const profile = useEduCore().profiles.find((p) => p.id === stu.profile_id);
-                  const studentName = profile ? profile.full_name : 'Siswa #';
-                  const studentNisn = profile?.nisn || '-';
-                  const recs = studentRecords.filter((r) => r.student_id === stu.id);
-                  const totalPoints = recs.filter((r) => r.record_type === 'pelanggaran').reduce((sum, r) => sum + r.points, 0);
-                  const cls = classes.find((c) => c.id === stu.class_id);
+          {filteredStudents.length === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                icon={Flag}
+                title="Belum ada siswa pada filter kelas ini"
+                description="Pilih kelas lain atau tambahkan data siswa melalui menu Master Data."
+              />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500">
+                  <tr>
+                    <th className="px-4 py-3">Nama Siswa & NISN</th>
+                    <th className="px-4 py-3">Kelas</th>
+                    <th className="px-4 py-3 text-center">Total Poin Pelanggaran</th>
+                    <th className="px-4 py-3">Status Pembinaan</th>
+                    <th className="px-4 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {filteredStudents.map((stu: Student) => {
+                    const profile = profiles.find((p) => p.id === stu.profile_id);
+                    const studentName = profile ? profile.full_name : 'Siswa #';
+                    const studentNisn = profile?.nisn || '-';
+                    const recs = studentRecords.filter((r) => r.student_id === stu.id);
+                    const totalPoints = recs.filter((r) => r.record_type === 'pelanggaran').reduce((sum, r) => sum + r.points, 0);
+                    const cls = classes.find((c) => c.id === stu.class_id);
 
-                  const tierVariant = totalPoints <= 25 ? 'success' : totalPoints <= 50 ? 'warning' : 'danger';
-                  const tierLabel = totalPoints <= 25 ? 'Aman' : totalPoints <= 50 ? 'Peringatan BK' : 'Panggilan Orang Tua';
+                    const tierVariant = totalPoints <= 25 ? 'success' : totalPoints <= 50 ? 'warning' : 'danger';
+                    const tierLabel = totalPoints <= 25 ? 'Aman' : totalPoints <= 50 ? 'Peringatan BK' : 'Panggilan Orang Tua';
 
-                  return (
-                    <tr key={stu.id} className="hover:bg-surface-muted/40">
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-neutral-900 dark:text-neutral-100">{studentName}</div>
-                        <div className="font-mono text-[11px] text-neutral-500">{studentNisn}</div>
-                      </td>
-                      <td className="px-4 py-3 text-neutral-700 dark:text-neutral-300">{cls?.name || '-'}</td>
-                      <td className="px-4 py-3 text-center font-mono font-bold text-base">{totalPoints}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant={tierVariant}>{tierLabel}</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          iconLeft={<Printer className="h-3.5 w-3.5" />}
-                          onClick={() => navigate(`/dashboard/${session?.role === 'super_admin' ? 'admin' : 'bk'}/disiplin/${stu.id}/print`)}
-                        >
-                          Cetak Rapor Disiplin
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                    return (
+                      <tr key={stu.id} className="hover:bg-surface-muted/40">
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-neutral-900 dark:text-neutral-100">{studentName}</div>
+                          <div className="font-mono text-[11px] text-neutral-500">{studentNisn}</div>
+                        </td>
+                        <td className="px-4 py-3 text-neutral-700 dark:text-neutral-300">{cls?.name || '-'}</td>
+                        <td className="px-4 py-3 text-center font-mono font-bold text-base">{totalPoints}</td>
+                        <td className="px-4 py-3">
+                          <Badge variant={tierVariant}>{tierLabel}</Badge>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            iconLeft={<Printer className="h-3.5 w-3.5" />}
+                            onClick={() => navigate(`/dashboard/${session?.role === 'super_admin' ? 'admin' : 'bk'}/disiplin/${stu.id}/print`)}
+                          >
+                            Cetak Rapor Disiplin
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardBody>
       </Card>
 
@@ -207,7 +219,7 @@ export function DisiplinPrintPage() {
           <tbody className="divide-y divide-neutral-200">
             {recs.map((r) => (
               <tr key={r.id}>
-                <td className="p-2.5 font-mono">{new Date(r.occurred_at).toLocaleDateString('id-ID')}</td>
+                <td className="p-2.5 font-mono">{formatDateWIB(r.occurred_at)}</td>
                 <td className="p-2.5 uppercase font-medium">{r.record_type}</td>
                 <td className="p-2.5">
                   <div className="font-semibold">{r.title}</div>

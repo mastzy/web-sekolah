@@ -406,6 +406,7 @@ export interface SchoolSettings {
   logo_key: string | null;
   motto: string | null;
   active_academic_year: string | null;
+  developers_portal_published?: boolean;
   updated_at: string;
 }
 
@@ -426,4 +427,139 @@ export interface TeacherAttendance {
   note: string | null;
 }
 
+// ============================================================================
+// Phase 9 — Search 2.0 & Developer API Types
+// ============================================================================
+export const SEARCH_ENTITY_TYPES = [
+  'siswa',
+  'guru',
+  'berita',
+  'materi',
+  'buku',
+  'aset',
+  'tiket',
+  'tagihan',
+] as const;
+export type SearchEntityType = (typeof SEARCH_ENTITY_TYPES)[number];
 
+export interface GlobalSearchResultItem {
+  id: string;
+  rank: number;
+  type: SearchEntityType;
+  title: string;
+  subtitle: string;
+  url: string;
+  icon: string;
+}
+
+export interface GlobalSearchResponseData {
+  query: string;
+  type: SearchEntityType | 'all';
+  page: number;
+  limit: number;
+  total: number;
+  countsByType: Record<SearchEntityType, number>;
+  semanticEnabled: boolean;
+  fallbackUsed: boolean;
+  items: GlobalSearchResultItem[];
+}
+
+export const API_SCOPES = [
+  'read:students',
+  'read:classes',
+  'read:invoices',
+  'read:attendance',
+  'read:tickets',
+] as const;
+export type ApiScope = (typeof API_SCOPES)[number];
+
+export interface ApiKeyRecord {
+  id: string;
+  name: string;
+  key_prefix: string;
+  scopes: ApiScope[];
+  rate_limit_per_hour: number;
+  is_active: boolean;
+  last_used_at: string | null;
+  expires_at: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface ApiRequestLogRecord {
+  id: number;
+  api_key_id: string | null;
+  endpoint: string;
+  method: string;
+  status_code: number;
+  duration_ms: number;
+  ip: string | null;
+  created_at: string;
+}
+
+// ============================================================================
+// Phase 9 Part 2 — Webhooks, Backups & Observability Types
+// ============================================================================
+export const WEBHOOK_EVENTS = [
+  'invoice.paid',
+  'student.created',
+  'ticket.created',
+  'ppdb.accepted',
+  'result.published',
+] as const;
+export type WebhookEventType = (typeof WEBHOOK_EVENTS)[number];
+
+export interface WebhookRecord {
+  id: string;
+  name: string;
+  url: string;
+  secret_masked: string;
+  events: WebhookEventType[];
+  is_active: boolean;
+  created_by: string;
+  created_at: string;
+}
+
+export interface WebhookDeliveryRecord {
+  id: number;
+  webhook_id: string;
+  event: string;
+  payload: Record<string, unknown>;
+  delivery_status: 'pending' | 'delivered' | 'failed';
+  status_code: number | null;
+  response_body: string | null;
+  attempts: number;
+  delivered_at: string | null;
+  created_at: string;
+}
+
+export interface BackupTableArtifact {
+  table: string;
+  row_count: number;
+  object_key: string;
+  filename: string;
+  size_bytes: number;
+  encrypted: boolean;
+}
+
+export interface BackupRecord {
+  id: string;
+  filename: string;
+  size_bytes: number;
+  tables: BackupTableArtifact[];
+  checksum: string;
+  encrypted: boolean;
+  storage_mode: 'r2' | 'preview_local';
+  created_by: string | null;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface BackupScheduleRecord {
+  id: number;
+  is_enabled: boolean;
+  cron_expression: string;
+  retention_days: number;
+  last_run_at: string | null;
+  updated_at: string;
+}

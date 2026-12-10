@@ -1,20 +1,23 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
-import { Button, Card, CardBody, CardHeader, Input, Select, Modal, Badge, PageHeader, PageBody } from '../../components/ui';
-import { CalendarDays, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { AcademicEvent, AcademicEventType, UserRole } from '../../types/educore';
+import { Button, Card, CardBody, CardHeader, Input, Select, Modal, ConfirmDialog, Badge, PageHeader, PageBody } from '../../components/ui';
+import { Plus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { formatDateWIB, getErrorMessage, getTodayWIBIso } from '../../lib/datetime';
+import type { AcademicEvent, AcademicEventType } from '../../types/educore';
 
 export function KalenderPage() {
-  const { session, academicEvents, createAcademicEvent, updateAcademicEvent, deleteAcademicEvent } = useEduCore();
+  const { session, academicEvents, createAcademicEvent, updateAcademicEvent, deleteAcademicEvent, notify } = useEduCore();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [modalOpen, setModalOpen] = useState(false);
   const [editEvent, setEditEvent] = useState<AcademicEvent | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [eventType, setEventType] = useState<AcademicEventType>('kegiatan');
-  const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
-  const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState(() => getTodayWIBIso());
+  const [endDate, setEndDate] = useState(() => getTodayWIBIso());
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AcademicEvent | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const isAdmin = session?.role === 'super_admin' || session?.role === 'kepala_sekolah';
 
@@ -32,20 +35,24 @@ export function KalenderPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+    if (endDate < startDate) {
+      notify('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.', 'error');
+      return;
+    }
     setSubmitting(true);
     try {
       if (editEvent) {
         await updateAcademicEvent(editEvent.id, {
-          title,
-          description,
+          title: title.trim(),
+          description: description.trim(),
           event_type: eventType,
           start_date: startDate,
           end_date: endDate,
         });
       } else {
         await createAcademicEvent({
-          title,
-          description,
+          title: title.trim(),
+          description: description.trim(),
           event_type: eventType,
           start_date: startDate,
           end_date: endDate,
@@ -56,10 +63,23 @@ export function KalenderPage() {
       setEditEvent(null);
       setTitle('');
       setDescription('');
-    } catch (err: any) {
-      alert(err.message || 'Gagal menyimpan agenda.');
+    } catch (err: unknown) {
+      notify(getErrorMessage(err, 'Gagal menyimpan agenda.'), 'error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteAcademicEvent(deleteTarget.id);
+      setDeleteTarget(null);
+    } catch (err: unknown) {
+      notify(getErrorMessage(err, 'Gagal menghapus agenda.'), 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -70,7 +90,7 @@ export function KalenderPage() {
         description="Jadwal kegiatan sekolah, ujian semester, hari libur nasional, dan agenda penting."
         actions={
           isAdmin ? (
-            <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => { setEditEvent(null); setTitle(''); setDescription(''); setModalOpen(true); }}>
+            <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => { setEditEvent(null); setTitle(''); setDescription(''); setStartDate(getTodayWIBIso()); setEndDate(getTodayWIBIso()); setModalOpen(true); }}>
               Tambah Agenda Kalender
             </Button>
           ) : null
@@ -139,7 +159,7 @@ export function KalenderPage() {
                   <Badge variant={ev.event_type === 'libur' ? 'danger' : ev.event_type === 'ujian' ? 'warning' : 'primary'}>
                     {ev.event_type.toUpperCase()}
                   </Badge>
-                  <span className="text-[11px] font-mono text-neutral-500">{new Date(ev.start_date).toLocaleDateString('id-ID')}</span>
+                  <span className="text-[11px] font-mono text-neutral-500">{formatDateWIB(ev.start_date)}</span>
                 </div>
                 <h4 className="font-semibold text-sm text-neutral-900 dark:text-neutral-100">{ev.title}</h4>
                 <p className="text-xs text-neutral-500 leading-relaxed">{ev.description || 'Tidak ada deskripsi.'}</p>
@@ -148,7 +168,7 @@ export function KalenderPage() {
                     <Button size="sm" variant="ghost" onClick={() => { setEditEvent(ev); setTitle(ev.title); setDescription(ev.description || ''); setEventType(ev.event_type); setStartDate(ev.start_date); setEndDate(ev.end_date); setModalOpen(true); }}>
                       Edit
                     </Button>
-                    <Button size="sm" variant="ghost" className="text-danger-600" onClick={async () => { if (confirm('Hapus agenda ini?')) await deleteAcademicEvent(ev.id); }}>
+                    <Button size="sm" variant="ghost" className="text-danger-600" onClick={() => setDeleteTarget(ev)}>
                       Hapus
                     </Button>
                   </div>
@@ -179,6 +199,21 @@ export function KalenderPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        loading={deleting}
+        title="Hapus Agenda Kalender"
+        message={
+          <>
+            Apakah Anda yakin ingin menghapus agenda{' '}
+            <strong className="text-neutral-900 dark:text-neutral-100">{deleteTarget?.title}</strong>?
+          </>
+        }
+        confirmText="Ya, Hapus"
+      />
     </PageBody>
   );
 }

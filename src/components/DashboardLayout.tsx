@@ -14,7 +14,9 @@ import {
   FileSpreadsheet,
   Flag,
   GraduationCap,
+  HardDriveDownload,
   Home,
+  KeyRound,
   Library,
   LogOut,
   Megaphone,
@@ -31,6 +33,7 @@ import {
   User,
   UserCheck,
   Wallet,
+  Webhook,
   Wrench,
   X,
 } from 'lucide-react';
@@ -71,6 +74,10 @@ const ICON_MAP: Record<NavIconName, React.ComponentType<{ className?: string }>>
   UserCheck,
   FileSpreadsheet,
   Flag,
+  KeyRound,
+  Webhook,
+  HardDriveDownload,
+  Activity,
 };
 
 interface DashboardLayoutProps {

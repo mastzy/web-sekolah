@@ -37,6 +37,12 @@ import { KepsekBriefingPrintPage, KepsekDashboardPage } from './pages/kepsek/Kep
 import { AdminJadwalPage, GuruJadwalPage, ReadOnlyJadwalPage } from './pages/schedule/JadwalPages';
 import { GuruMateriPage, GuruTugasPage, StudentMateriPage } from './pages/materials/MateriPages';
 import { AllPengumumanPage, ManagePengumumanPage } from './pages/announcements/PengumumanPages';
+import { SearchPage } from './pages/search/SearchPage';
+import { AdminApiKeysPage } from './pages/admin/AdminApiKeysPage';
+import { AdminWebhooksPage } from './pages/admin/AdminWebhooksPage';
+import { AdminBackupPage } from './pages/admin/AdminBackupPage';
+import { AdminHealthPage } from './pages/admin/AdminHealthPage';
+import { DevelopersPage } from './pages/DevelopersPage';
 
 function RoleGuard({ children }: { children: React.ReactNode }) {
   const { session, authReady } = useEduCore();
@@ -86,6 +92,15 @@ export default function App() {
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/status" element={<StatusPage />} />
                 <Route path="/verify/:receipt_code" element={<PublicVerifyPage />} />
+                <Route path="/developers" element={<DevelopersPage />} />
+                <Route
+                  path="/search"
+                  element={
+                    <RoleGuard>
+                      <SearchPage />
+                    </RoleGuard>
+                  }
+                />
                 <Route
                   path="/pengumuman"
                   element={
@@ -111,6 +126,10 @@ export default function App() {
                 <Route path="/dashboard/admin/aset" element={<RoleGuard><AdminAsetPage /></RoleGuard>} />
                 <Route path="/dashboard/admin/laporan" element={<RoleGuard><LaporanTerpaduPage /></RoleGuard>} />
                 <Route path="/dashboard/admin/pengumuman" element={<RoleGuard><ManagePengumumanPage /></RoleGuard>} />
+                <Route path="/dashboard/admin/api-keys" element={<RoleGuard><AdminApiKeysPage /></RoleGuard>} />
+                <Route path="/dashboard/admin/webhooks" element={<RoleGuard><AdminWebhooksPage /></RoleGuard>} />
+                <Route path="/dashboard/admin/backup" element={<RoleGuard><AdminBackupPage /></RoleGuard>} />
+                <Route path="/dashboard/admin/health" element={<RoleGuard><AdminHealthPage /></RoleGuard>} />
                 <Route path="/dashboard/admin/pengaturan" element={<RoleGuard><PengaturanSekolahPage /></RoleGuard>} />
 
                 {/* Guru Dashboards & Phase 3 */}

@@ -24,6 +24,18 @@ export class ErrorBoundary extends React.Component<
 
   componentDidCatch(error: Error) {
     console.error('[EduCore ErrorBoundary]', error);
+    try {
+      void fetch('/api/telemetry/client-error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: (error?.message || 'Client render error').slice(0, 380),
+          route: typeof window !== 'undefined' ? window.location.pathname : undefined,
+        }),
+      }).catch(() => {});
+    } catch {
+      // Ignore telemetry failures inside ErrorBoundary
+    }
   }
 
   render() {
