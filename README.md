@@ -7,7 +7,7 @@ Sistem Informasi Manajemen Sekolah terpadu berbasis **React + Vite + TypeScript 
 ## 1. Tech Stack & Struktur Proyek
 
 - **Frontend**: React 19, Vite 8, TypeScript, Tailwind CSS v4, React Router v7, Lucide Icons, PapaParse (CSV)
-- **Backend API**: Express 4 (`src/server/app.ts`) dijalankan via `server.ts` (lokal/dev) dan `api/index.ts` (Vercel Serverless Function)
+- **Backend API**: Express 4 (`src/server/app.ts`) dijalankan via `server.ts` (lokal/dev) dan `api/index.js` (Vercel Serverless Function, di-bundle oleh `scripts/build-api.mjs` dari `src/server/vercel.ts`)
 - **Database & Auth**: Supabase PostgreSQL (12 tabel inti + 2 migrasi additive) & Supabase Auth
 - **Object Storage**: Cloudflare R2 (`@aws-sdk/client-s3` + presigned URLs untuk bukti SPP, gambar CBT, lampiran tiket, dan berkas e-materi PDF/gambar)
 - **AI & Anti-Bot**: Google Gemini (`@google/genai`, default `gemini-2.5-flash`) & Cloudflare Turnstile
@@ -54,10 +54,17 @@ Sistem Informasi Manajemen Sekolah terpadu berbasis **React + Vite + TypeScript 
 
 1. Buat project baru di [Supabase Dashboard](https://supabase.com).
 2. Jalankan skema SQL 12 tabel utama (`profiles`, `classes`, `students`, `attendances`, `invoices`, `cbt_exams`, `cbt_questions`, `cbt_attempts`, `cbt_answers`, `service_tickets`, `ai_briefings`, `audit_logs`) beserta enum dan kebijakan **Row Level Security (RLS)** melalui **SQL Editor**.
-3. Jalankan migrasi additive pada tiga berkas SQL berikut di **SQL Editor** secara berurutan:
-   - `supabase/migrations/20261208_feature_upgrade.sql` (kolom `attendances.note`, tabel `grade_entries`, `parent_access`, dan `service_ticket_replies` beserta RLS)
-   - `supabase/migrations/20261209_enterprise_upgrade.sql` (tabel `schedules`, `materials`, `assignments`, `assignment_submissions`, `announcements` beserta indeks dan policy RLS idempoten)
-   - `supabase/migrations/20261210_phase3_upgrade.sql` (tabel `library_books`, `library_loans`, `extracurriculars`, `extracurricular_members`, `extracurricular_attendance`, `assets`, `student_records`, `academic_events`, `school_settings`, `teacher_attendances` beserta indeks dan policy RLS idempoten)
+3. Jalankan ke-10 migrasi SQL *additive* (seluruhnya **idempotent**, aman dijalankan ulang) di **Supabase SQL Editor** secara berurutan:
+   1. `supabase/migrations/20261208_feature_upgrade.sql` — catatan presensi, `grade_entries`, `parent_access`, `service_ticket_replies` + RLS.
+   2. `supabase/migrations/20261209_enterprise_upgrade.sql` — `schedules`, `materials`, `assignments`, `assignment_submissions`, `announcements`.
+   3. `supabase/migrations/20261210_phase3_upgrade.sql` — perpustakaan, ekskul, aset, `student_records`, kalender akademik, `school_settings`, absensi guru.
+   4. `supabase/migrations/20261211_phase9_search_and_api_keys.sql` — indeks trigram `pg_trgm`, RPC `search_students`, `api_keys`, `api_requests_log`.
+   5. `supabase/migrations/20261212_phase9_webhooks_backup_observability.sql` — `webhooks`, `webhook_deliveries`, `backups`, `backup_schedules`, `ai_usage_log`, `app_runtime_meta`, RPC `get_database_size_bytes()`.
+   6. `supabase/migrations/20261213_phase9_pgvector_semantic.sql` — ekstensi `vector` (`pgvector`), `embeddings` (768-dim + `ivfflat`), RPC `match_embeddings`, `backups.zip_object_key`.
+   7. `supabase/migrations/20261214_phase10_gamification_wellbeing.sql` — `badges`, `student_badges`, `quests`, `student_quests`, `point_transactions`, `wellbeing_checkins`, RPC `get_wellbeing_aggregates`.
+   8. `supabase/migrations/20261215_phase10_budget_collab.sql` — `budget_categories`, `budgets`, `expenses`, `collab_documents`, `collab_presence`.
+   9. `supabase/migrations/20261216_phase10_risk_compliance_certifications.sql` — `risk_alerts`, `data_requests`, `retention_policies`, `certifications`, `professional_development`.
+   10. `supabase/migrations/20261217_phase10_translations_consents.sql` — `content_translations` (`id`/`en`) dan `user_consents` (`wellbeing_tracker`, `privacy_terms`).
 4. **Membuat Super Admin / TU Pertama**:
    - Buka **Authentication → Users → Add User** di Supabase Dashboard, buat akun (mis. `tu@sekolah.my.id`) dan centang *Auto Confirm User*.
    - Salin `User UID`, lalu jalankan di **SQL Editor**:
@@ -118,7 +125,7 @@ Aplikasi berjalan di `http://localhost:3000`.
 
 ## 6. Deploy ke Vercel & Environment Variables
 
-Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint `api/index.ts`.
+Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint ter-bundle `api/index.js` (dibangun otomatis dari `src/server/vercel.ts` lewat `npm run build`).
 
 1. Hubungkan repositori ke **Vercel** (Framework Preset: **Vite**, Build Command: `npm run build`, Output Directory: `dist`).
 2. Tambahkan seluruh **Environment Variables** berikut di **Vercel Project Settings → Environment Variables** untuk scope **Production** dan **Preview**:
@@ -140,10 +147,16 @@ Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint `a
 | `R2_BUCKET_NAME` | **Server-Only** | Nama bucket R2 (default: `educore-uploads`) |
 | `TURNSTILE_SECRET_KEY` | **Server-Only** | Secret key Cloudflare Turnstile untuk verifikasi server |
 | `APP_URL` | **Server-Only** | Domain produksi untuk CORS & tautan server (`https://sekolah.toikzakiyudin.my.id`) |
-| `BACKUP_ENCRYPTION_KEY` | **Server-Only (Opsional)** | Kunci enkripsi AES-256-GCM untuk file backup CSV sebelum upload R2 |
-| `BACKUP_CRON_SECRET` | **Server-Only (Opsional)** | Rahasia header `x-cron-secret` untuk otomatisasi endpoint `POST /api/admin/backup/create` & `/cleanup` |
+| `BACKUP_ENCRYPTION_KEY` | **Server-Only (Disarankan)** | Kunci enkripsi AES-256-GCM untuk file backup `.zip`/CSV sebelum upload R2 |
+| `BACKUP_CRON_SECRET` | **Server-Only (Disarankan)** | Rahasia header `x-cron-secret` untuk otomatisasi backup, retensi compliance & risk alerts |
+| `API_WEBHOOK_SECRET` | **Server-Only (Disarankan)** | Rahasia default penandatanganan HMAC SHA-256 webhook server |
+| `PLAYWRIGHT_BASE_URL` | **CI / Pengujian E2E (Opsional)** | URL target pengujian E2E eksternal (mis. `https://sekolah.toikzakiyudin.my.id`) |
 
 3. Setelah menambahkan atau memperbarui env, lakukan **Redeploy** manual dari dashboard Vercel (**Deployments → Redeploy**) agar nilai `VITE_*` yang baru ikut ter-bundle.
+4. **Verifikasi Pasca-Deploy**:
+   - Buka `https://<domain>/api/health` → pastikan `status: "ok"`, `migrations_count: 10`, dan header `Content-Security-Policy` hadir.
+   - Buka `/status`, `/privasi`, `/syarat`, dan `/login` → pastikan seluruh badge siap dan halaman hero tampil bersih.
+   - Jalankan `BASE_URL=https://<domain> node scripts/load-test.mjs` untuk memverifikasi baseline latensi produksi.
 
 ---
 
@@ -283,3 +296,60 @@ Jalankan migrasi additive berikut di **Supabase SQL Editor** setelah migrasi seb
   - Menggunakan strategi **Last-Write-Wins (LWW)** dengan deteksi konflik berbasis `updated_at` (menampilkan banner peringatan *"Dokumen diperbarui oleh [Nama]"*) — bukan engine CRDT/OT karakter-per-karakter penuh.
 - **Ekspor Terintegrasi**: Mendukung ekspor langsung ke **Surat Resmi** (pratinjau cetak berkop sekolah), **E-Materi** (`materials` + prefill form materi guru), dan **Notulen Rapat**.
 
+---
+
+## 11. Predictive Risk Alerts (Modul 11), Compliance & Data Governance (Modul 12), dan Teacher Certification & PD (Modul 13)
+
+Jalankan migrasi additive berikut di **Supabase SQL Editor** setelah migrasi sebelumnya:
+- `supabase/migrations/20261216_phase10_risk_compliance_certifications.sql` (tabel `risk_alerts`, `data_requests`, `retention_policies` + seed default 5 kebijakan, `certifications`, `professional_development`, indeks, serta policy RLS ketat).
+
+### A. Predictive Risk Alerts — Rule-Based, Non-AI (`/dashboard/bk/risk`, `/dashboard/kepsek/risk`, `/dashboard/admin/risk`, `/dashboard/wali/risk`)
+- **Evaluasi Transparan (`POST /api/risk-alerts/evaluate`)**: Dapat dijalankan oleh `super_admin`, `guru_bk`, `kepala_sekolah`, atau cron terjadwal (`x-cron-secret`) untuk mengevaluasi 5 aturan deterministik (`attendance`, `academic`, `financial`, `wellbeing` tanpa membuka catatan pribadi, dan `discipline`).
+- **Deduplikasi Otomatis**: Peringatan aktif (`open` / `acknowledged`) pada pasangan `(student_id, risk_type)` diperbarui secara in-place sehingga tidak menciptakan duplikasi.
+- **Pemisahan Akses & Privasi**:
+  - `guru_bk` & `kepala_sekolah`: tindak lanjut (**Acknowledge**, **Resolve** + catatan, **Dismiss**, **Assign**), serta dashboard eksekutif Top 10 siswa berisiko dan tren 30 hari di Kepala Sekolah.
+  - `super_admin`: **strictly read-only** (`/dashboard/admin/risk`, mutasi via `PATCH` ditolak `HTTP 403`).
+  - `wali_murid` & `siswa`: hanya menerima subset tersanitasi berupa panduan suportif orang tua tanpa indikator internal atau catatan konseling.
+
+### B. Compliance & Data Governance (`/dashboard/admin/compliance` & [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md))
+- **Audit Log Viewer & Export CSV**: Filter lintas aktor, entitas, dan rentang tanggal dengan ekspor CSV (`papaparse`).
+- **Retention Manager**: Pengelolaan masa retensi tabel (`audit_logs`, `copilot_messages`, `notifications_read`, `live_quiz_answers`, `comments`) serta eksekusi manual/cron (`POST /api/admin/compliance/retention/run`).
+- **Data Requests (GDPR-lite)**: Pengajuan dan pemrosesan permintaan `access`, `portability` (otomatis membuat bundel JSON di R2 / preview store dengan tautan unduhan bertanda tangan), `rectify`, serta `delete` (anonimisasi PII profil).
+
+### C. Teacher Certification & Professional Development (`/dashboard/admin/certifications`, `/dashboard/guru/pd`, `/dashboard/kepsek/teacher-development`)
+- **Matriks & Pengingat Kedaluwarsa 30 Hari**: Penandaan visual `Kedaluwarsa` (merah), `Berakhir <= 30 hari` (kuning), dan `Aktif` (hijau), disertai notifikasi otomatis pada `NotificationBell` bagi `guru`, `guru_bk`, dan `super_admin`.
+- **Alur Verifikasi Guru → Admin TU**: Guru dapat mengajukan sertifikasi baru atau catatan PD + unggah berkas ke R2 (`certification_doc` / `pd_doc`) dengan status awal `pending`, lalu disetujui/ditolak oleh `super_admin`.
+- **Ringkasan Eksekutif**: Kepala Sekolah memantau daftar sertifikasi kedaluwarsa/segera berakhir serta akumulasi **Total Jam PD Tahun Ini** per guru.
+
+
+
+---
+
+## 12. Multi-Language Content (Modul 14), Reliability & Compliance (Modul 15), dan Production Freeze (2026-12-10)
+
+Jalankan migrasi additive ke-10 di **Supabase SQL Editor** setelah migrasi sebelumnya:
+- `supabase/migrations/20261217_phase10_translations_consents.sql` (tabel `content_translations` untuk dukungan konten `id`/`en` dan `user_consents` untuk persetujuan eksplisit pengguna).
+
+### A. Multi-Language Content (`ID` / `EN`)
+- Toggle bahasa `ID` / `EN` di header dashboard & Landing Page menyimpan preferensi di `localStorage` (`educore-locale`).
+- Pengelola **Pengumuman** (`/dashboard/admin/pengumuman`, `/dashboard/kepsek/pengumuman`) dan **E-Materi** (`/dashboard/guru/materi`) memiliki tab Bahasa Indonesia (default) dan English (`EN`) lengkap dengan tombol **Terjemahkan dengan AI** (`POST /api/translations/ai-draft`) yang menyimpan hasil sebagai `draft` untuk ditinjau sebelum diterbitkan (`status = 'published'`).
+
+### B. Reliability, Security & Compliance Upgrade
+- **Security Headers & Graceful Shutdown**: Server Express menerapkan header `Content-Security-Policy` ketat (tanpa `'unsafe-eval'`), serta `server.ts` menangani `SIGTERM`/`SIGINT` dengan menunggu `flushWebhookQueue(5000)` sebelum proses berhenti.
+- **Circuit Breakers & Observability**: `/api/health` dan `/dashboard/admin/health` memantau status circuit breaker layanan eksternal (`gemini`, `r2`, `webhooks`), jumlah migrasi (`10`), serta statistik keberhasilan webhook 24 jam (dengan peringatan otomatis di `/dashboard/admin/webhooks` dan `NotificationBell` bila tingkat keberhasilan `< 80%`).
+- **Halaman Hukum & Persetujuan Wellbeing**: Halaman publik `/privasi` dan `/syarat` tersedia dari Landing Page maupun Login Page. Siswa wajib memberikan persetujuan eksplisit (`wellbeing_tracker` di `POST /api/consents`) sebelum mengisi check-in harian.
+
+### C. Pengujian & Dokumentasi Lengkap
+- Jalankan seluruh 19 test otomatis unit & integrasi API via Vitest:
+  ```bash
+  npm run test
+  ```
+- Dokumentasi lengkap tersedia di:
+  - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+  - [`docs/SECURITY.md`](docs/SECURITY.md)
+  - [`docs/DEVELOPER_API.md`](docs/DEVELOPER_API.md)
+  - [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md)
+  - [`docs/RUNBOOK.md`](docs/RUNBOOK.md)
+  - [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
+  - [`docs/testing-checklist.md`](docs/testing-checklist.md)
+  - [`docs/e2e-checklist.md`](docs/e2e-checklist.md)

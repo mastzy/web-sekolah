@@ -13,7 +13,10 @@ import type {
   CbtAttempt,
   CbtExam,
   CbtQuestion,
+  CertificationRecord,
   CollabDocumentRecord,
+  ContentTranslationRecord,
+  DataRequestRecord,
   ExpenseRecord,
   Extracurricular,
   ExtracurricularAttendance,
@@ -27,7 +30,10 @@ import type {
   Material,
   PointTransactionRecord,
   ProcurementReceivedCandidate,
+  ProfessionalDevelopmentRecord,
   Profile,
+  RetentionPolicyRecord,
+  RiskAlertRecord,
   SarprasAssetItem,
   Schedule,
   SchoolAsset,
@@ -40,6 +46,7 @@ import type {
   StudentQuestRecord,
   StudentRecord,
   TeacherAttendance,
+  UserConsentRecord,
   UserRole,
   WellbeingCheckin,
 } from '../types/educore';
@@ -1741,6 +1748,277 @@ export const INITIAL_COLLAB_DOCUMENTS: CollabDocumentRecord[] = [
   },
 ];
 
+// ============================================================================
+// Phase 10 Part 3 Demo Seeds — Risk Alerts (11), Compliance (12), Certs/PD (13)
+// ============================================================================
+export const INITIAL_RISK_ALERTS: RiskAlertRecord[] = [
+  {
+    id: 'ra001111-1111-4111-8111-111111111101',
+    student_id: '33333333-3333-4333-8333-333333333304', // Nadia Kartika Sari (XI-IPA-2)
+    risk_type: 'wellbeing',
+    severity: 'medium',
+    reason: 'Indeks stres >= 4 tercatat dalam 3 hari terakhir.',
+    indicators: { avg_mood_7d: 2.0, max_stress_3d: 4, checkins_3d: 1 },
+    status: 'open',
+    assigned_to: DEMO_USERS.guru_bk.id,
+    resolved_by: null,
+    resolved_at: null,
+    resolution_notes: null,
+    created_at: `${daysAgoIso(1)}T09:00:00Z`,
+  },
+  {
+    id: 'ra001111-1111-4111-8111-111111111102',
+    student_id: '33333333-3333-4333-8333-333333333305', // Rizky Ramadhan (XI-IPA-2)
+    risk_type: 'wellbeing',
+    severity: 'medium',
+    reason: 'Indeks stres tinggi (>= 4) terdeteksi dalam 3 hari terakhir.',
+    indicators: { avg_mood_7d: 2.0, max_stress_3d: 5, checkins_3d: 1 },
+    status: 'open',
+    assigned_to: null,
+    resolved_by: null,
+    resolved_at: null,
+    resolution_notes: null,
+    created_at: `${daysAgoIso(1)}T09:15:00Z`,
+  },
+  {
+    id: 'ra001111-1111-4111-8111-111111111103',
+    student_id: '33333333-3333-4333-8333-333333333301', // Ahmad Fauzan (anak wali demo)
+    risk_type: 'attendance',
+    severity: 'low',
+    reason: 'Tercatat 1 alpha dalam 7 hari terakhir dengan riwayat alpha sebelumnya.',
+    indicators: { alpha_7d: 1, prior_alpha: 1 },
+    status: 'open',
+    assigned_to: DEMO_USERS.guru_bk.id,
+    resolved_by: null,
+    resolved_at: null,
+    resolution_notes: null,
+    created_at: `${daysAgoIso(2)}T08:30:00Z`,
+  },
+  {
+    id: 'ra001111-1111-4111-8111-111111111104',
+    student_id: '33333333-3333-4333-8333-333333333303', // Dimas Aditya
+    risk_type: 'discipline',
+    severity: 'medium',
+    reason: 'Akumulasi poin pelanggaran mencapai 30 poin (ambang 25–49).',
+    indicators: { violation_points: 30 },
+    status: 'acknowledged',
+    assigned_to: DEMO_USERS.guru_bk.id,
+    resolved_by: null,
+    resolved_at: null,
+    resolution_notes: null,
+    created_at: `${daysAgoIso(5)}T10:00:00Z`,
+  },
+];
 
+export const INITIAL_RETENTION_POLICIES: RetentionPolicyRecord[] = [
+  {
+    id: 'rp001111-1111-4111-8111-111111111101',
+    table_name: 'audit_logs',
+    retention_days: 365,
+    action: 'delete',
+    is_active: true,
+    last_run_at: `${daysAgoIso(7)}T02:00:00Z`,
+    created_at: '2026-07-01T08:00:00Z',
+  },
+  {
+    id: 'rp001111-1111-4111-8111-111111111102',
+    table_name: 'copilot_messages',
+    retention_days: 90,
+    action: 'delete',
+    is_active: true,
+    last_run_at: `${daysAgoIso(7)}T02:00:00Z`,
+    created_at: '2026-07-01T08:00:00Z',
+  },
+  {
+    id: 'rp001111-1111-4111-8111-111111111103',
+    table_name: 'notifications_read',
+    retention_days: 90,
+    action: 'delete',
+    is_active: true,
+    last_run_at: `${daysAgoIso(7)}T02:00:00Z`,
+    created_at: '2026-07-01T08:00:00Z',
+  },
+  {
+    id: 'rp001111-1111-4111-8111-111111111104',
+    table_name: 'live_quiz_answers',
+    retention_days: 365,
+    action: 'delete',
+    is_active: true,
+    last_run_at: `${daysAgoIso(7)}T02:00:00Z`,
+    created_at: '2026-07-01T08:00:00Z',
+  },
+  {
+    id: 'rp001111-1111-4111-8111-111111111105',
+    table_name: 'comments',
+    retention_days: 730,
+    action: 'anonymize',
+    is_active: true,
+    last_run_at: `${daysAgoIso(7)}T02:00:00Z`,
+    created_at: '2026-07-01T08:00:00Z',
+  },
+];
 
+export const INITIAL_DATA_REQUESTS: DataRequestRecord[] = [
+  {
+    id: 'dr001111-1111-4111-8111-111111111101',
+    request_type: 'access',
+    subject_type: 'siswa',
+    subject_id: DEMO_USERS.siswa.id,
+    requested_by: DEMO_USERS.wali_murid.id,
+    reason: 'Permintaan salinan riwayat akademik & presensi anak untuk arsip keluarga.',
+    status: 'fulfilled',
+    response_notes: 'Paket JSON portabilitas telah diekspor dan diverifikasi oleh TU.',
+    export_object_key: 'demo/compliance/export-ahmad-fauzan.json',
+    fulfilled_at: `${daysAgoIso(4)}T11:00:00Z`,
+    rejection_reason: null,
+    handled_by: DEMO_USERS.super_admin.id,
+    created_at: `${daysAgoIso(6)}T09:00:00Z`,
+  },
+  {
+    id: 'dr001111-1111-4111-8111-111111111102',
+    request_type: 'rectify',
+    subject_type: 'guru',
+    subject_id: DEMO_USERS.guru.id,
+    requested_by: DEMO_USERS.guru.id,
+    reason: 'Pembaruan nomor telepon dinas aktif pada profil kepegawaian.',
+    status: 'pending',
+    response_notes: null,
+    export_object_key: null,
+    fulfilled_at: null,
+    rejection_reason: null,
+    handled_by: null,
+    created_at: `${daysAgoIso(1)}T14:20:00Z`,
+  },
+];
+
+export const INITIAL_CERTIFICATIONS: CertificationRecord[] = [
+  {
+    id: 'ct001111-1111-4111-8111-111111111101',
+    teacher_id: DEMO_USERS.guru.id,
+    name: 'Sertifikat Pendidik Profesional (Serdik)',
+    issuer: 'Kemendikbudristek RI',
+    issued_date: '2023-08-15',
+    expires_at: addDaysWIBIso(getTodayWIBIso(), 18), // akan kedaluwarsa dalam 18 hari (kuning!)
+    document_key: 'demo/certifications/serdik-budi.pdf',
+    status: 'active',
+    approval_status: 'approved',
+    created_at: '2026-07-01T08:00:00Z',
+  },
+  {
+    id: 'ct001111-1111-4111-8111-111111111102',
+    teacher_id: DEMO_USERS.guru.id,
+    name: 'Sertifikasi Microsoft Certified Educator',
+    issuer: 'Microsoft Education',
+    issued_date: '2022-04-10',
+    expires_at: daysAgoIso(12), // sudah kedaluwarsa (merah!)
+    document_key: null,
+    status: 'expired',
+    approval_status: 'approved',
+    created_at: '2026-07-01T08:00:00Z',
+  },
+  {
+    id: 'ct001111-1111-4111-8111-111111111103',
+    teacher_id: DEMO_USERS.guru_bk.id,
+    name: 'Sertifikat Konselor Sekolah Berlisensi (ABKIN)',
+    issuer: 'Asosiasi Bimbingan dan Konseling Indonesia',
+    issued_date: '2025-02-01',
+    expires_at: addDaysWIBIso(getTodayWIBIso(), 320),
+    document_key: 'demo/certifications/abkin-sari.pdf',
+    status: 'active',
+    approval_status: 'approved',
+    created_at: '2026-07-01T08:00:00Z',
+  },
+];
+
+export const INITIAL_PROFESSIONAL_DEVELOPMENT: ProfessionalDevelopmentRecord[] = [
+  {
+    id: 'pd001111-1111-4111-8111-111111111101',
+    teacher_id: DEMO_USERS.guru.id,
+    title: 'Workshop Penyusunan Asesmen HOTS & CBT Digital',
+    provider: 'BBGP Provinsi Jawa Barat',
+    hours: 32,
+    completed_at: `${new Date().getFullYear()}-09-14`,
+    document_key: 'demo/pd/sertifikat-hots-budi.pdf',
+    notes: 'Mengembangkan 40 bank soal literasi numerasi berbasis CBT.',
+    approval_status: 'approved',
+    created_at: '2026-09-15T08:00:00Z',
+  },
+  {
+    id: 'pd001111-1111-4111-8111-111111111102',
+    teacher_id: DEMO_USERS.guru.id,
+    title: 'Pelatihan Pembelajaran Diferensiasi Kurikulum Merdeka',
+    provider: 'Platform Merdeka Mengajar',
+    hours: 16,
+    completed_at: `${new Date().getFullYear()}-10-20`,
+    document_key: null,
+    notes: 'Menunggu verifikasi berkas sertifikat oleh Admin TU.',
+    approval_status: 'pending',
+    created_at: '2026-10-21T08:00:00Z',
+  },
+  {
+    id: 'pd001111-1111-4111-8111-111111111103',
+    teacher_id: DEMO_USERS.guru_bk.id,
+    title: 'Pelatihan Intervensi Kesehatan Mental Remaja & Konseling Krisis',
+    provider: 'HIMPSI & Kemendikbudristek',
+    hours: 24,
+    completed_at: `${new Date().getFullYear()}-08-22`,
+    document_key: 'demo/pd/sertifikat-bk-sari.pdf',
+    notes: 'Protokol asesmen risiko wellbeing dan konseling anonim.',
+    approval_status: 'approved',
+    created_at: '2026-08-23T08:00:00Z',
+  },
+];
+
+// ============================================================================
+// Phase 10 Part 4 Demo Seeds — Modul 14 (Translations) & Modul 15C (Consents)
+// ============================================================================
+export const INITIAL_CONTENT_TRANSLATIONS: ContentTranslationRecord[] = [
+  {
+    id: 'tr001111-1111-4111-8111-111111111101',
+    entity_type: 'announcement',
+    entity_id: INITIAL_ANNOUNCEMENTS[0].id,
+    locale: 'en',
+    title: 'Final Semester Assessment & CBT Examination Schedule',
+    content:
+      'All students in Grades X–XII are kindly reminded to review their CBT exam schedules and complete all subject assignments prior to the evaluation week.',
+    status: 'published',
+    translated_by: DEMO_USERS.kepala_sekolah.id,
+    created_at: '2026-12-07T08:00:00Z',
+  },
+  {
+    id: 'tr001111-1111-4111-8111-111111111102',
+    entity_type: 'announcement',
+    entity_id: INITIAL_ANNOUNCEMENTS[1].id,
+    locale: 'en',
+    title: 'December Tuition (SPP) Payment Deadline',
+    content:
+      'Parents and guardians can upload tuition transfer receipts through the EduCore portal to automatically receive a QR-verified digital receipt after Finance Office verification.',
+    status: 'published',
+    translated_by: DEMO_USERS.super_admin.id,
+    created_at: '2026-12-06T09:00:00Z',
+  },
+  {
+    id: 'tr001111-1111-4111-8111-111111111103',
+    entity_type: 'material',
+    entity_id: INITIAL_MATERIALS[0].id,
+    locale: 'en',
+    title: 'Chapter 3 Module: Two-Variable Linear Equation Systems (SPLDV)',
+    content:
+      'Summary of substitution, elimination, and graphing methods along with 10 contextual practice problems.',
+    status: 'published',
+    translated_by: DEMO_USERS.guru.id,
+    created_at: '2026-12-01T09:00:00Z',
+  },
+];
+
+export const INITIAL_USER_CONSENTS: UserConsentRecord[] = [
+  {
+    id: 'uc001111-1111-4111-8111-111111111101',
+    user_id: DEMO_USERS.siswa.id,
+    consent_type: 'privacy_terms',
+    consented: true,
+    policy_version: '2026-12-10',
+    consented_at: '2026-07-15T08:00:00Z',
+  },
+];
 

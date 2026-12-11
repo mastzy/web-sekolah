@@ -75,6 +75,7 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [setupModalOpen, setSetupModalOpen] = useState(false);
+  const [heroImgError, setHeroImgError] = useState(false);
 
   const supabaseReady = isSupabaseConfigured();
 
@@ -163,12 +164,19 @@ export function LoginPage() {
         {/* Left: Brand Visual + Highlights */}
         <section className="lg:col-span-6 flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface-card overflow-hidden shadow-card">
           <div className="relative h-56 sm:h-64 lg:h-72 overflow-hidden bg-neutral-900">
-            <img
-              src="/src/assets/images/educore_campus_hero_1796744251858.jpg"
-              alt="Gedung sekolah modern EduCore SIM"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-            />
+            {!heroImgError ? (
+              <img
+                src="/src/assets/images/educore_campus_hero_1796744251858.jpg"
+                alt="Gedung sekolah modern EduCore SIM"
+                referrerPolicy="no-referrer"
+                onError={() => setHeroImgError(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-primary-800 via-primary-900 to-neutral-950 flex items-center justify-center">
+                <GraduationCap className="h-16 w-16 text-primary-300/40" />
+              </div>
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/90 via-neutral-950/35 to-transparent" />
             <div className="absolute bottom-5 left-6 right-6 text-white">
               <p className="text-xs text-neutral-300">
@@ -212,12 +220,20 @@ export function LoginPage() {
 
             <div className="pt-4 border-t border-border-subtle flex flex-wrap items-center justify-between gap-3">
               <ConnectionStatusBadge forceShow />
-              <Link
-                to="/status"
-                className="text-xs font-medium text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
-              >
-                Diagnostik environment →
-              </Link>
+              <div className="flex items-center gap-3 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                <Link to="/privasi" className="hover:text-neutral-900 dark:hover:text-white">
+                  Privasi
+                </Link>
+                <Link to="/syarat" className="hover:text-neutral-900 dark:hover:text-white">
+                  Syarat
+                </Link>
+                <Link
+                  to="/status"
+                  className="hover:text-neutral-900 dark:hover:text-white"
+                >
+                  Diagnostik →
+                </Link>
+              </div>
             </div>
           </div>
         </section>

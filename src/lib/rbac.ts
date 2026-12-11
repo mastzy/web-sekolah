@@ -30,7 +30,10 @@ export type NavIconName =
   | 'Medal'
   | 'HeartPulse'
   | 'Banknote'
-  | 'FileEdit';
+  | 'FileEdit'
+  | 'Siren'
+  | 'Scale'
+  | 'GraduationCap';
 
 export interface RoleNavItem {
   label: string;
@@ -76,14 +79,17 @@ export const ROLE_MENUS: Record<UserRole, RoleNavItem[]> = {
     { label: 'Ekstrakurikuler', path: '/dashboard/admin/ekstrakurikuler', iconName: 'Trophy', group: 'Kesiswaan' },
     { label: 'Disiplin & Prestasi', path: '/dashboard/admin/disiplin', iconName: 'Flag', group: 'Kesiswaan' },
     { label: 'Gamifikasi', path: '/dashboard/admin/gamifikasi', iconName: 'Medal', group: 'Kesiswaan' },
+    { label: 'Ringkasan Risiko Siswa', path: '/dashboard/admin/risk', iconName: 'Siren', group: 'Kesiswaan' },
     { label: 'Keuangan SPP', path: '/dashboard/admin/keuangan', iconName: 'Wallet', group: 'Operasional' },
     { label: 'Anggaran & Belanja', path: '/dashboard/admin/anggaran', iconName: 'Banknote', group: 'Operasional' },
     { label: 'Kehadiran Guru', path: '/dashboard/admin/kehadiran-guru', iconName: 'UserCheck', group: 'Operasional' },
+    { label: 'Sertifikasi Guru', path: '/dashboard/admin/certifications', iconName: 'GraduationCap', group: 'Operasional' },
     { label: 'Tiket Sarpras', path: '/dashboard/admin/tiket-sarpras', iconName: 'Wrench', group: 'Operasional' },
     { label: 'Aset Sarpras', path: '/dashboard/admin/aset', iconName: 'Package', group: 'Operasional' },
     { label: 'Laporan Terpadu', path: '/dashboard/admin/laporan', iconName: 'FileSpreadsheet', group: 'Operasional' },
     { label: 'Pengumuman', path: '/dashboard/admin/pengumuman', iconName: 'Megaphone', group: 'Sistem' },
     { label: 'Dokumen Kolaboratif', path: '/dashboard/admin/dokumen', iconName: 'FileEdit', group: 'Sistem' },
+    { label: 'Compliance & Data', path: '/dashboard/admin/compliance', iconName: 'Scale', group: 'Sistem' },
     { label: 'API Keys & Developer', path: '/dashboard/admin/api-keys', iconName: 'KeyRound', group: 'Sistem' },
     { label: 'Webhooks', path: '/dashboard/admin/webhooks', iconName: 'Webhook', group: 'Sistem' },
     { label: 'Backup & Recovery', path: '/dashboard/admin/backup', iconName: 'HardDriveDownload', group: 'Sistem' },
@@ -99,6 +105,7 @@ export const ROLE_MENUS: Record<UserRole, RoleNavItem[]> = {
     { label: 'Penilaian', path: '/dashboard/guru/nilai', iconName: 'Award', group: 'Pembelajaran' },
     { label: 'Ujian CBT', path: '/dashboard/guru/cbt', iconName: 'FileCheck2', group: 'Pembelajaran' },
     { label: 'Ekstrakurikuler', path: '/dashboard/guru/ekstrakurikuler', iconName: 'Trophy', group: 'Pembinaan' },
+    { label: 'Sertifikasi & PD', path: '/dashboard/guru/pd', iconName: 'GraduationCap', group: 'Pembinaan' },
     { label: 'Perpustakaan', path: '/dashboard/guru/perpustakaan', iconName: 'Library', group: 'Layanan' },
     { label: 'Kalender Akademik', path: '/dashboard/guru/kalender', iconName: 'CalendarDays', group: 'Layanan' },
     { label: 'Dokumen Kolaboratif', path: '/dashboard/guru/dokumen', iconName: 'FileEdit', group: 'Layanan' },
@@ -107,8 +114,10 @@ export const ROLE_MENUS: Record<UserRole, RoleNavItem[]> = {
   guru_bk: [
     { label: 'Ringkasan', path: '/dashboard/bk', iconName: 'Home', group: 'Utama' },
     { label: 'Tiket Konseling', path: '/dashboard/bk/tiket', iconName: 'ShieldAlert', group: 'Konseling' },
+    { label: 'Predictive Risk Alerts', path: '/dashboard/bk/risk', iconName: 'Siren', group: 'Konseling' },
     { label: 'Wellbeing Siswa', path: '/dashboard/bk/wellbeing', iconName: 'HeartPulse', group: 'Konseling' },
     { label: 'Disiplin & Prestasi', path: '/dashboard/bk/disiplin', iconName: 'Flag', group: 'Pembinaan' },
+    { label: 'Sertifikasi & PD', path: '/dashboard/bk/pd', iconName: 'GraduationCap', group: 'Pembinaan' },
     { label: 'Kalender Akademik', path: '/dashboard/bk/kalender', iconName: 'CalendarDays', group: 'Informasi' },
     { label: 'Dokumen Kolaboratif', path: '/dashboard/bk/dokumen', iconName: 'FileEdit', group: 'Informasi' },
   ],
@@ -134,6 +143,7 @@ export const ROLE_MENUS: Record<UserRole, RoleNavItem[]> = {
     { label: 'Materi & Tugas', path: '/dashboard/wali/materi', iconName: 'BookOpen', group: 'Pemantauan' },
     { label: 'Rapor Anak', path: '/dashboard/wali/rapor', iconName: 'Award', group: 'Pemantauan' },
     { label: 'Disiplin & Prestasi', path: '/dashboard/wali/disiplin', iconName: 'Flag', group: 'Pemantauan' },
+    { label: 'Perhatian Khusus Anak', path: '/dashboard/wali/risk', iconName: 'Siren', group: 'Pemantauan' },
     { label: 'Poin & Badge Anak', path: '/dashboard/wali/gamifikasi', iconName: 'Medal', group: 'Pemantauan' },
     { label: 'Tagihan SPP', path: '/dashboard/wali/tagihan', iconName: 'Wallet', group: 'Keuangan & Info' },
     { label: 'Perpustakaan', path: '/dashboard/wali/perpustakaan', iconName: 'Library', group: 'Keuangan & Info' },
@@ -144,7 +154,9 @@ export const ROLE_MENUS: Record<UserRole, RoleNavItem[]> = {
     { label: 'AI Briefing', path: '/dashboard/kepsek/briefing', iconName: 'Sparkles', group: 'Eksekutif' },
     { label: 'Persetujuan Anggaran', path: '/dashboard/kepsek/anggaran', iconName: 'Banknote', group: 'Eksekutif' },
     { label: 'Laporan Terpadu', path: '/dashboard/kepsek/laporan', iconName: 'FileSpreadsheet', group: 'Eksekutif' },
+    { label: 'Siswa Berisiko', path: '/dashboard/kepsek/risk', iconName: 'Siren', group: 'Monitoring' },
     { label: 'Kehadiran Guru', path: '/dashboard/kepsek/kehadiran-guru', iconName: 'UserCheck', group: 'Monitoring' },
+    { label: 'Sertifikasi & PD Guru', path: '/dashboard/kepsek/teacher-development', iconName: 'GraduationCap', group: 'Monitoring' },
     { label: 'Disiplin & Prestasi', path: '/dashboard/kepsek/disiplin', iconName: 'Flag', group: 'Monitoring' },
     { label: 'Wellbeing Sekolah', path: '/dashboard/kepsek/wellbeing', iconName: 'HeartPulse', group: 'Monitoring' },
     { label: 'Kalender Akademik', path: '/dashboard/kepsek/kalender', iconName: 'CalendarDays', group: 'Informasi' },

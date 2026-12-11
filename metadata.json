@@ -1,6 +1,6 @@
 {
-  "name": "EduCore SIM",
-  "description": "Sistem Informasi Manajemen Sekolah Terpadu — Presensi, Keuangan SPP Ber-QR, CBT Online, Tiket Layanan & Konseling BK dengan Triase Gemini AI, serta Executive Briefing.",
+  "name": "NexusCampus SIM",
+  "description": "Sistem Informasi Manajemen Kampus & Sekolah Terpadu — Presensi, Keuangan Ber-QR, CBT Online, Tiket Layanan & Konseling BK dengan Triase Gemini AI, serta Executive Briefing.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -74,6 +74,17 @@ interface ObservabilityPayload {
       fallback_count: number;
     }>;
   };
+  circuitBreakers?: Record<
+    string,
+    {
+      state: 'closed' | 'open' | 'half-open' | string;
+      consecutiveFailures: number;
+      openedAt: string | null;
+      nextRetryAt?: string | null;
+      lastError?: string | null;
+    }
+  >;
+  migrationsCount?: number;
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -102,6 +113,7 @@ const FEATURE_LABELS: Record<string, string> = {
   weekly_briefing: 'AI Executive Weekly Briefing',
   semantic_search: 'Semantic Search Embedding (Gemini)',
   wellbeing_insight: 'Insight Wellbeing Konseling (Agregat)',
+  content_translation: 'Draft Terjemahan Konten Multi-Bahasa',
 };
 
 export function AdminHealthPage() {
@@ -278,9 +290,56 @@ export function AdminHealthPage() {
                   <Badge variant={data.health.backupEncryptionConfigured ? 'success' : 'neutral'}>
                     Enkripsi Backup AES-256-GCM: {data.health.backupEncryptionConfigured ? 'Aktif' : 'Opsional'}
                   </Badge>
+                  <Badge variant="info">
+                    Skema Migrasi: {data.migrationsCount ?? 10} berkas SQL
+                  </Badge>
                 </div>
               </CardBody>
             </Card>
+
+            {/* Circuit Breakers Status Card */}
+            {data.circuitBreakers && Object.keys(data.circuitBreakers).length > 0 && (
+              <Card>
+                <CardHeader
+                  title="Circuit Breakers Layanan Eksternal"
+                  description="Proteksi kegagalan beruntun otomatis (threshold 5 error -> cooldown 60 detik -> half-open probe)."
+                />
+                <CardBody>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {Object.entries(data.circuitBreakers).map(([name, cb]) => {
+                      const stateLower = String(cb.state || 'closed').toLowerCase();
+                      return (
+                        <div
+                          key={name}
+                          className="rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3 flex items-center justify-between gap-3"
+                        >
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-900 dark:text-neutral-100">
+                              {name}
+                            </p>
+                            <p className="text-[11px] font-mono text-neutral-500">
+                              Failures: {cb.consecutiveFailures}
+                              {cb.nextRetryAt ? ` · Probe: ${cb.nextRetryAt.slice(11, 19)}` : ''}
+                            </p>
+                          </div>
+                          <Badge
+                            variant={
+                              stateLower === 'closed'
+                                ? 'success'
+                                : stateLower === 'half-open'
+                                  ? 'warning'
+                                  : 'danger'
+                            }
+                          >
+                            {stateLower.toUpperCase()}
+                          </Badge>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardBody>
+              </Card>
+            )}
 
             {/* Charts: Endpoint Traffic & Error Rate */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

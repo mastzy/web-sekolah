@@ -82,12 +82,18 @@ export function SiswaWellbeingPage() {
   const [sleepHours, setSleepHours] = useState<string>('7.5');
   const [notes, setNotes] = useState<string>('');
   const [shareWithBk, setShareWithBk] = useState<boolean>(false);
+  const [consentAccepted, setConsentAccepted] = useState<boolean>(false);
+  const [consentCheckedAt, setConsentCheckedAt] = useState<string | null>(null);
+  const [consentLoading, setConsentLoading] = useState<boolean>(false);
 
   const loadMyWellbeing = useCallback(async () => {
     if (!session) return;
     setLoading(true);
     try {
-      const res = await fetch('/api/wellbeing/my', { headers: getAuthHeaders() });
+      const [res, consentRes] = await Promise.all([
+        fetch('/api/wellbeing/my', { headers: getAuthHeaders() }),
+        fetch('/api/consents', { headers: getAuthHeaders() }),
+      ]);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Gagal memuat wellbeing tracker.');
       const payload = json.data as MyWellbeingPayload;
@@ -101,12 +107,53 @@ export function SiswaWellbeingPage() {
       } else {
         setShareWithBk(false);
       }
+
+      if (consentRes.ok) {
+        const cJson = await consentRes.json();
+        const items = (cJson?.data?.items || []) as Array<{
+          consent_type: string;
+          consented: boolean;
+          consented_at?: string;
+        }>;
+        const wb = items.find((c) => c.consent_type === 'wellbeing_tracker');
+        setConsentAccepted(Boolean(wb?.consented));
+        setConsentCheckedAt(wb?.consented_at || null);
+      }
     } catch (err) {
       notify(getErrorMessage(err, 'Gagal memuat wellbeing Anda.'), 'error');
     } finally {
       setLoading(false);
     }
   }, [session, getAuthHeaders, notify]);
+
+  const handleToggleConsent = async (nextAccepted: boolean) => {
+    setConsentLoading(true);
+    try {
+      const res = await fetch('/api/consents', {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          consent_type: 'wellbeing_tracker',
+          consented: nextAccepted,
+          policy_version: '2026-12-10',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Gagal memperbarui persetujuan privasi.');
+      setConsentAccepted(Boolean(json.data?.consented));
+      setConsentCheckedAt(json.data?.consented_at || null);
+      notify(
+        nextAccepted
+          ? 'Persetujuan privasi Wellbeing Tracker aktif.'
+          : 'Persetujuan Wellbeing Tracker dicabut.',
+        nextAccepted ? 'success' : 'info'
+      );
+    } catch (err) {
+      notify(getErrorMessage(err, 'Gagal menyimpan persetujuan.'), 'error');
+    } finally {
+      setConsentLoading(false);
+    }
+  };
 
   useEffect(() => {
     void loadMyWellbeing();
@@ -199,6 +246,43 @@ export function SiswaWellbeingPage() {
           pernah dibagikan secara otomatis dan hanya dapat dibaca Guru BK jika Anda mengaktifkan opsi{' '}
           <em>&quot;Bagikan ke Guru BK&quot;</em> secara eksplisit.
         </Alert>
+
+        <Card>
+          <CardBody className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1 max-w-2xl">
+              <div className="flex items-center gap-2">
+                <ShieldCheck
+                  className={`h-4 w-4 ${
+                    consentAccepted ? 'text-success-600' : 'text-warning-600'
+                  }`}
+                />
+                <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                  Persetujuan Privasi Wellbeing Tracker
+                </span>
+                <Badge variant={consentAccepted ? 'success' : 'warning'}>
+                  {consentAccepted ? 'Disetujui' : 'Perlu Persetujuan'}
+                </Badge>
+              </div>
+              <p className="text-xs text-neutral-600 dark:text-neutral-300">
+                Saya memahami bahwa data check-in mood, stres, dan jam tidur disimpan secara privat dan
+                hanya digunakan untuk refleksi pribadi serta agregat anonim sekolah, sesuai{' '}
+                <Link to="/privasi" className="text-primary-600 dark:text-primary-400 underline">
+                  Kebijakan Privasi EduCore SIM
+                </Link>
+                .
+                {consentCheckedAt ? ` (Tercatat: ${formatDateWIB(consentCheckedAt.slice(0, 10))})` : ''}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant={consentAccepted ? 'outline' : 'primary'}
+              loading={consentLoading}
+              onClick={() => void handleToggleConsent(!consentAccepted)}
+            >
+              {consentAccepted ? 'Cabut Persetujuan' : 'Setujui & Aktifkan Check-In'}
+            </Button>
+          </CardBody>
+        </Card>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiCard
@@ -329,8 +413,18 @@ export function SiswaWellbeingPage() {
                   </p>
                 </div>
 
-                <Button type="submit" variant="primary" className="w-full" loading={saving}>
-                  {data?.todayCheckin ? 'Perbarui Check-In Hari Ini' : 'Simpan Check-In Harian'}
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="w-full"
+                  loading={saving}
+                  disabled={!consentAccepted}
+                >
+                  {!consentAccepted
+                    ? 'Setujui Privasi di Atas Terlebih Dahulu'
+                    : data?.todayCheckin
+                      ? 'Perbarui Check-In Hari Ini'
+                      : 'Simpan Check-In Harian'}
                 </Button>
               </form>
             </CardBody>

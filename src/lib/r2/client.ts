@@ -7,6 +7,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import crypto from 'crypto';
+import { circuitBreakers } from '../resilience';
 
 export const ALLOWED_UPLOAD_MIME_TYPES = [
   'image/jpeg',
@@ -31,7 +32,10 @@ export type UploadPurpose =
   | 'asset_photo'
   | 'school_logo'
   | 'expense_receipt'
-  | 'expense_transfer_proof';
+  | 'expense_transfer_proof'
+  | 'certification_doc'
+  | 'pd_doc'
+  | 'compliance_export';
 
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -185,7 +189,9 @@ export async function createPresignedPutUrl(params: {
     ContentLength: params.fileSizeBytes,
   });
 
-  const uploadUrl = await getSignedUrl(client, command, { expiresIn: 300 });
+  const uploadUrl = await circuitBreakers.execute('r2', () =>
+    getSignedUrl(client, command, { expiresIn: 300 })
+  );
   return { uploadUrl, mode: 'r2' };
 }
 
@@ -211,7 +217,9 @@ export async function createPresignedGetUrl(
     Key: objectKey,
   });
 
-  const viewUrl = await getSignedUrl(client, command, { expiresIn: 300 });
+  const viewUrl = await circuitBreakers.execute('r2', () =>
+    getSignedUrl(client, command, { expiresIn: 300 })
+  );
   return { viewUrl, mode: 'r2' };
 }
 
@@ -224,14 +232,16 @@ export async function putObjectBuffer(params: {
     return { mode: 'preview_local' };
   }
   const client = getR2Client();
-  await client.send(
-    new PutObjectCommand({
-      Bucket: getBucketName(),
-      Key: params.objectKey,
-      Body: params.body,
-      ContentType: params.contentType,
-      ContentLength: params.body.length,
-    })
+  await circuitBreakers.execute('r2', () =>
+    client.send(
+      new PutObjectCommand({
+        Bucket: getBucketName(),
+        Key: params.objectKey,
+        Body: params.body,
+        ContentType: params.contentType,
+        ContentLength: params.body.length,
+      })
+    )
   );
   return { mode: 'r2' };
 }
@@ -239,11 +249,13 @@ export async function putObjectBuffer(params: {
 export async function deleteObjectKey(objectKey: string): Promise<void> {
   if (!isR2Configured()) return;
   const client = getR2Client();
-  await client.send(
-    new DeleteObjectCommand({
-      Bucket: getBucketName(),
-      Key: objectKey,
-    })
+  await circuitBreakers.execute('r2', () =>
+    client.send(
+      new DeleteObjectCommand({
+        Bucket: getBucketName(),
+        Key: objectKey,
+      })
+    )
   );
 }
 
@@ -265,11 +277,13 @@ export async function getR2UsageSummary(): Promise<{
   }
   try {
     const client = getR2Client();
-    const res = await client.send(
-      new ListObjectsV2Command({
-        Bucket: getBucketName(),
-        MaxKeys: 1000,
-      })
+    const res = await circuitBreakers.execute('r2', () =>
+      client.send(
+        new ListObjectsV2Command({
+          Bucket: getBucketName(),
+          MaxKeys: 1000,
+        })
+      )
     );
     const items = res.Contents || [];
     let totalBytes = 0;

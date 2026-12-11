@@ -47,8 +47,10 @@ function QuestionImagePreview({
     imageKey.startsWith('https://') ||
     imageKey.startsWith('/');
   const [url, setUrl] = useState<string | null>(isDirectUrl ? imageKey : null);
+  const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
+    setImgError(false);
     if (isDirectUrl) {
       setUrl(imageKey);
       return;
@@ -68,10 +70,18 @@ function QuestionImagePreview({
   }, [imageKey, isDirectUrl, getAuthHeaders]);
 
   if (!url) return null;
+  if (imgError) {
+    return (
+      <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+        Ilustrasi soal tidak tersedia atau gagal dimuat.
+      </div>
+    );
+  }
   return (
     <img
       src={url}
       alt="Ilustrasi soal CBT"
+      onError={() => setImgError(true)}
       className="mt-3 max-h-56 rounded-lg border border-slate-200 object-contain bg-slate-50"
     />
   );

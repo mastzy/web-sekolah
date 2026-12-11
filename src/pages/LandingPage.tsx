@@ -15,8 +15,9 @@ import {
   Sparkles,
   Wallet,
 } from 'lucide-react';
-import { ThemeToggle } from '../components/ui';
+import { LocaleToggle, ThemeToggle } from '../components/ui';
 import { ConnectionStatusBadge } from '../components/ConnectionStatusBadge';
+import { useEduCore } from '../context/EduCoreContext';
 
 const ROLE_HIGHLIGHTS = [
   {
@@ -43,7 +44,10 @@ const ROLE_HIGHLIGHTS = [
 
 export function LandingPage() {
   const navigate = useNavigate();
+  const { locale } = useEduCore();
+  const isEn = locale === 'en';
   const [receiptCode, setReceiptCode] = useState('');
+  const [heroImgError, setHeroImgError] = useState(false);
 
   const handleVerifySubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,19 +115,23 @@ export function LandingPage() {
         <section className="max-w-7xl mx-auto px-4 sm:px-8 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
           <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
             <div className="flex items-center gap-2 text-xs font-medium text-primary-600 dark:text-primary-400">
-              <span>Portal Operasional & Akademik Sekolah</span>
+              <span>
+                {isEn ? 'School Operations & Academic Portal' : 'Portal Operasional & Akademik Sekolah'}
+              </span>
               <span aria-hidden="true">·</span>
-              <span>6 Peran Terintegrasi</span>
+              <span>{isEn ? '6 Integrated Roles' : '6 Peran Terintegrasi'}</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-neutral-900 dark:text-white leading-[1.12] text-balance">
-              Tata kelola sekolah modern dalam satu sistem terpadu.
+              {isEn
+                ? 'Modern school governance in one unified platform.'
+                : 'Tata kelola sekolah modern dalam satu sistem terpadu.'}
             </h1>
 
             <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-300 leading-relaxed max-w-xl">
-              Kelola presensi harian, jadwal pelajaran, materi & tugas, ujian CBT anti-cheat,
-              pembayaran SPP ber-QR, perpustakaan, hingga laporan eksekutif dengan dukungan Mode
-              Demo instan.
+              {isEn
+                ? 'Manage daily attendance, class schedules, learning materials, anti-cheat CBT exams, QR tuition payments, library loans, and executive reporting with instant Demo Mode.'
+                : 'Kelola presensi harian, jadwal pelajaran, materi & tugas, ujian CBT anti-cheat, pembayaran SPP ber-QR, perpustakaan, hingga laporan eksekutif dengan dukungan Mode Demo instan.'}
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -131,7 +139,7 @@ export function LandingPage() {
                 to="/login"
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 transition-all shadow-card whitespace-nowrap"
               >
-                <span>Buka Portal Sekolah</span>
+                <span>{isEn ? 'Open School Portal' : 'Buka Portal Sekolah'}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <a
@@ -139,8 +147,9 @@ export function LandingPage() {
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-border-subtle bg-surface-card text-neutral-800 dark:text-neutral-100 text-sm font-medium hover:bg-surface-muted transition-colors whitespace-nowrap"
               >
                 <QrCode className="h-4 w-4 text-primary-600 dark:text-primary-400" />
-                <span>Cek Kuitansi SPP</span>
+                <span>{isEn ? 'Verify Tuition Receipt' : 'Cek Kuitansi SPP'}</span>
               </a>
+              <LocaleToggle compact />
               <ThemeToggle compact />
             </div>
 
@@ -158,12 +167,19 @@ export function LandingPage() {
 
           <div className="lg:col-span-6 flex">
             <div className="relative w-full rounded-2xl overflow-hidden border border-border-subtle shadow-card bg-neutral-900 min-h-[280px] lg:min-h-[400px]">
-              <img
-                src="/src/assets/images/educore_campus_hero_1796744251858.jpg"
-                alt="Lingkungan kampus sekolah modern dengan ruang perpustakaan kaca"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
+              {!heroImgError ? (
+                <img
+                  src="/src/assets/images/educore_campus_hero_1796744251858.jpg"
+                  alt="Lingkungan kampus sekolah modern dengan ruang perpustakaan kaca"
+                  referrerPolicy="no-referrer"
+                  onError={() => setHeroImgError(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full min-h-[280px] lg:min-h-[400px] bg-gradient-to-br from-primary-800 via-primary-900 to-neutral-950 flex items-center justify-center">
+                  <GraduationCap className="h-20 w-20 text-primary-300/40" />
+                </div>
+              )}
               <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/85 via-neutral-950/25 to-transparent" />
               <div className="absolute bottom-5 left-5 right-5 text-white space-y-1">
                 <p className="text-xs text-neutral-300">
@@ -354,13 +370,19 @@ export function LandingPage() {
       <footer className="border-t border-border-subtle bg-surface-card py-6 px-4 sm:px-8">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-neutral-500 dark:text-neutral-400">
           <span>EduCore SIM · Sistem Informasi Manajemen Sekolah Terpadu</span>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <ConnectionStatusBadge />
+            <Link to="/privasi" className="hover:text-neutral-900 dark:hover:text-white transition-colors">
+              {isEn ? 'Privacy Policy' : 'Kebijakan Privasi'}
+            </Link>
+            <Link to="/syarat" className="hover:text-neutral-900 dark:hover:text-white transition-colors">
+              {isEn ? 'Terms of Service' : 'Syarat & Ketentuan'}
+            </Link>
             <Link to="/developers" className="hover:text-neutral-900 dark:hover:text-white transition-colors">
               Developer API
             </Link>
             <Link to="/login" className="font-medium text-primary-600 dark:text-primary-400 hover:underline">
-              Masuk Portal
+              {isEn ? 'Sign In' : 'Masuk Portal'}
             </Link>
           </div>
         </div>

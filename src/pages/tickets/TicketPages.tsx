@@ -31,8 +31,10 @@ function TicketAttachmentViewer({
   getAuthHeaders: () => Record<string, string>;
 }) {
   const [viewUrl, setViewUrl] = useState<string | null>(null);
+  const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
+    setImgError(false);
     let active = true;
     fetch(`/api/upload/signed-get?key=${encodeURIComponent(objectKey)}`, {
       headers: getAuthHeaders(),
@@ -53,11 +55,18 @@ function TicketAttachmentViewer({
       <p className="text-xs font-medium text-slate-600 mb-2">
         Lampiran Foto Laporan
       </p>
-      <img
-        src={viewUrl}
-        alt="Lampiran tiket"
-        className="max-h-60 rounded border border-slate-200 object-contain bg-white"
-      />
+      {imgError ? (
+        <p className="text-xs text-slate-500">
+          Lampiran gambar gagal dimuat atau tautan bertanda tangan telah kedaluwarsa.
+        </p>
+      ) : (
+        <img
+          src={viewUrl}
+          alt="Lampiran tiket"
+          onError={() => setImgError(true)}
+          className="max-h-60 rounded border border-slate-200 object-contain bg-white"
+        />
+      )}
     </div>
   );
 }

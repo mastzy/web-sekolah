@@ -47,6 +47,23 @@ export function NotificationBell() {
   const [earnedBadgeNotifs, setEarnedBadgeNotifs] = useState<
     Array<{ id: string; badgeName: string; points: number }>
   >([]);
+  const [riskNotifs, setRiskNotifs] = useState<
+    Array<{ id: string; studentName: string; riskType: string; severity: string }>
+  >([]);
+  const [certExpiryNotifs, setCertExpiryNotifs] = useState<
+    Array<{
+      id: string;
+      name: string;
+      teacherName: string;
+      isExpired: boolean;
+      daysLeft: number | null;
+    }>
+  >([]);
+  const [webhookAlert, setWebhookAlert] = useState<{
+    total: number;
+    failed: number;
+    successRatePct: number;
+  } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Close popover on outside click or Escape
@@ -76,6 +93,28 @@ export function NotificationBell() {
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [session, refreshLiveData]);
+
+  useEffect(() => {
+    if (!session || session.role !== 'super_admin') {
+      setWebhookAlert(null);
+      return;
+    }
+    let active = true;
+    fetch('/api/admin/webhooks', { headers: getAuthHeaders() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.data) return;
+        if (json.data.lowSuccessAlert && json.data.stats24h) {
+          setWebhookAlert(json.data.stats24h);
+        } else {
+          setWebhookAlert(null);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session, getAuthHeaders]);
 
   useEffect(() => {
     if (!session || session.role !== 'siswa') {
@@ -118,11 +157,93 @@ export function NotificationBell() {
     };
   }, [session, getAuthHeaders]);
 
+  useEffect(() => {
+    if (!session || session.role !== 'guru_bk') {
+      setRiskNotifs([]);
+      return;
+    }
+    let active = true;
+    fetch('/api/risk-alerts?status=open&severity=high', { headers: getAuthHeaders() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.data?.items) return;
+        const rows = (json.data.items as Array<{
+          id: string;
+          student_name?: string;
+          risk_type: string;
+          severity: string;
+        }>).slice(0, 5);
+        setRiskNotifs(
+          rows.map((r) => ({
+            id: r.id,
+            studentName: r.student_name || 'Siswa',
+            riskType: r.risk_type,
+            severity: r.severity,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session, getAuthHeaders]);
+
+  useEffect(() => {
+    if (
+      !session ||
+      (session.role !== 'super_admin' &&
+        session.role !== 'guru' &&
+        session.role !== 'guru_bk')
+    ) {
+      setCertExpiryNotifs([]);
+      return;
+    }
+    let active = true;
+    fetch('/api/certifications/overview', { headers: getAuthHeaders() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.data?.certifications) return;
+        const rows = (json.data.certifications as Array<{
+          id: string;
+          name: string;
+          teacher_name?: string;
+          effective_status: string;
+          is_expiring_soon: boolean;
+          days_until_expiry: number | null;
+        }>)
+          .filter((c) => c.effective_status === 'expired' || c.is_expiring_soon)
+          .slice(0, 5);
+        setCertExpiryNotifs(
+          rows.map((c) => ({
+            id: c.id,
+            name: c.name,
+            teacherName: c.teacher_name || 'Guru',
+            isExpired: c.effective_status === 'expired',
+            daysLeft: c.days_until_expiry,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session, getAuthHeaders]);
+
   const notifications = useMemo<DerivedNotification[]>(() => {
     if (!session) return [];
     const items: DerivedNotification[] = [];
 
     if (session.role === 'super_admin') {
+      if (webhookAlert) {
+        items.push({
+          id: 'webhook-low-success',
+          title: `Success Rate Webhook Rendah (${webhookAlert.successRatePct}%)`,
+          detail: `${webhookAlert.failed} dari ${webhookAlert.total} pengiriman 24 jam gagal.`,
+          to: '/dashboard/admin/webhooks',
+          urgent: true,
+          icon: 'alert',
+        });
+      }
       for (const inv of invoices) {
         if (inv.status === 'pending_verification') {
           const stu = students.find((s) => s.id === inv.student_id);
@@ -153,6 +274,18 @@ export function NotificationBell() {
             icon: t.urgency === 'darurat' ? 'alert' : 'ticket',
           });
         }
+      }
+      for (const c of certExpiryNotifs) {
+        items.push({
+          id: `cert-${c.id}`,
+          title: c.isExpired
+            ? 'Sertifikasi Guru Kedaluwarsa'
+            : `Sertifikasi Berakhir ${c.daysLeft ?? '<= 30'} Hari Lagi`,
+          detail: `${c.teacherName} · ${c.name}`,
+          to: '/dashboard/admin/certifications',
+          urgent: c.isExpired,
+          icon: 'alert',
+        });
       }
     } else if (session.role === 'guru') {
       const myExams = cbtExams.filter((e) => e.created_by === session.id);
@@ -201,7 +334,41 @@ export function NotificationBell() {
           }
         }
       }
+      for (const c of certExpiryNotifs) {
+        items.push({
+          id: `gcert-${c.id}`,
+          title: c.isExpired
+            ? 'Sertifikasi Anda Kedaluwarsa'
+            : `Sertifikasi Berakhir ${c.daysLeft ?? '<= 30'} Hari Lagi`,
+          detail: c.name,
+          to: '/dashboard/guru/pd',
+          urgent: c.isExpired,
+          icon: 'alert',
+        });
+      }
     } else if (session.role === 'guru_bk') {
+      for (const r of riskNotifs) {
+        items.push({
+          id: `risk-${r.id}`,
+          title: `Risiko Tinggi Terdeteksi (${r.riskType})`,
+          detail: `${r.studentName} · Segera tindak lanjuti di Predictive Risk Alerts.`,
+          to: '/dashboard/bk/risk',
+          urgent: true,
+          icon: 'alert',
+        });
+      }
+      for (const c of certExpiryNotifs) {
+        items.push({
+          id: `bkcert-${c.id}`,
+          title: c.isExpired
+            ? 'Sertifikasi Anda Kedaluwarsa'
+            : `Sertifikasi Berakhir ${c.daysLeft ?? '<= 30'} Hari Lagi`,
+          detail: c.name,
+          to: '/dashboard/bk/pd',
+          urgent: c.isExpired,
+          icon: 'alert',
+        });
+      }
       const bkTickets = [...tickets]
         .filter(
           (t) =>
@@ -421,6 +588,8 @@ export function NotificationBell() {
     assignmentSubmissions,
     attendances,
     earnedBadgeNotifs,
+    riskNotifs,
+    certExpiryNotifs,
   ]);
 
   const urgentCount = notifications.filter((n) => n.urgent).length;

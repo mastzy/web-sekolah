@@ -14,6 +14,7 @@ import {
   INITIAL_CBT_EXAMS,
   INITIAL_CBT_QUESTIONS,
   INITIAL_CLASSES,
+  INITIAL_CONTENT_TRANSLATIONS,
   INITIAL_EXTRACURRICULAR_ATTENDANCE,
   INITIAL_EXTRACURRICULAR_MEMBERS,
   INITIAL_EXTRACURRICULARS,
@@ -51,6 +52,7 @@ import type {
   CbtExam,
   CbtOptionKey,
   CbtQuestion,
+  ContentTranslationRecord,
   Extracurricular,
   ExtracurricularAttendance,
   ExtracurricularMember,
@@ -60,6 +62,7 @@ import type {
   Invoice,
   LibraryBook,
   LibraryLoan,
+  LocaleCode,
   Material,
   Profile,
   SarprasAssetItem,
@@ -78,6 +81,8 @@ import type {
   TicketStatus,
   TicketType,
   TicketUrgency,
+  TranslationEntityType,
+  TranslationStatus,
   UserRole,
 } from '../types/educore';
 
@@ -125,6 +130,9 @@ interface EduCoreContextValue {
   academicEvents: AcademicEvent[];
   schoolSettings: SchoolSettings;
   teacherAttendances: TeacherAttendance[];
+  locale: LocaleCode;
+  setLocale: (next: LocaleCode) => void;
+  contentTranslations: ContentTranslationRecord[];
   toasts: ToastNotice[];
   notify: (message: string, tone?: ToastNotice['tone']) => void;
   dismissToast: (id: string) => void;
@@ -421,6 +429,29 @@ interface EduCoreContextValue {
     }
   ) => Promise<Announcement>;
   deleteAnnouncement: (announcementId: string) => Promise<void>;
+  // Multi-language Content (Modul 14)
+  saveContentTranslation: (input: {
+    entity_type: TranslationEntityType;
+    entity_id: string;
+    locale?: LocaleCode;
+    title: string;
+    content: string;
+    status: TranslationStatus;
+  }) => Promise<ContentTranslationRecord>;
+  generateAiTranslationDraft: (input: {
+    entity_type: TranslationEntityType;
+    entity_id?: string;
+    title: string;
+    content: string;
+    target_locale?: LocaleCode;
+    save_draft?: boolean;
+  }) => Promise<ContentTranslationRecord>;
+  getLocalizedText: (
+    entityType: TranslationEntityType,
+    entityId: string,
+    fallbackTitle: string,
+    fallbackContent?: string | null
+  ) => { title: string; content: string; isTranslated: boolean };
   // Phase 3 Modul 3 — Perpustakaan Digital
   createLibraryBook: (input: {
     title: string;
@@ -617,8 +648,27 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
   const [teacherAttendances, setTeacherAttendances] = useState<TeacherAttendance[]>(
     INITIAL_TEACHER_ATTENDANCES
   );
+  const [locale, setLocaleState] = useState<LocaleCode>(() => {
+    try {
+      return localStorage.getItem('educore-locale') === 'en' ? 'en' : 'id';
+    } catch {
+      return 'id';
+    }
+  });
+  const [contentTranslations, setContentTranslations] = useState<ContentTranslationRecord[]>(
+    INITIAL_CONTENT_TRANSLATIONS
+  );
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
   const toastApi = useToast();
+
+  const setLocale = useCallback((next: LocaleCode) => {
+    setLocaleState(next);
+    try {
+      localStorage.setItem('educore-locale', next);
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
 
   const supabaseAvailable = isSupabaseConfigured();
 
@@ -788,6 +838,14 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
       if (evRes.data) setAcademicEvents(evRes.data as AcademicEvent[]);
       if (setRes.data) setSchoolSettings(setRes.data as SchoolSettings);
       if (tAttRes.data) setTeacherAttendances(tAttRes.data as TeacherAttendance[]);
+      try {
+        const transRes = await client.from('content_translations').select('*');
+        if (!transRes.error && Array.isArray(transRes.data)) {
+          setContentTranslations(transRes.data as ContentTranslationRecord[]);
+        }
+      } catch {
+        // Non-fatal if migration hasn't run yet
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memuat data dari Supabase.';
       setDataError(msg);
@@ -908,6 +966,7 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
       setAcademicEvents(INITIAL_ACADEMIC_EVENTS);
       setSchoolSettings(INITIAL_SCHOOL_SETTINGS);
       setTeacherAttendances(INITIAL_TEACHER_ATTENDANCES);
+      setContentTranslations(INITIAL_CONTENT_TRANSLATIONS);
       setSession(nextSession);
       return nextSession;
     },
@@ -4266,6 +4325,136 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
     [session, getAuthHeaders, notify]
   );
 
+  // --------------------------------------------------------------------------
+  // Modul 14 — Multi-Language Content Translations
+  // --------------------------------------------------------------------------
+  const saveContentTranslation = useCallback(
+    async (input: {
+      entity_type: TranslationEntityType;
+      entity_id: string;
+      locale?: LocaleCode;
+      title: string;
+      content: string;
+      status: TranslationStatus;
+    }): Promise<ContentTranslationRecord> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      const resp = await fetch('/api/translations', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({
+          entity_type: input.entity_type,
+          entity_id: input.entity_id,
+          locale: input.locale ?? 'en',
+          title: input.title,
+          content: input.content,
+          status: input.status,
+        }),
+      });
+      const json = await resp.json();
+      if (!resp.ok) throw new Error(json.error || 'Gagal menyimpan terjemahan konten.');
+      const saved = json.data as ContentTranslationRecord;
+      setContentTranslations((prev) => {
+        const idx = prev.findIndex(
+          (item) =>
+            item.entity_type === saved.entity_type &&
+            item.entity_id === saved.entity_id &&
+            item.locale === saved.locale
+        );
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = saved;
+          return next;
+        }
+        return [saved, ...prev];
+      });
+      notify(
+        saved.status === 'published'
+          ? 'Terjemahan EN dipublikasikan.'
+          : 'Draft terjemahan EN disimpan.',
+        'success'
+      );
+      return saved;
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const generateAiTranslationDraft = useCallback(
+    async (input: {
+      entity_type: TranslationEntityType;
+      entity_id?: string;
+      title: string;
+      content: string;
+      target_locale?: LocaleCode;
+      save_draft?: boolean;
+    }): Promise<ContentTranslationRecord> => {
+      if (!session) throw new Error('Sesi tidak ditemukan.');
+      const resp = await fetch('/api/translations/ai-draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({
+          entity_type: input.entity_type,
+          entity_id: input.entity_id,
+          title: input.title,
+          content: input.content,
+          target_locale: input.target_locale ?? 'en',
+          save_draft: input.save_draft ?? Boolean(input.entity_id),
+        }),
+      });
+      const json = await resp.json();
+      if (!resp.ok) throw new Error(json.error || 'Gagal membuat draf terjemahan AI.');
+      const saved = json.data as ContentTranslationRecord;
+      if (input.entity_id) {
+        setContentTranslations((prev) => {
+          const idx = prev.findIndex(
+            (item) =>
+              item.entity_type === saved.entity_type &&
+              item.entity_id === saved.entity_id &&
+              item.locale === saved.locale
+          );
+          if (idx >= 0) {
+            const next = [...prev];
+            next[idx] = saved;
+            return next;
+          }
+          return [saved, ...prev];
+        });
+      }
+      notify('Draf terjemahan AI siap ditinjau di tab English.', 'info');
+      return saved;
+    },
+    [session, getAuthHeaders, notify]
+  );
+
+  const getLocalizedText = useCallback(
+    (
+      entityType: TranslationEntityType,
+      entityId: string,
+      fallbackTitle: string,
+      fallbackContent?: string | null
+    ): { title: string; content: string; isTranslated: boolean } => {
+      const safeContent = fallbackContent || '';
+      if (locale !== 'en') {
+        return { title: fallbackTitle, content: safeContent, isTranslated: false };
+      }
+      const match = contentTranslations.find(
+        (t) =>
+          t.entity_type === entityType &&
+          t.entity_id === entityId &&
+          t.locale === 'en' &&
+          t.status === 'published'
+      );
+      if (!match) {
+        return { title: fallbackTitle, content: safeContent, isTranslated: false };
+      }
+      return {
+        title: match.title || fallbackTitle,
+        content: match.content || safeContent,
+        isTranslated: true,
+      };
+    },
+    [locale, contentTranslations]
+  );
+
   return (
     <EduCoreContext.Provider
       value={{
@@ -4305,6 +4494,9 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         academicEvents,
         schoolSettings,
         teacherAttendances,
+        locale,
+        setLocale,
+        contentTranslations,
         toasts,
         notify,
         dismissToast,
@@ -4359,6 +4551,9 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
         createAnnouncement,
         updateAnnouncement,
         deleteAnnouncement,
+        saveContentTranslation,
+        generateAiTranslationDraft,
+        getLocalizedText,
         createLibraryBook,
         updateLibraryBook,
         deleteLibraryBook,

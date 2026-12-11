@@ -757,3 +757,127 @@ export interface CollabPresenceRecord {
   last_seen: string;
 }
 
+// ============================================================================
+// Phase 10 Part 3 — Modul 11 (Risk Alerts), Modul 12 (Compliance), Modul 13 (Certs & PD)
+// ============================================================================
+export type RiskType = 'attendance' | 'academic' | 'financial' | 'wellbeing' | 'discipline';
+export type RiskSeverity = 'low' | 'medium' | 'high';
+export type RiskAlertStatus = 'open' | 'acknowledged' | 'resolved' | 'dismissed';
+
+export interface RiskAlertRecord {
+  id: string;
+  student_id: string;
+  risk_type: RiskType;
+  severity: RiskSeverity;
+  reason: string;
+  indicators: Record<string, unknown>;
+  status: RiskAlertStatus;
+  assigned_to: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  resolution_notes: string | null;
+  created_at: string;
+}
+
+export type DataRequestType = 'access' | 'delete' | 'rectify' | 'portability';
+export type DataSubjectType = 'siswa' | 'wali_murid' | 'guru' | 'guru_bk' | 'staff';
+export type DataRequestStatus = 'pending' | 'processing' | 'fulfilled' | 'rejected';
+
+export interface DataRequestRecord {
+  id: string;
+  request_type: DataRequestType;
+  subject_type: DataSubjectType;
+  subject_id: string;
+  requested_by: string;
+  reason: string | null;
+  status: DataRequestStatus;
+  response_notes: string | null;
+  export_object_key?: string | null;
+  fulfilled_at: string | null;
+  rejection_reason: string | null;
+  handled_by: string | null;
+  created_at: string;
+}
+
+export interface RetentionPolicyRecord {
+  id: string;
+  table_name: string;
+  retention_days: number;
+  action: 'delete' | 'anonymize';
+  is_active: boolean;
+  last_run_at: string | null;
+  created_at: string;
+}
+
+export type CertificationStatus = 'active' | 'expired' | 'revoked';
+export type TeacherApprovalStatus = 'pending' | 'approved' | 'rejected';
+
+export interface CertificationRecord {
+  id: string;
+  teacher_id: string;
+  name: string;
+  issuer: string;
+  issued_date: string;
+  expires_at: string | null;
+  document_key: string | null;
+  status: CertificationStatus;
+  approval_status?: TeacherApprovalStatus;
+  created_at: string;
+}
+
+export interface ProfessionalDevelopmentRecord {
+  id: string;
+  teacher_id: string;
+  title: string;
+  provider: string | null;
+  hours: number | null;
+  completed_at: string | null;
+  document_key: string | null;
+  notes: string | null;
+  approval_status?: TeacherApprovalStatus;
+  created_at: string;
+}
+
+// ============================================================================
+// Phase 10 Part 4 — Modul 14 (Multi-Language Content) & Modul 15C (Consents)
+// ============================================================================
+export type LocaleCode = 'id' | 'en';
+export type TranslationEntityType =
+  | 'news_article'
+  | 'announcement'
+  | 'course'
+  | 'lesson'
+  | 'career_resource'
+  | 'survey'
+  | 'material';
+export type TranslationStatus = 'draft' | 'published';
+
+export interface ContentTranslationRecord {
+  id: string;
+  entity_type: TranslationEntityType;
+  entity_id: string;
+  locale: LocaleCode;
+  title: string | null;
+  content: string | null;
+  status: TranslationStatus;
+  translated_by: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export type ConsentType =
+  | 'privacy_terms'
+  | 'wellbeing_tracker'
+  | 'ai_processing'
+  | 'data_export';
+
+export interface UserConsentRecord {
+  id: string;
+  user_id: string;
+  consent_type: ConsentType;
+  consented: boolean;
+  policy_version: string;
+  consented_at: string;
+}
+
+

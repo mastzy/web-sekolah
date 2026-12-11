@@ -15,6 +15,7 @@ import { DashboardLayout } from './components/DashboardLayout';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { StatusPage } from './pages/StatusPage';
+import { PrivacyPolicyPage, TermsPage } from './pages/legal/LegalPages';
 
 // Phase 3 Pages & Modules
 import { AdminDashboardOverview, GuruDashboardOverview, BkDashboardOverview, SiswaDashboardOverview, WaliDashboardOverview } from './pages/dashboard/RoleDashboards';
@@ -55,6 +56,18 @@ import {
 } from './pages/wellbeing/WellbeingPages';
 import { AdminAnggaranPage, KepsekAnggaranPage } from './pages/budget/BudgetPages';
 import { CollabDocsPage } from './pages/collab/CollabDocsPages';
+import {
+  AdminRiskAlertsPage,
+  BkRiskAlertsPage,
+  KepsekRiskAlertsPage,
+  WaliRiskAlertsPage,
+} from './pages/risk/RiskAlertsPages';
+import { AdminCompliancePage } from './pages/compliance/CompliancePage';
+import {
+  AdminCertificationsPage,
+  GuruPdPage,
+  KepsekTeacherDevPage,
+} from './pages/certifications/CertificationsPages';
 
 function RoleGuard({ children }: { children: React.ReactNode }) {
   const { session, authReady } = useEduCore();
@@ -105,6 +118,8 @@ export default function App() {
                 <Route path="/status" element={<StatusPage />} />
                 <Route path="/verify/:receipt_code" element={<PublicVerifyPage />} />
                 <Route path="/developers" element={<DevelopersPage />} />
+                <Route path="/privasi" element={<PrivacyPolicyPage />} />
+                <Route path="/syarat" element={<TermsPage />} />
                 <Route
                   path="/search"
                   element={
@@ -146,6 +161,9 @@ export default function App() {
                 <Route path="/dashboard/admin/gamifikasi" element={<RoleGuard><AdminGamifikasiPage /></RoleGuard>} />
                 <Route path="/dashboard/admin/anggaran" element={<RoleGuard><AdminAnggaranPage /></RoleGuard>} />
                 <Route path="/dashboard/admin/dokumen" element={<RoleGuard><CollabDocsPage /></RoleGuard>} />
+                <Route path="/dashboard/admin/risk" element={<RoleGuard><AdminRiskAlertsPage /></RoleGuard>} />
+                <Route path="/dashboard/admin/compliance" element={<RoleGuard><AdminCompliancePage /></RoleGuard>} />
+                <Route path="/dashboard/admin/certifications" element={<RoleGuard><AdminCertificationsPage /></RoleGuard>} />
 
                 {/* Guru Dashboards & Phase 3 */}
                 <Route path="/dashboard/guru" element={<RoleGuard><GuruDashboardOverview /></RoleGuard>} />
@@ -162,15 +180,18 @@ export default function App() {
                 <Route path="/dashboard/guru/kalender" element={<RoleGuard><KalenderPage /></RoleGuard>} />
                 <Route path="/dashboard/guru/tiket" element={<RoleGuard><SubmitTicketPage /></RoleGuard>} />
                 <Route path="/dashboard/guru/dokumen" element={<RoleGuard><CollabDocsPage /></RoleGuard>} />
+                <Route path="/dashboard/guru/pd" element={<RoleGuard><GuruPdPage /></RoleGuard>} />
 
                 {/* Guru BK Dashboards & Phase 3 */}
                 <Route path="/dashboard/bk" element={<RoleGuard><BkDashboardOverview /></RoleGuard>} />
                 <Route path="/dashboard/bk/tiket" element={<RoleGuard><BkTiketPage /></RoleGuard>} />
+                <Route path="/dashboard/bk/risk" element={<RoleGuard><BkRiskAlertsPage /></RoleGuard>} />
                 <Route path="/dashboard/bk/disiplin" element={<RoleGuard><DisiplinPage /></RoleGuard>} />
                 <Route path="/dashboard/bk/disiplin/:studentId/print" element={<RoleGuard><DisiplinPrintPage /></RoleGuard>} />
                 <Route path="/dashboard/bk/kalender" element={<RoleGuard><KalenderPage /></RoleGuard>} />
                 <Route path="/dashboard/bk/wellbeing" element={<RoleGuard><BkWellbeingPage /></RoleGuard>} />
                 <Route path="/dashboard/bk/dokumen" element={<RoleGuard><CollabDocsPage /></RoleGuard>} />
+                <Route path="/dashboard/bk/pd" element={<RoleGuard><GuruPdPage /></RoleGuard>} />
 
                 {/* Siswa Dashboards & Phase 3 */}
                 <Route path="/dashboard/siswa" element={<RoleGuard><SiswaDashboardOverview /></RoleGuard>} />
@@ -201,6 +222,7 @@ export default function App() {
                 <Route path="/dashboard/wali/perpustakaan" element={<RoleGuard><PerpustakaanPage /></RoleGuard>} />
                 <Route path="/dashboard/wali/kalender" element={<RoleGuard><KalenderPage /></RoleGuard>} />
                 <Route path="/dashboard/wali/gamifikasi" element={<RoleGuard><WaliGamifikasiPage /></RoleGuard>} />
+                <Route path="/dashboard/wali/risk" element={<RoleGuard><WaliRiskAlertsPage /></RoleGuard>} />
 
                 {/* Kepala Sekolah Dashboards & Phase 3 */}
                 <Route path="/dashboard/kepsek" element={<RoleGuard><KepsekDashboardPage /></RoleGuard>} />
@@ -214,6 +236,8 @@ export default function App() {
                 <Route path="/dashboard/kepsek/wellbeing" element={<RoleGuard><KepsekWellbeingPage /></RoleGuard>} />
                 <Route path="/dashboard/kepsek/anggaran" element={<RoleGuard><KepsekAnggaranPage /></RoleGuard>} />
                 <Route path="/dashboard/kepsek/dokumen" element={<RoleGuard><CollabDocsPage /></RoleGuard>} />
+                <Route path="/dashboard/kepsek/risk" element={<RoleGuard><KepsekRiskAlertsPage /></RoleGuard>} />
+                <Route path="/dashboard/kepsek/teacher-development" element={<RoleGuard><KepsekTeacherDevPage /></RoleGuard>} />
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

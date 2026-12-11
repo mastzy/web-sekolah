@@ -1013,6 +1013,11 @@ export function AdminInvoiceVerifyPage() {
               <img
                 src={signedViewUrl}
                 alt="Bukti pembayaran SPP"
+                onError={() =>
+                  setProofError(
+                    'Gambar bukti pembayaran gagal dimuat. Periksa akses R2 atau muat ulang halaman.'
+                  )
+                }
                 className="w-full max-h-96 object-contain rounded-lg border border-slate-200 bg-slate-50"
               />
               <p className="font-mono text-xs text-slate-500 break-all">

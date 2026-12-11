@@ -1,5 +1,7 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { z } from 'zod';
+import { circuitBreakers } from '../resilience';
+import { maskPii } from '../security';
 import type { TicketType, TicketUrgency } from '../../types/educore';
 
 export const TriageOutputSchema = z.object({
@@ -72,11 +74,7 @@ function getSelectedModel(): string {
 }
 
 export function redactPiiForAi(input: string): string {
-  return input
-    .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[EMAIL_DISENSOR]')
-    .replace(/(?:\+62|62|0)8[1-9][0-9\s-]{6,12}/g, '[NO_HP_DISENSOR]')
-    .replace(/\b\d{16}\b/g, '[NIK_DISENSOR]')
-    .replace(/\b00\d{8}\b/g, '[NISN_DISENSOR]');
+  return maskPii(input);
 }
 
 function stripMarkdownJsonFence(raw: string): string {
@@ -89,23 +87,25 @@ async function generateContentWithFallback(
   ai: GoogleGenAI,
   request: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>
 ) {
-  const primary = getSelectedModel();
-  try {
-    return await ai.models.generateContent({ model: primary, ...request });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    const isModelUnavailable =
-      msg.includes('no longer available') ||
-      msg.includes('NOT_FOUND') ||
-      msg.includes('"code":404');
-    if (isModelUnavailable && primary !== 'gemini-3.5-flash-lite') {
-      return await ai.models.generateContent({
-        model: 'gemini-3.5-flash-lite',
-        ...request,
-      });
+  return circuitBreakers.execute('gemini', async () => {
+    const primary = getSelectedModel();
+    try {
+      return await ai.models.generateContent({ model: primary, ...request });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isModelUnavailable =
+        msg.includes('no longer available') ||
+        msg.includes('NOT_FOUND') ||
+        msg.includes('"code":404');
+      if (isModelUnavailable && primary !== 'gemini-3.5-flash-lite') {
+        return await ai.models.generateContent({
+          model: 'gemini-3.5-flash-lite',
+          ...request,
+        });
+      }
+      throw err;
     }
-    throw err;
-  }
+  });
 }
 
 export function ruleBasedTriageFallback(
@@ -403,13 +403,15 @@ export async function generateTextEmbedding768(
   }
 
   try {
-    const result = await ai.models.embedContent({
-      model: 'gemini-embedding-2',
-      contents: clean,
-      config: {
-        outputDimensionality: 768,
-      },
-    });
+    const result = await circuitBreakers.execute('gemini', () =>
+      ai.models.embedContent({
+        model: 'gemini-embedding-2',
+        contents: clean,
+        config: {
+          outputDimensionality: 768,
+        },
+      })
+    );
     const values = result.embeddings?.[0]?.values;
     if (Array.isArray(values) && values.length === 768) {
       return values;
@@ -464,9 +466,11 @@ export async function generateWellbeingInsight(
 
   const anomalySummary =
     input.anomalyClasses.length > 0
-      ? input.anomalyClasses
-          .map((a) => `${a.class_name}: mood ${a.avg_mood}/5, stres ${a.avg_stress}/5 (${a.reason})`)
-          .join('; ')
+      ? redactPiiForAi(
+          input.anomalyClasses
+            .map((a) => `${a.class_name}: mood ${a.avg_mood}/5, stres ${a.avg_stress}/5 (${a.reason})`)
+            .join('; ')
+        )
       : 'Tidak ada anomali signifikan';
 
   const prompt = `Data Agregat Wellbeing Sekolah (${input.periodDays} hari terakhir, TANPA identitas siswa/catatan pribadi):
@@ -501,5 +505,74 @@ Berikan SATU paragraf rekomendasi intervensi Bimbingan Konseling yang empatik, p
     };
   }
 }
+
+const TranslationOutputSchema = z.object({
+  title: z.string().trim().min(1).max(400),
+  content: z.string().trim().min(1).max(8000),
+});
+
+export async function translateContentWithGemini(params: {
+  title: string;
+  content: string;
+  targetLocale: 'en' | 'id';
+  entityType: string;
+}): Promise<{ title: string; content: string }> {
+  const ai = getGeminiClient();
+  if (!ai) {
+    throw new GeminiUnavailableError(
+      'GEMINI_API_KEY belum dikonfigurasi pada server. Isi terjemahan secara manual di tab English atau konfigurasi kunci Gemini.'
+    );
+  }
+
+  const safeTitle = redactPiiForAi(params.title.trim()).slice(0, 400);
+  const safeContent = redactPiiForAi(params.content.trim()).slice(0, 6000);
+  const targetLangName = params.targetLocale === 'en' ? 'English' : 'Bahasa Indonesia';
+
+  const prompt = `Terjemahkan konten portal sekolah (${params.entityType}) berikut ke ${targetLangName} dengan nada profesional, jelas, dan akurat tanpa menambah fakta baru.
+
+Judul:
+${safeTitle}
+
+Isi:
+${safeContent}`;
+
+  let rawText = '';
+  try {
+    const response = await generateContentWithFallback(ai, {
+      contents: prompt,
+      config: {
+        systemInstruction: `You are an official school communications translator. Translate the provided school portal content into natural, accurate ${targetLangName}. Return ONLY JSON matching { title, content }.`,
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            title: { type: Type.STRING },
+            content: { type: Type.STRING },
+          },
+          required: ['title', 'content'],
+        },
+      },
+    });
+    rawText = (response.text ?? '').trim();
+  } catch (err) {
+    throw new GeminiUnavailableError(
+      err instanceof Error
+        ? `Layanan terjemahan Gemini AI tidak tersedia: ${err.message}`
+        : 'Layanan terjemahan Gemini AI tidak tersedia.'
+    );
+  }
+
+  if (!rawText) {
+    throw new GeminiSchemaError('Gemini tidak mengembalikan hasil terjemahan.');
+  }
+
+  try {
+    const parsed = JSON.parse(stripMarkdownJsonFence(rawText));
+    return TranslationOutputSchema.parse(parsed);
+  } catch {
+    throw new GeminiSchemaError('Format JSON hasil terjemahan Gemini tidak sesuai skema.');
+  }
+}
+
 
 

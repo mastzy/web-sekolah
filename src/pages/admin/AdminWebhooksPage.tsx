@@ -66,6 +66,13 @@ export function AdminWebhooksPage() {
   const [deleteTarget, setDeleteTarget] = useState<WebhookRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [selectedHookFilter, setSelectedHookFilter] = useState<string>('all');
+  const [stats24h, setStats24h] = useState<{
+    total: number;
+    delivered: number;
+    failed: number;
+    successRatePct: number;
+  } | null>(null);
+  const [lowSuccessAlert, setLowSuccessAlert] = useState(false);
 
   const fetchData = useCallback(async () => {
     if (!session) return;
@@ -76,6 +83,8 @@ export function AdminWebhooksPage() {
       if (!res.ok) throw new Error(json.error || 'Gagal memuat konfigurasi webhook.');
       setWebhooks(json.data?.webhooks || []);
       setDeliveries(json.data?.deliveries || []);
+      setStats24h(json.data?.stats24h || null);
+      setLowSuccessAlert(Boolean(json.data?.lowSuccessAlert));
     } catch (err) {
       notify(getErrorMessage(err, 'Gagal memuat webhook.'), 'error');
     } finally {
@@ -281,6 +290,31 @@ export function AdminWebhooksPage() {
       }
     >
       <PageBody>
+        {lowSuccessAlert && stats24h && (
+          <Alert
+            variant="danger"
+            title={`Peringatan: Success Rate Webhook 24 Jam di Bawah 80% (${stats24h.successRatePct}%)`}
+          >
+            Sebanyak {stats24h.failed} dari {stats24h.total} pengiriman webhook dalam 24 jam terakhir gagal. Periksa endpoint penerima atau log pengiriman di bawah.
+          </Alert>
+        )}
+
+        {stats24h && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-4 py-2.5 text-xs">
+            <span className="font-semibold text-neutral-700 dark:text-neutral-200">
+              Statistik 24 Jam:
+            </span>
+            <Badge variant="neutral">Total: {stats24h.total}</Badge>
+            <Badge variant="success">Terkirim: {stats24h.delivered}</Badge>
+            <Badge variant={stats24h.failed > 0 ? 'danger' : 'neutral'}>
+              Gagal: {stats24h.failed}
+            </Badge>
+            <Badge variant={lowSuccessAlert ? 'danger' : 'primary'}>
+              Success Rate: {stats24h.successRatePct}%
+            </Badge>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Alert variant="info" title="Worker Retry In-Process (setTimeout, Maks 3x)">
             Pengiriman webhook berjalan asinkron di dalam proses Express dengan exponential backoff (percobaan ke-2 +1 detik, percobaan ke-3 +4 detik). Batasan: antrean retry di memori akan hilang apabila server restart sebelum percobaan ulang selesai.

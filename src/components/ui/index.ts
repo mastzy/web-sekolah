@@ -5,4 +5,5 @@ export * from './FormControls';
 export * from './Overlay';
 export * from './DataDisplay';
 export * from './ThemeToggle';
+export * from './LocaleToggle';
 export * from './KpiCard';

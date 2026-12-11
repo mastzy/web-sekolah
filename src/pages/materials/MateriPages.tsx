@@ -10,7 +10,9 @@ import {
   ExternalLink,
   FileText,
   FileUp,
+  Languages,
   Plus,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -73,6 +75,7 @@ export function GuruMateriPage() {
     classes,
     materials,
     assignments,
+    contentTranslations,
     dataLoading,
     dataError,
     refreshLiveData,
@@ -80,16 +83,23 @@ export function GuruMateriPage() {
     createMaterial,
     updateMaterial,
     deleteMaterial,
+    saveContentTranslation,
+    generateAiTranslationDraft,
     notify,
   } = useEduCore();
 
   const [searchParams] = useSearchParams();
   const [filterClassId, setFilterClassId] = useState('all');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editorTab, setEditorTab] = useState<'id' | 'en'>('id');
   const [classId, setClassId] = useState(classes[0]?.id || '');
   const [subject, setSubject] = useState('Matematika Wajib');
   const [title, setTitle] = useState(() => searchParams.get('draftTitle') || '');
   const [description, setDescription] = useState(() => searchParams.get('draftContent') || '');
+  const [enTitle, setEnTitle] = useState('');
+  const [enDescription, setEnDescription] = useState('');
+  const [enStatus, setEnStatus] = useState<'draft' | 'published'>('draft');
+  const [translatingAi, setTranslatingAi] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
@@ -115,20 +125,57 @@ export function GuruMateriPage() {
 
   const resetForm = () => {
     setEditingId(null);
+    setEditorTab('id');
     setTitle('');
     setDescription('');
+    setEnTitle('');
+    setEnDescription('');
+    setEnStatus('draft');
     setLinkUrl('');
     setFile(null);
   };
 
   const handleStartEdit = (m: Material) => {
     setEditingId(m.id);
+    setEditorTab('id');
     setClassId(m.class_id);
     setSubject(m.subject);
     setTitle(m.title);
     setDescription(m.description || '');
+    const existingEn = contentTranslations.find(
+      (t) => t.entity_type === 'material' && t.entity_id === m.id && t.locale === 'en'
+    );
+    setEnTitle(existingEn?.title || '');
+    setEnDescription(existingEn?.content || '');
+    setEnStatus(existingEn?.status || 'draft');
     setLinkUrl(m.link_url || '');
     setFile(null);
+  };
+
+  const handleAiTranslate = async () => {
+    if (!title.trim()) {
+      notify('Isi judul materi Bahasa Indonesia terlebih dahulu.', 'warning');
+      return;
+    }
+    setTranslatingAi(true);
+    try {
+      const draft = await generateAiTranslationDraft({
+        entity_type: 'material',
+        entity_id: editingId || undefined,
+        title: title.trim(),
+        content: description.trim() || title.trim(),
+        target_locale: 'en',
+        save_draft: Boolean(editingId),
+      });
+      setEnTitle(draft.title || '');
+      setEnDescription(draft.content || '');
+      setEnStatus(draft.status);
+      setEditorTab('en');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Gagal menerjemahkan materi dengan AI.', 'error');
+    } finally {
+      setTranslatingAi(false);
+    }
   };
 
   const handleFileChange = (selected: File | undefined) => {
@@ -164,10 +211,19 @@ export function GuruMateriPage() {
         link_url: linkUrl.trim() || null,
         file,
       };
-      if (editingId) {
-        await updateMaterial(editingId, payload);
-      } else {
-        await createMaterial(payload);
+      const savedMat = editingId
+        ? await updateMaterial(editingId, payload)
+        : await createMaterial(payload);
+
+      if (enTitle.trim()) {
+        await saveContentTranslation({
+          entity_type: 'material',
+          entity_id: savedMat.id,
+          locale: 'en',
+          title: enTitle.trim(),
+          content: enDescription.trim() || enTitle.trim(),
+          status: enStatus,
+        });
       }
       resetForm();
     } catch (err) {
@@ -238,32 +294,113 @@ export function GuruMateriPage() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Judul Materi
-              </label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Contoh: Modul Bab 4 Trigonometri Dasar"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+              <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setEditorTab('id')}
+                  className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                    editorTab === 'id'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Bahasa Indonesia (ID)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorTab('en')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                    editorTab === 'en'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Languages className="h-3.5 w-3.5 text-indigo-600" />
+                  <span>English (Opsional)</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={translatingAi}
+                onClick={() => void handleAiTranslate()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-60"
+              >
+                {translatingAi ? <InlineSpinner className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
+                <span>Terjemahkan dengan AI</span>
+              </button>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Ringkasan / Deskripsi (Opsional)
-              </label>
-              <textarea
-                rows={3}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Jelaskan pokok bahasan atau petunjuk membaca..."
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
+            {editorTab === 'id' ? (
+              <>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Judul Materi
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Contoh: Modul Bab 4 Trigonometri Dasar"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Ringkasan / Deskripsi (Opsional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Jelaskan pokok bahasan atau petunjuk membaca..."
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3.5">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-medium text-indigo-900">
+                    English Version ({enStatus === 'published' ? 'Published' : 'Draft'})
+                  </span>
+                  <select
+                    value={enStatus}
+                    onChange={(e) => setEnStatus(e.target.value as 'draft' | 'published')}
+                    className="rounded border border-indigo-200 bg-white px-2 py-0.5 text-[11px] text-slate-700"
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="published">Published</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Material Title (EN)
+                  </label>
+                  <input
+                    type="text"
+                    value={enTitle}
+                    onChange={(e) => setEnTitle(e.target.value)}
+                    placeholder="English material title..."
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Summary / Description (EN)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={enDescription}
+                    onChange={(e) => setEnDescription(e.target.value)}
+                    placeholder="English summary..."
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -793,6 +930,8 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
     materials,
     assignments,
     assignmentSubmissions,
+    locale,
+    getLocalizedText,
     dataLoading,
     dataError,
     refreshLiveData,
@@ -1027,26 +1166,35 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {classMaterials.map((m) => (
+              {classMaterials.map((m) => {
+                const loc = getLocalizedText('material', m.id, m.title, m.description);
+                return (
                 <div
                   key={m.id}
                   className="bg-white border border-slate-200 rounded-xl p-5 space-y-3"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                      <span className="font-semibold text-indigo-700">{m.subject}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-indigo-700">{m.subject}</span>
+                        {loc.isTranslated && (
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-semibold text-indigo-700">
+                            EN
+                          </span>
+                        )}
+                      </div>
                       <span className="font-mono tabular-nums">
-                        {new Date(m.created_at).toLocaleDateString('id-ID')}
+                        {new Date(m.created_at).toLocaleDateString(locale === 'en' ? 'en-US' : 'id-ID')}
                       </span>
                     </div>
                     <h3 className="mt-1 text-base font-semibold text-slate-900">
-                      {m.title}
+                      {loc.title}
                     </h3>
                   </div>
 
-                  {m.description && (
+                  {loc.content && (
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      {m.description}
+                      {loc.content}
                     </p>
                   )}
 
@@ -1060,7 +1208,7 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-indigo-700 hover:bg-slate-50"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
-                          <span>Buka Tautan Materi</span>
+                          <span>{locale === 'en' ? 'Open Material Link' : 'Buka Tautan Materi'}</span>
                         </a>
                       )}
                       {m.file_key && (
@@ -1072,7 +1220,8 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

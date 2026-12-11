@@ -78,4 +78,34 @@ Checklist ini memverifikasi seluruh alur kritis end-to-end baik pada **Mode Demo
   - [ ] Buka dokumen yang sama di 2 sesi staf -> presence aktif terdeteksi (via Realtime / polling 2s), dan edit bersamaan menampilkan banner peringatan LWW.
   - [ ] Uji **Ekspor ke Materi**, **Ekspor ke Surat**, dan **Ekspor ke Notulen**.
 
+## 10. Predictive Risk Alerts (Modul 11), Compliance (Modul 12) & Certifications/PD (Modul 13)
+- [ ] **Predictive Risk Alerts**:
+  - [ ] Login `guru_bk` -> `/dashboard/bk/risk` -> klik **Evaluasi Sekarang** -> peringatan baru/terbarui muncul tanpa duplikasi pada pasangan `(student_id, risk_type)`.
+  - [ ] Uji aksi **Assign ke saya**, **Acknowledge**, **Resolve** (dengan catatan), dan **Dismiss** pada peringatan siswa.
+  - [ ] Login `super_admin` -> `/dashboard/admin/risk` -> verifikasi tampilan **read-only** tanpa tombol aksi dan `PATCH /api/risk-alerts/:id` mengembalikan `HTTP 403`.
+  - [ ] Login `kepala_sekolah` -> `/dashboard/kepsek/risk` -> cek **Top 10 Siswa Berisiko** dan grafik tren 30 hari.
+  - [ ] Login `wali_murid` -> `/dashboard/wali/risk` -> pastikan hanya menampilkan panduan suportif anak tanpa indikator internal atau catatan wellbeing pribadi.
+- [ ] **Compliance & Data Governance**:
+  - [ ] Login `super_admin` -> `/dashboard/admin/compliance` -> filter Audit Log dan klik **Export Audit CSV**.
+  - [ ] Ubah konfigurasi di **Retention Manager** dan klik **Jalankan Retensi Sekarang**.
+  - [ ] Ajukan permintaan **Portability/Access** dan klik **Penuhi** -> tombol **Unduh JSON** menghasilkan file `.json` valid; uji pula **Reject** (wajib alasan) dan **Delete** (anonimisasi PII).
+- [ ] **Teacher Certification & Professional Development**:
+  - [ ] Login `guru` -> `/dashboard/guru/pd` -> ajukan sertifikasi & jam PD baru (status awal `Menunggu Verifikasi`) dan cek pengingat sertifikat kedaluwarsa/30 hari di `NotificationBell`.
+  - [ ] Login `super_admin` -> `/dashboard/admin/certifications` -> setujui pengajuan guru, cek badge merah (`Kedaluwarsa`) & kuning (`Berakhir <= 30h`), serta verifikasi `Total Jam PD Tahun Ini` bertambah di matriks.
+  - [ ] Login `kepala_sekolah` -> `/dashboard/kepsek/teacher-development` -> tinjau ringkasan jam PD dan daftar sertifikasi yang membutuhkan perpanjangan.
 
+
+## 11. Multi-Language Content (Modul 14) & Reliability / Compliance (Modul 15)
+- [ ] **Multi-Language Content (ID/EN)**:
+  - [ ] Klik toggle **ID / EN** pada header dashboard atau Landing Page (`/`) -> preferensi tersimpan di `localStorage` (`educore-locale`) dan teks antarmuka menyesuaikan.
+  - [ ] Login `super_admin` / `kepala_sekolah` -> `/dashboard/admin/pengumuman` atau `/dashboard/guru/materi` -> buka tab **English (EN)** -> klik **Terjemahkan dengan AI** (`POST /api/translations/ai-draft`) -> simpan sebagai draft lalu klik **Review & Terbitkan EN** (`status = 'published'`).
+  - [ ] Beralih ke akun `siswa` dengan locale `EN` -> judul & isi pengumuman/materi menampilkan versi EN yang sudah terbit; konten yang masih draft atau belum diterjemahkan fallback aman ke ID.
+- [ ] **Circuit Breakers, Rate Limiting & Webhook Monitoring**:
+  - [ ] Buka `/dashboard/admin/health` -> pastikan kartu **Circuit Breakers Layanan Eksternal** (`gemini`, `r2`, `webhooks`) dan badge **Skema Migrasi: 10 berkas SQL** tampil akurat.
+  - [ ] Buka `/dashboard/admin/webhooks` -> pastikan bar **Statistik 24 Jam** (`Total`, `Terkirim`, `Gagal`, `Success Rate`) tampil; bila tingkat keberhasilan `< 80%` (min 5 pengiriman), alert peringatan muncul di halaman & di `NotificationBell` `super_admin`.
+- [ ] **Legal Pages & Wellbeing Consent**:
+  - [ ] Akses `/privasi` dan `/syarat` (baik saat logout dari Landing/Login maupun login) -> tampil lengkap tanpa error.
+  - [ ] Login `siswa` -> `/dashboard/siswa/wellbeing` -> pastikan formulir check-in meminta konfirmasi **Persetujuan Privasi Wellbeing Tracker** (`POST /api/consents` dengan `consent_type = 'wellbeing_tracker'`) sebelum check-in dapat dikirim.
+- [ ] **Security Headers & Graceful Shutdown**:
+  - [ ] Periksa response header `GET /api/health` -> memiliki `Content-Security-Policy` (tanpa `'unsafe-eval'`), `X-Frame-Options: SAMEORIGIN`, dan `X-Content-Type-Options: nosniff`.
+  - [ ] Verifikasi `SIGTERM` pada server lokal menunggu `flushWebhookQueue` selesai sebelum proses keluar.

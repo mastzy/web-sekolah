@@ -3,9 +3,11 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   ChevronRight,
   Edit3,
+  Languages,
   Megaphone,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -30,7 +32,7 @@ const ALL_ROLES: UserRole[] = [
 ];
 
 export function AnnouncementBanner() {
-  const { session, announcements } = useEduCore();
+  const { session, announcements, locale, getLocalizedText } = useEduCore();
   const location = useLocation();
 
   const matching = useMemo(() => {
@@ -49,30 +51,35 @@ export function AnnouncementBanner() {
       <div className="flex items-center justify-between gap-3 mb-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-indigo-900">
           <Megaphone className="h-4 w-4 text-indigo-600 shrink-0" />
-          <span>Pengumuman Sekolah ({matching.length})</span>
+          <span>
+            {locale === 'en' ? `School Announcements (${matching.length})` : `Pengumuman Sekolah (${matching.length})`}
+          </span>
         </div>
         <Link
           to="/pengumuman"
           className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-900 whitespace-nowrap"
         >
-          <span>Lihat Semua</span>
+          <span>{locale === 'en' ? 'View All' : 'Lihat Semua'}</span>
           <ChevronRight className="h-3.5 w-3.5" />
         </Link>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-        {matching.map((item) => (
-          <div
-            key={item.id}
-            className="rounded-lg border border-indigo-100 bg-white px-3.5 py-2.5"
-          >
-            <p className="text-xs font-semibold text-slate-900 truncate">
-              {item.title}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-600 line-clamp-2">
-              {item.content}
-            </p>
-          </div>
-        ))}
+        {matching.map((item) => {
+          const loc = getLocalizedText('announcement', item.id, item.title, item.content);
+          return (
+            <div
+              key={item.id}
+              className="rounded-lg border border-indigo-100 bg-white px-3.5 py-2.5"
+            >
+              <p className="text-xs font-semibold text-slate-900 truncate">
+                {loc.title}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-600 line-clamp-2">
+                {loc.content}
+              </p>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -82,18 +89,26 @@ export function ManagePengumumanPage() {
   const {
     announcements,
     profiles,
+    contentTranslations,
     dataLoading,
     dataError,
     refreshLiveData,
     createAnnouncement,
     updateAnnouncement,
     deleteAnnouncement,
+    saveContentTranslation,
+    generateAiTranslationDraft,
     notify,
   } = useEduCore();
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editorTab, setEditorTab] = useState<'id' | 'en'>('id');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [enTitle, setEnTitle] = useState('');
+  const [enContent, setEnContent] = useState('');
+  const [enStatus, setEnStatus] = useState<'draft' | 'published'>('draft');
+  const [translatingAi, setTranslatingAi] = useState(false);
   const [targetRoles, setTargetRoles] = useState<UserRole[]>(ALL_ROLES);
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -101,16 +116,27 @@ export function ManagePengumumanPage() {
 
   const resetForm = () => {
     setEditingId(null);
+    setEditorTab('id');
     setTitle('');
     setContent('');
+    setEnTitle('');
+    setEnContent('');
+    setEnStatus('draft');
     setTargetRoles(ALL_ROLES);
     setIsActive(true);
   };
 
   const handleStartEdit = (ann: Announcement) => {
     setEditingId(ann.id);
+    setEditorTab('id');
     setTitle(ann.title);
     setContent(ann.content);
+    const existingEn = contentTranslations.find(
+      (t) => t.entity_type === 'announcement' && t.entity_id === ann.id && t.locale === 'en'
+    );
+    setEnTitle(existingEn?.title || '');
+    setEnContent(existingEn?.content || '');
+    setEnStatus(existingEn?.status || 'draft');
     setTargetRoles(ann.target_roles);
     setIsActive(ann.is_active);
   };
@@ -119,6 +145,59 @@ export function ManagePengumumanPage() {
     setTargetRoles((prev) =>
       prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]
     );
+  };
+
+  const handleAiTranslate = async () => {
+    if (!title.trim() || !content.trim()) {
+      notify('Isi judul dan konten Bahasa Indonesia terlebih dahulu sebelum menerjemahkan.', 'warning');
+      return;
+    }
+    setTranslatingAi(true);
+    try {
+      const draft = await generateAiTranslationDraft({
+        entity_type: 'announcement',
+        entity_id: editingId || undefined,
+        title: title.trim(),
+        content: content.trim(),
+        target_locale: 'en',
+        save_draft: Boolean(editingId),
+      });
+      setEnTitle(draft.title || '');
+      setEnContent(draft.content || '');
+      setEnStatus(draft.status);
+      setEditorTab('en');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Gagal menerjemahkan konten dengan AI.', 'error');
+    } finally {
+      setTranslatingAi(false);
+    }
+  };
+
+  const handleSaveEnOnly = async (nextStatus: 'draft' | 'published') => {
+    if (!editingId) {
+      notify('Simpan pengumuman Bahasa Indonesia terlebih dahulu atau klik Terbitkan Pengumuman.', 'warning');
+      return;
+    }
+    if (!enTitle.trim() || !enContent.trim()) {
+      notify('Judul dan isi terjemahan English wajib diisi.', 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await saveContentTranslation({
+        entity_type: 'announcement',
+        entity_id: editingId,
+        locale: 'en',
+        title: enTitle.trim(),
+        content: enContent.trim(),
+        status: nextStatus,
+      });
+      setEnStatus(saved.status);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Gagal menyimpan terjemahan English.', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -139,10 +218,19 @@ export function ManagePengumumanPage() {
         target_roles: targetRoles,
         is_active: isActive,
       };
-      if (editingId) {
-        await updateAnnouncement(editingId, payload);
-      } else {
-        await createAnnouncement(payload);
+      const savedAnn = editingId
+        ? await updateAnnouncement(editingId, payload)
+        : await createAnnouncement(payload);
+
+      if (enTitle.trim() && enContent.trim()) {
+        await saveContentTranslation({
+          entity_type: 'announcement',
+          entity_id: savedAnn.id,
+          locale: 'en',
+          title: enTitle.trim(),
+          content: enContent.trim(),
+          status: enStatus,
+        });
       }
       resetForm();
     } catch (err) {
@@ -155,7 +243,7 @@ export function ManagePengumumanPage() {
   return (
     <DashboardLayout
       title="Pengumuman Sekolah"
-      subtitle="Terbitkan pengumuman resmi sekolah dengan target role spesifik dan kontrol status aktif/nonaktif."
+      subtitle="Terbitkan pengumuman resmi sekolah dengan target role spesifik, status aktif/nonaktif, dan versi bahasa Inggris opsional."
     >
       <div className="space-y-6">
         {dataError && (
@@ -182,33 +270,138 @@ export function ManagePengumumanPage() {
               )}
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Judul Pengumuman
-              </label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Contoh: Jadwal Pembagian Rapor Semester Ganjil"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+              <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setEditorTab('id')}
+                  className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                    editorTab === 'id'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Bahasa Indonesia (ID)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorTab('en')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                    editorTab === 'en'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Languages className="h-3.5 w-3.5 text-indigo-600" />
+                  <span>English (Opsional)</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={translatingAi}
+                onClick={() => void handleAiTranslate()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-60"
+              >
+                {translatingAi ? <InlineSpinner className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
+                <span>Terjemahkan dengan AI</span>
+              </button>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Isi Pengumuman
-              </label>
-              <textarea
-                rows={4}
-                required
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Tuliskan informasi lengkap untuk warga sekolah..."
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
+            {editorTab === 'id' ? (
+              <>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Judul Pengumuman
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Contoh: Jadwal Pembagian Rapor Semester Ganjil"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Isi Pengumuman
+                  </label>
+                  <textarea
+                    rows={4}
+                    required
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    placeholder="Tuliskan informasi lengkap untuk warga sekolah..."
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3.5">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-medium text-indigo-900">
+                    Versi Bahasa Inggris ({enStatus === 'published' ? 'Published' : 'Draft'})
+                  </span>
+                  <select
+                    value={enStatus}
+                    onChange={(e) => setEnStatus(e.target.value as 'draft' | 'published')}
+                    className="rounded border border-indigo-200 bg-white px-2 py-0.5 text-[11px] text-slate-700"
+                  >
+                    <option value="draft">Draft (Belum Tayang)</option>
+                    <option value="published">Published (Tayang saat EN aktif)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    English Title (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={enTitle}
+                    onChange={(e) => setEnTitle(e.target.value)}
+                    placeholder="English announcement title..."
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    English Content (Optional)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={enContent}
+                    onChange={(e) => setEnContent(e.target.value)}
+                    placeholder="Review AI draft or write English translation..."
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                {editingId && (
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void handleSaveEnOnly('draft')}
+                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Simpan Draft EN
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void handleSaveEnOnly('published')}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-medium hover:bg-emerald-700"
+                    >
+                      Review & Terbitkan EN
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -279,6 +472,9 @@ export function ManagePengumumanPage() {
             ) : (
               announcements.map((ann) => {
                 const author = profiles.find((p) => p.id === ann.published_by);
+                const enTrans = contentTranslations.find(
+                  (t) => t.entity_type === 'announcement' && t.entity_id === ann.id && t.locale === 'en'
+                );
                 return (
                   <div
                     key={ann.id}
@@ -296,6 +492,17 @@ export function ManagePengumumanPage() {
                           >
                             {ann.is_active ? 'Aktif' : 'Nonaktif'}
                           </span>
+                          {enTrans && (
+                            <span
+                              className={`px-2 py-0.5 rounded border font-medium ${
+                                enTrans.status === 'published'
+                                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                                  : 'border-amber-200 bg-amber-50 text-amber-700'
+                              }`}
+                            >
+                              EN: {enTrans.status === 'published' ? 'Published' : 'Draft'}
+                            </span>
+                          )}
                           <span className="font-mono tabular-nums text-slate-500">
                             {new Date(ann.created_at).toLocaleDateString('id-ID')}
                           </span>
@@ -412,8 +619,16 @@ export function ManagePengumumanPage() {
 }
 
 export function AllPengumumanPage() {
-  const { session, announcements, profiles, dataLoading, dataError, refreshLiveData } =
-    useEduCore();
+  const {
+    session,
+    announcements,
+    profiles,
+    locale,
+    getLocalizedText,
+    dataLoading,
+    dataError,
+    refreshLiveData,
+  } = useEduCore();
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
@@ -421,19 +636,27 @@ export function AllPengumumanPage() {
     const q = query.trim().toLowerCase();
     return announcements.filter((a) => {
       if (!a.is_active || !a.target_roles.includes(session.role)) return false;
+      const loc = getLocalizedText('announcement', a.id, a.title, a.content);
       if (q) {
         return (
-          a.title.toLowerCase().includes(q) || a.content.toLowerCase().includes(q)
+          a.title.toLowerCase().includes(q) ||
+          a.content.toLowerCase().includes(q) ||
+          loc.title.toLowerCase().includes(q) ||
+          loc.content.toLowerCase().includes(q)
         );
       }
       return true;
     });
-  }, [announcements, session, query]);
+  }, [announcements, session, query, getLocalizedText]);
 
   return (
     <DashboardLayout
-      title="Papan Pengumuman Sekolah"
-      subtitle="Seluruh pengumuman resmi aktif yang ditujukan untuk peran Anda."
+      title={locale === 'en' ? 'School Announcement Board' : 'Papan Pengumuman Sekolah'}
+      subtitle={
+        locale === 'en'
+          ? 'Official active announcements addressed to your role (EN translation shown when published).'
+          : 'Seluruh pengumuman resmi aktif yang ditujukan untuk peran Anda.'
+      }
     >
       <div className="space-y-5">
         {dataError && (
@@ -447,7 +670,11 @@ export function AllPengumumanPage() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari judul atau isi pengumuman..."
+              placeholder={
+                locale === 'en'
+                  ? 'Search announcement title or content...'
+                  : 'Cari judul atau isi pengumuman...'
+              }
               className="w-full rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
@@ -461,7 +688,7 @@ export function AllPengumumanPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Kelola Pengumuman</span>
+              <span>{locale === 'en' ? 'Manage Announcements' : 'Kelola Pengumuman'}</span>
             </Link>
           )}
         </div>
@@ -471,33 +698,49 @@ export function AllPengumumanPage() {
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={Megaphone}
-            title="Belum ada pengumuman aktif"
-            description="Pengumuman terbaru dari Kepala Sekolah atau Tata Usaha akan tampil di sini."
+            title={locale === 'en' ? 'No active announcements' : 'Belum ada pengumuman aktif'}
+            description={
+              locale === 'en'
+                ? 'Latest official announcements from the Principal or Admin will appear here.'
+                : 'Pengumuman terbaru dari Kepala Sekolah atau Tata Usaha akan tampil di sini.'
+            }
           />
         ) : (
           <div className="space-y-4">
             {filtered.map((ann) => {
               const author = profiles.find((p) => p.id === ann.published_by);
+              const loc = getLocalizedText('announcement', ann.id, ann.title, ann.content);
               return (
                 <article
                   key={ann.id}
                   className="bg-white border border-slate-200 rounded-xl p-6 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                    <span className="font-medium text-indigo-700">
-                      Diterbitkan oleh {author?.full_name || 'Pimpinan Sekolah'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-indigo-700">
+                        {locale === 'en' ? 'Published by' : 'Diterbitkan oleh'}{' '}
+                        {author?.full_name || 'Pimpinan Sekolah'}
+                      </span>
+                      {loc.isTranslated && (
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-semibold text-indigo-700">
+                          EN
+                        </span>
+                      )}
+                    </div>
                     <span className="font-mono tabular-nums">
-                      {new Date(ann.created_at).toLocaleDateString('id-ID', {
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      })}
+                      {new Date(ann.created_at).toLocaleDateString(
+                        locale === 'en' ? 'en-US' : 'id-ID',
+                        {
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        }
+                      )}
                     </span>
                   </div>
-                  <h2 className="text-lg font-semibold text-slate-900">{ann.title}</h2>
+                  <h2 className="text-lg font-semibold text-slate-900">{loc.title}</h2>
                   <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-                    {ann.content}
+                    {loc.content}
                   </p>
                 </article>
               );

@@ -28,9 +28,11 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Scale,
   Search,
   Settings,
   ShieldAlert,
+  Siren,
   Sparkles,
   Ticket,
   Trophy,
@@ -53,7 +55,7 @@ import { AnnouncementBanner } from '../pages/announcements/PengumumanPages';
 import { CommandPalette } from './CommandPalette';
 import { ConnectionStatusBadge } from './ConnectionStatusBadge';
 import { NotificationBell } from './NotificationBell';
-import { Avatar, Breadcrumbs, Dropdown, Modal, ThemeToggle } from './ui';
+import { Avatar, Breadcrumbs, Dropdown, LocaleToggle, Modal, ThemeToggle } from './ui';
 
 const ICON_MAP: Record<NavIconName, React.ComponentType<{ className?: string }>> = {
   Home,
@@ -86,6 +88,9 @@ const ICON_MAP: Record<NavIconName, React.ComponentType<{ className?: string }>>
   HeartPulse,
   Banknote,
   FileEdit,
+  Siren,
+  Scale,
+  GraduationCap,
 };
 
 interface DashboardLayoutProps {
@@ -377,6 +382,7 @@ export function DashboardLayout({ title, subtitle, children, actions }: Dashboar
                 </kbd>
               </button>
 
+              <LocaleToggle compact />
               <ThemeToggle />
               <NotificationBell />
 

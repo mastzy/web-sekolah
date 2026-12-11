@@ -39,6 +39,7 @@ import {
   generateExecutiveBriefing,
   generateTextEmbedding768,
   generateWellbeingInsight,
+  translateContentWithGemini,
   triageTicketWithGemini,
 } from '../lib/ai/gemini';
 import {
@@ -47,6 +48,7 @@ import {
   INITIAL_ASSIGNMENT_SUBMISSIONS,
   INITIAL_ASSIGNMENTS,
   INITIAL_ATTENDANCES,
+  INITIAL_AUDIT_LOGS,
   INITIAL_BADGES,
   INITIAL_BUDGET_CATEGORIES,
   INITIAL_BUDGETS,
@@ -54,8 +56,11 @@ import {
   INITIAL_CBT_ATTEMPTS,
   INITIAL_CBT_EXAMS,
   INITIAL_CBT_QUESTIONS,
+  INITIAL_CERTIFICATIONS,
   INITIAL_CLASSES,
   INITIAL_COLLAB_DOCUMENTS,
+  INITIAL_CONTENT_TRANSLATIONS,
+  INITIAL_DATA_REQUESTS,
   INITIAL_EXPENSES,
   INITIAL_EXTRACURRICULAR_ATTENDANCE,
   INITIAL_EXTRACURRICULAR_MEMBERS,
@@ -67,8 +72,11 @@ import {
   INITIAL_MATERIALS,
   INITIAL_POINT_TRANSACTIONS,
   INITIAL_PROCUREMENT_RECEIVED,
+  INITIAL_PROFESSIONAL_DEVELOPMENT,
   INITIAL_PROFILES,
   INITIAL_QUESTS,
+  INITIAL_RETENTION_POLICIES,
+  INITIAL_RISK_ALERTS,
   INITIAL_SCHEDULES,
   INITIAL_SCHOOL_ASSETS,
   INITIAL_SCHOOL_SETTINGS,
@@ -79,23 +87,43 @@ import {
   INITIAL_TEACHER_ATTENDANCES,
   INITIAL_TICKET_REPLIES,
   INITIAL_TICKETS,
+  INITIAL_USER_CONSENTS,
   INITIAL_WELLBEING_CHECKINS,
   maskStudentName,
 } from '../lib/demoData';
 import { computeWeightedFinalScore } from '../lib/grading';
+import { circuitBreakers } from '../lib/resilience';
+import {
+  hashApiKeySha256,
+  signWebhookBody,
+  verifySha256ConstantTime,
+} from '../lib/security';
+import {
+  AiTranslationDraftSchema,
+  ContentTranslationUpsertSchema,
+  UserConsentUpsertSchema,
+} from '../lib/schemas';
 import {
   WEBHOOK_EVENTS,
   type ApiKeyRecord,
   type ApiRequestLogRecord,
   type ApiScope,
+  type AuditLog,
   type BackupRecord,
   type BackupScheduleRecord,
   type BackupTableArtifact,
   type BudgetCategoryRecord,
   type BudgetRecord,
+  type CertificationRecord,
+  type CertificationStatus,
   type CollabDocType,
   type CollabDocumentRecord,
   type CollabPresenceRecord,
+  type ContentTranslationRecord,
+  type DataRequestRecord,
+  type DataRequestStatus,
+  type DataRequestType,
+  type DataSubjectType,
   type ExpenseRecord,
   type ExpenseStatus,
   type GamificationBadge,
@@ -106,9 +134,17 @@ import {
   type GradeComponent,
   type PointTransactionRecord,
   type ProcurementReceivedCandidate,
+  type ProfessionalDevelopmentRecord,
+  type RetentionPolicyRecord,
+  type RiskAlertRecord,
+  type RiskAlertStatus,
+  type RiskSeverity,
+  type RiskType,
   type SearchEntityType,
   type StudentBadgeRecord,
   type StudentQuestRecord,
+  type TeacherApprovalStatus,
+  type UserConsentRecord,
   type UserRole,
   type WebhookDeliveryRecord,
   type WebhookEventType,
@@ -181,6 +217,51 @@ const demoCollabDocumentsStore: CollabDocumentRecord[] = INITIAL_COLLAB_DOCUMENT
   collaborators: [...d.collaborators],
 }));
 const demoCollabPresenceMap = new Map<string, CollabPresenceRecord>();
+const demoRiskAlertsStore: RiskAlertRecord[] = INITIAL_RISK_ALERTS.map((r) => ({
+  ...r,
+  indicators: { ...r.indicators },
+}));
+const demoRetentionPoliciesStore: RetentionPolicyRecord[] = INITIAL_RETENTION_POLICIES.map((p) => ({
+  ...p,
+}));
+const demoDataRequestsStore: DataRequestRecord[] = INITIAL_DATA_REQUESTS.map((d) => ({
+  ...d,
+}));
+const demoCertificationsStore: CertificationRecord[] = INITIAL_CERTIFICATIONS.map((c) => ({
+  ...c,
+}));
+const demoPdStore: ProfessionalDevelopmentRecord[] = INITIAL_PROFESSIONAL_DEVELOPMENT.map((p) => ({
+  ...p,
+}));
+const demoAuditLogsStore: AuditLog[] = INITIAL_AUDIT_LOGS.map((a) => ({
+  ...a,
+  payload: a.payload ? { ...a.payload } : null,
+}));
+let demoAuditLogSeq = Math.max(100, demoAuditLogsStore.length + 10);
+const demoAnonymizedProfileOverrides = new Map<string, { full_name: string }>();
+const demoTranslationsStore: ContentTranslationRecord[] = INITIAL_CONTENT_TRANSLATIONS.map((t) => ({
+  ...t,
+}));
+const demoUserConsentsStore: UserConsentRecord[] = INITIAL_USER_CONSENTS.map((c) => ({ ...c }));
+
+const pendingWebhookTimers = new Set<ReturnType<typeof setTimeout>>();
+const inFlightWebhookDeliveries = new Set<Promise<unknown>>();
+
+export async function flushWebhookQueue(timeoutMs = 5000): Promise<void> {
+  for (const timer of pendingWebhookTimers) {
+    clearTimeout(timer);
+  }
+  pendingWebhookTimers.clear();
+
+  if (inFlightWebhookDeliveries.size === 0) return;
+  const active = Promise.allSettled(Array.from(inFlightWebhookDeliveries));
+  await Promise.race([
+    active,
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, Math.max(100, timeoutMs));
+    }),
+  ]);
+}
 
 let demoBackupSchedule: BackupScheduleRecord = {
   id: 1,
@@ -406,10 +487,6 @@ async function validateWebhookUrlSsrf(
   return { ok: true, normalizedUrl: parsed.toString() };
 }
 
-function signWebhookBody(bodyJson: string, secret: string): string {
-  return `sha256=${crypto.createHmac('sha256', secret).update(bodyJson).digest('hex')}`;
-}
-
 function normalizeEndpointPath(rawPath: string): string {
   return rawPath
     .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '/:id')
@@ -422,7 +499,8 @@ function recordAiUsageMetric(
     | 'ticket_triage'
     | 'weekly_briefing'
     | 'semantic_search'
-    | 'wellbeing_insight',
+    | 'wellbeing_insight'
+    | 'content_translation',
   usedFallback: boolean
 ) {
   const today = getTodayWIBIso();
@@ -590,10 +668,6 @@ function checkApiKeyHourlyRateLimit(
   };
 }
 
-function hashApiKeySha256(rawKey: string): string {
-  return crypto.createHash('sha256').update(rawKey).digest('hex');
-}
-
 function sanitizePostgrestFilter(raw: string): string {
   return raw.replace(/[(),%*\\]/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -686,6 +760,11 @@ function checkSlidingRateLimit(
   return true;
 }
 
+export function resetRateLimitsForTests(): void {
+  rateLimitBuckets.clear();
+  apiKeyRateBuckets.clear();
+}
+
 const idempotencyCache = new Map<
   string,
   { status: number; body: unknown; expiresAt: number }
@@ -700,6 +779,8 @@ const ALLOWED_UPLOAD_ROLES_BY_PURPOSE: Record<string, UserRole[]> = {
   school_logo: ['super_admin'],
   expense_receipt: ['super_admin'],
   expense_transfer_proof: ['super_admin'],
+  certification_doc: ['super_admin', 'guru', 'guru_bk'],
+  pd_doc: ['super_admin', 'guru', 'guru_bk'],
 };
 
 interface RequestIdentity {
@@ -914,6 +995,8 @@ const UploadRequestSchema = z.object({
     'school_logo',
     'expense_receipt',
     'expense_transfer_proof',
+    'certification_doc',
+    'pd_doc',
   ]),
   entity_id: z.string().min(1).max(128),
   content_type: z.enum(ALLOWED_MATERIAL_MIME_TYPES),
@@ -930,6 +1013,8 @@ const UploadLinkSchema = z.object({
     'school_logo',
     'expense_receipt',
     'expense_transfer_proof',
+    'certification_doc',
+    'pd_doc',
   ]),
   entity_id: z.string().min(1).max(128),
   object_key: z.string().min(5).max(512),
@@ -1130,7 +1215,7 @@ export function createApiApp() {
   const app = express();
   app.set('trust proxy', true);
 
-  // Security Headers + Strict CORS Policy: localhost, *.my.id, Vercel, and APP_URL
+  // Security Headers + Enforced CSP + Strict CORS Policy: localhost, *.my.id, Vercel, and APP_URL
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -1138,6 +1223,22 @@ export function createApiApp() {
     res.setHeader(
       'Permissions-Policy',
       'camera=(), microphone=(), geolocation=()'
+    );
+    res.setHeader(
+      'Content-Security-Policy',
+      [
+        "default-src 'self'",
+        "script-src 'self' https://challenges.cloudflare.com",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: blob: https:",
+        "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.r2.cloudflarestorage.com https://challenges.cloudflare.com",
+        "frame-src 'self' https://challenges.cloudflare.com",
+        "frame-ancestors 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ].join('; ')
     );
 
     const origin = req.headers.origin;
@@ -1255,17 +1356,80 @@ export function createApiApp() {
   // --------------------------------------------------------------------------
   // Health Check
   // --------------------------------------------------------------------------
-  app.get('/api/health', (_req: Request, res: Response) => {
-    const geminiConfigured = Boolean(
-      process.env.GEMINI_API_KEY &&
-        process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
-    );
-    const supabaseConfigured = isServerSupabaseConfigured();
-    const r2Configured = isR2Configured();
-    const backupEncryptionConfigured = Boolean(getBackupEncryptionKeyBuffer());
-    const uptimeSeconds = Math.floor(process.uptime());
-    res.json({
-      data: {
+  app.get(
+    '/api/health',
+    asyncHandler(async (_req: Request, res: Response) => {
+      const geminiConfigured = Boolean(
+        process.env.GEMINI_API_KEY &&
+          process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
+      );
+      const supabaseConfigured = isServerSupabaseConfigured();
+      const r2Configured = isR2Configured();
+      const backupEncryptionConfigured = Boolean(getBackupEncryptionKeyBuffer());
+      const uptimeSeconds = Math.floor(process.uptime());
+
+      let activeApiKeys = demoApiKeysStore.filter((k) => k.is_active).length;
+      let activeWebhooks = demoWebhooksStore.filter((w) => w.is_active).length;
+      let embeddingsCount = demoSemanticEmbeddingsCache.size;
+      let backupsCount = demoBackupsStore.length;
+
+      const cutoff24hMs = Date.now() - 24 * 60 * 60 * 1000;
+      const demoDeliveries24h = demoWebhookDeliveriesStore.filter(
+        (d) => new Date(d.created_at).getTime() >= cutoff24hMs
+      );
+      let deliveriesTotal24h = demoDeliveries24h.length;
+      let deliveriesSuccess24h = demoDeliveries24h.filter(
+        (d) => d.delivery_status === 'delivered'
+      ).length;
+
+      if (supabaseConfigured) {
+        const adminClient = createServerAdminClient();
+        if (adminClient) {
+          try {
+            const sinceIso = new Date(cutoff24hMs).toISOString();
+            const [keysRes, hooksRes, embRes, bkpRes, delRes] = await Promise.all([
+              adminClient
+                .from('api_keys')
+                .select('id', { count: 'exact', head: true })
+                .eq('is_active', true),
+              adminClient
+                .from('webhooks')
+                .select('id', { count: 'exact', head: true })
+                .eq('is_active', true),
+              adminClient
+                .from('embeddings')
+                .select('id', { count: 'exact', head: true }),
+              adminClient
+                .from('backups')
+                .select('id', { count: 'exact', head: true }),
+              adminClient
+                .from('webhook_deliveries')
+                .select('delivery_status')
+                .gte('created_at', sinceIso)
+                .limit(500),
+            ]);
+            if (typeof keysRes.count === 'number') activeApiKeys = keysRes.count;
+            if (typeof hooksRes.count === 'number') activeWebhooks = hooksRes.count;
+            if (typeof embRes.count === 'number') embeddingsCount = embRes.count;
+            if (typeof bkpRes.count === 'number') backupsCount = bkpRes.count;
+            if (Array.isArray(delRes.data)) {
+              deliveriesTotal24h = delRes.data.length;
+              deliveriesSuccess24h = delRes.data.filter(
+                (r) => r.delivery_status === 'delivered'
+              ).length;
+            }
+          } catch {
+            // Keep fast graceful fallback on transient DB error
+          }
+        }
+      }
+
+      const webhookSuccessRatePct =
+        deliveriesTotal24h > 0
+          ? Math.round((deliveriesSuccess24h / deliveriesTotal24h) * 1000) / 10
+          : 100;
+
+      const payload = {
         status: 'ok',
         dateWib: getTodayWIBIso(),
         supabaseConfigured,
@@ -1274,16 +1438,24 @@ export function createApiApp() {
         backupEncryptionConfigured,
         uptimeSeconds,
         startedAt: SERVER_PROCESS_STARTED_AT,
-      },
-      status: 'ok',
-      dateWib: getTodayWIBIso(),
-      supabaseConfigured,
-      geminiConfigured,
-      r2Configured,
-      backupEncryptionConfigured,
-      uptimeSeconds,
-    });
-  });
+        migrations_count: 10,
+        api_keys: { active_count: activeApiKeys },
+        webhooks: {
+          active_count: activeWebhooks,
+          deliveries_24h: deliveriesTotal24h,
+          success_rate_24h_pct: webhookSuccessRatePct,
+        },
+        embeddings_count: embeddingsCount,
+        backups_count: backupsCount,
+        circuit_breakers: circuitBreakers.getSnapshot(),
+      };
+
+      res.json({
+        data: payload,
+        ...payload,
+      });
+    })
+  );
 
   // --------------------------------------------------------------------------
   // POST /api/auth/parent — Guardian Login (NISN + scrypt PIN + Admin Session)
@@ -2573,7 +2745,9 @@ export function createApiApp() {
       const allowsPdf =
         purpose === 'material_file' ||
         purpose === 'expense_receipt' ||
-        purpose === 'expense_transfer_proof';
+        purpose === 'expense_transfer_proof' ||
+        purpose === 'certification_doc' ||
+        purpose === 'pd_doc';
       if (
         !allowsPdf &&
         !ALLOWED_UPLOAD_MIME_TYPES.includes(
@@ -2730,6 +2904,10 @@ export function createApiApp() {
       return;
     }
     res.setHeader('Content-Type', entry.contentType);
+    if (entry.contentType === 'application/json') {
+      const safeFilename = (key.split('/').pop() || 'compliance-export.json').replace(/"/g, '');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    }
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.send(entry.buffer);
@@ -2905,6 +3083,50 @@ export function createApiApp() {
               res.status(500).json({ error: expErr.message });
               return;
             }
+          } else if (purpose === 'certification_doc') {
+            const { data: certRow } = await adminClient
+              .from('certifications')
+              .select('id, teacher_id')
+              .eq('id', entity_id)
+              .maybeSingle();
+            if (!certRow) {
+              res.status(404).json({ error: 'Data sertifikasi tidak ditemukan.' });
+              return;
+            }
+            if (identity.role !== 'super_admin' && certRow.teacher_id !== identity.userId) {
+              res.status(403).json({ error: 'Anda tidak berwenang menautkan dokumen sertifikasi ini.' });
+              return;
+            }
+            const { error: cErr } = await adminClient
+              .from('certifications')
+              .update({ document_key: object_key })
+              .eq('id', entity_id);
+            if (cErr) {
+              res.status(500).json({ error: cErr.message });
+              return;
+            }
+          } else if (purpose === 'pd_doc') {
+            const { data: pdRow } = await adminClient
+              .from('professional_development')
+              .select('id, teacher_id')
+              .eq('id', entity_id)
+              .maybeSingle();
+            if (!pdRow) {
+              res.status(404).json({ error: 'Catatan pengembangan profesi tidak ditemukan.' });
+              return;
+            }
+            if (identity.role !== 'super_admin' && pdRow.teacher_id !== identity.userId) {
+              res.status(403).json({ error: 'Anda tidak berwenang menautkan dokumen PD ini.' });
+              return;
+            }
+            const { error: pErr } = await adminClient
+              .from('professional_development')
+              .update({ document_key: object_key })
+              .eq('id', entity_id);
+            if (pErr) {
+              res.status(500).json({ error: pErr.message });
+              return;
+            }
           }
         }
       } else if (identity.isDemo) {
@@ -2914,6 +3136,16 @@ export function createApiApp() {
         } else if (purpose === 'expense_transfer_proof') {
           const target = demoExpensesStore.find((e) => e.id === entity_id);
           if (target) target.transfer_proof_key = object_key;
+        } else if (purpose === 'certification_doc') {
+          const target = demoCertificationsStore.find((c) => c.id === entity_id);
+          if (target && (identity.role === 'super_admin' || target.teacher_id === identity.userId)) {
+            target.document_key = object_key;
+          }
+        } else if (purpose === 'pd_doc') {
+          const target = demoPdStore.find((p) => p.id === entity_id);
+          if (target && (identity.role === 'super_admin' || target.teacher_id === identity.userId)) {
+            target.document_key = object_key;
+          }
         }
       }
 
@@ -2987,9 +3219,80 @@ export function createApiApp() {
           res.status(403).json({ error: 'Akses bukti pengeluaran anggaran ditolak.' });
           return;
         }
+        if (
+          (purposeSegment === 'certification_doc' || purposeSegment === 'pd_doc') &&
+          ownerSegment !== sanitizedSelf &&
+          identity.role !== 'super_admin' &&
+          identity.role !== 'kepala_sekolah'
+        ) {
+          res.status(403).json({ error: 'Akses dokumen sertifikasi/PD ditolak.' });
+          return;
+        }
+        if (
+          purposeSegment === 'compliance_export' &&
+          identity.role !== 'super_admin' &&
+          ownerSegment !== sanitizedSelf
+        ) {
+          let liveAllowed = false;
+          if (identity.isDemo) {
+            const matchingReq = demoDataRequestsStore.find(
+              (dr) => dr.export_object_key === key
+            );
+            if (matchingReq) {
+              const isRequester = matchingReq.requested_by === identity.userId;
+              const isSubjectSelf = matchingReq.subject_id === identity.userId;
+              const isSubjectGuardian = INITIAL_STUDENTS.some(
+                (stu) =>
+                  (stu.id === matchingReq.subject_id ||
+                    stu.profile_id === matchingReq.subject_id) &&
+                  stu.guardian_id === identity.userId
+              );
+              liveAllowed = isRequester || isSubjectSelf || isSubjectGuardian;
+            }
+          } else {
+            const adminClient = createServerAdminClient();
+            if (adminClient) {
+              const { data: drRow } = await adminClient
+                .from('data_requests')
+                .select('id, requested_by, subject_id')
+                .eq('export_object_key', key)
+                .maybeSingle();
+              if (drRow) {
+                if (
+                  drRow.requested_by === identity.userId ||
+                  drRow.subject_id === identity.userId
+                ) {
+                  liveAllowed = true;
+                } else {
+                  const { data: guardStu } = await adminClient
+                    .from('students')
+                    .select('id')
+                    .eq('guardian_id', identity.userId)
+                    .or(`id.eq.${drRow.subject_id},profile_id.eq.${drRow.subject_id}`)
+                    .limit(1);
+                  liveAllowed = Boolean(guardStu && guardStu.length > 0);
+                }
+              }
+            }
+          }
+          if (!liveAllowed) {
+            res.status(403).json({ error: 'Akses berkas ekspor kepatuhan data ditolak.' });
+            return;
+          }
+        }
       }
 
       const signed = await createPresignedGetUrl(key);
+      if (key.includes('/compliance_export/')) {
+        await recordAuditLogSafe({
+          isDemo: identity.isDemo,
+          actorId: identity.userId,
+          action: 'DOWNLOAD_COMPLIANCE_EXPORT',
+          entity: 'data_requests',
+          entityId: key.split('/').pop()?.replace('.json', '') || null,
+          payload: { key, mode: signed.mode },
+        });
+      }
       res.json({
         data: { viewUrl: signed.viewUrl, mode: signed.mode },
         viewUrl: signed.viewUrl,
@@ -8121,133 +8424,142 @@ export function createApiApp() {
   );
 
   // Semantic search endpoint — pgvector + Gemini Embeddings 768-dim with graceful fallback to Search 2.0
-  app.post(
-    '/api/search/reindex',
-    asyncHandler(async (req: Request, res: Response) => {
-      const identity = await resolveRequestIdentity(req);
-      if (!identity || identity.role !== 'super_admin') {
-        res.status(403).json({ error: 'Hanya Super Admin yang dapat melakukan reindex semantik.' });
+  const handleSemanticReindex = asyncHandler(async (req: Request, res: Response) => {
+    const identity = await resolveRequestIdentity(req);
+    if (!identity || identity.role !== 'super_admin') {
+      res.status(identity ? 403 : 401).json({
+        error: 'Hanya Super Admin yang dapat melakukan reindex semantik.',
+      });
+      return;
+    }
+
+    if (!checkSlidingRateLimit(`embeddings:${identity.userId}`, 10, 60 * 60 * 1000)) {
+      res.status(429).json({
+        error: 'Batas pembuatan embedding (maks 10 permintaan/jam) telah tercapai. Coba lagi nanti.',
+      });
+      return;
+    }
+
+    let indexed = 0;
+    let skipped = 0;
+    let unavailable = 0;
+
+    const collectBatch = async (
+      entries: Array<{
+        entityType: SearchEntityType;
+        entityId: string;
+        text: string;
+        ticketType?: string | null;
+        isAnonymous?: boolean | null;
+      }>
+    ) => {
+      for (const item of entries) {
+        const outcome = await upsertEntityEmbedding({
+          ...item,
+          isDemo: identity.isDemo,
+        });
+        if (outcome === 'indexed') indexed += 1;
+        else if (outcome === 'skipped') skipped += 1;
+        else unavailable += 1;
+      }
+    };
+
+    if (!identity.isDemo) {
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
         return;
       }
+      const [newsRes, matRes, bookRes, assetRes, tktRes] = await Promise.all([
+        adminClient.from('announcements').select('id, title, content').limit(30),
+        adminClient.from('materials').select('id, subject, title, description').limit(30),
+        adminClient.from('library_books').select('id, title, author, category, isbn').limit(30),
+        adminClient.from('assets').select('id, name, code, category, location, condition').limit(30),
+        adminClient
+          .from('service_tickets')
+          .select('id, title, description, ticket_type, is_anonymous')
+          .neq('ticket_type', 'konseling')
+          .eq('is_anonymous', false)
+          .limit(30),
+      ]);
 
-      let indexed = 0;
-      let skipped = 0;
-      let unavailable = 0;
+      await collectBatch([
+        ...((newsRes.data || []) as Array<{ id: string; title: string; content: string }>).map((a) => ({
+          entityType: 'berita' as const,
+          entityId: a.id,
+          text: `${a.title} ${a.content}`,
+        })),
+        ...((matRes.data || []) as Array<{ id: string; subject: string; title: string; description: string | null }>).map((m) => ({
+          entityType: 'materi' as const,
+          entityId: m.id,
+          text: `${m.subject} ${m.title} ${m.description || ''}`,
+        })),
+        ...((bookRes.data || []) as Array<{ id: string; title: string; author: string | null; category: string | null; isbn: string | null }>).map((b) => ({
+          entityType: 'buku' as const,
+          entityId: b.id,
+          text: `${b.title} ${b.author || ''} ${b.category || ''} ${b.isbn || ''}`,
+        })),
+        ...((assetRes.data || []) as Array<{ id: string; name: string; code: string | null; category: string | null; location: string | null; condition: string }>).map((ast) => ({
+          entityType: 'aset' as const,
+          entityId: ast.id,
+          text: `${ast.name} ${ast.code || ''} ${ast.category || ''} ${ast.location || ''} ${ast.condition}`,
+        })),
+        ...((tktRes.data || []) as Array<{ id: string; title: string; description: string; ticket_type: string; is_anonymous: boolean }>).map((t) => ({
+          entityType: 'tiket' as const,
+          entityId: t.id,
+          text: `${t.title} ${t.description}`,
+          ticketType: t.ticket_type,
+          isAnonymous: t.is_anonymous,
+        })),
+      ]);
+    } else {
+      await collectBatch([
+        ...INITIAL_ANNOUNCEMENTS.map((a) => ({
+          entityType: 'berita' as const,
+          entityId: a.id,
+          text: `${a.title} ${a.content}`,
+        })),
+        ...INITIAL_MATERIALS.map((m) => ({
+          entityType: 'materi' as const,
+          entityId: m.id,
+          text: `${m.subject} ${m.title} ${m.description || ''}`,
+        })),
+        ...INITIAL_LIBRARY_BOOKS.map((b) => ({
+          entityType: 'buku' as const,
+          entityId: b.id,
+          text: `${b.title} ${b.author || ''} ${b.category || ''} ${b.isbn || ''}`,
+        })),
+        ...INITIAL_SCHOOL_ASSETS.map((ast) => ({
+          entityType: 'aset' as const,
+          entityId: ast.id,
+          text: `${ast.name} ${ast.code || ''} ${ast.category || ''} ${ast.location || ''} ${ast.condition}`,
+        })),
+        ...INITIAL_TICKETS.filter((t) => t.ticket_type !== 'konseling' && !t.is_anonymous).map((t) => ({
+          entityType: 'tiket' as const,
+          entityId: t.id,
+          text: `${t.title} ${t.description}`,
+          ticketType: t.ticket_type,
+          isAnonymous: t.is_anonymous,
+        })),
+      ]);
+    }
 
-      const collectBatch = async (
-        entries: Array<{
-          entityType: SearchEntityType;
-          entityId: string;
-          text: string;
-          ticketType?: string | null;
-          isAnonymous?: boolean | null;
-        }>
-      ) => {
-        for (const item of entries) {
-          const outcome = await upsertEntityEmbedding({
-            ...item,
-            isDemo: identity.isDemo,
-          });
-          if (outcome === 'indexed') indexed += 1;
-          else if (outcome === 'skipped') skipped += 1;
-          else unavailable += 1;
-        }
-      };
+    const semanticConfigured = indexed > 0 || skipped > 0;
+    res.json({
+      data: {
+        indexed,
+        skipped,
+        unavailable,
+        semanticConfigured,
+        message: semanticConfigured
+          ? `Reindex semantik selesai: ${indexed} baru diindeks, ${skipped} sudah mutakhir.`
+          : 'GEMINI_API_KEY atau tabel embeddings (pgvector) belum aktif untuk membuat indeks vektor.',
+      },
+    });
+  });
 
-      if (!identity.isDemo) {
-        const adminClient = createServerAdminClient();
-        if (!adminClient) {
-          res.status(503).json({ error: 'Koneksi database tidak tersedia.' });
-          return;
-        }
-        const [newsRes, matRes, bookRes, assetRes, tktRes] = await Promise.all([
-          adminClient.from('announcements').select('id, title, content').limit(30),
-          adminClient.from('materials').select('id, subject, title, description').limit(30),
-          adminClient.from('library_books').select('id, title, author, category, isbn').limit(30),
-          adminClient.from('assets').select('id, name, code, category, location, condition').limit(30),
-          adminClient
-            .from('service_tickets')
-            .select('id, title, description, ticket_type, is_anonymous')
-            .neq('ticket_type', 'konseling')
-            .eq('is_anonymous', false)
-            .limit(30),
-        ]);
-
-        await collectBatch([
-          ...((newsRes.data || []) as Array<{ id: string; title: string; content: string }>).map((a) => ({
-            entityType: 'berita' as const,
-            entityId: a.id,
-            text: `${a.title} ${a.content}`,
-          })),
-          ...((matRes.data || []) as Array<{ id: string; subject: string; title: string; description: string | null }>).map((m) => ({
-            entityType: 'materi' as const,
-            entityId: m.id,
-            text: `${m.subject} ${m.title} ${m.description || ''}`,
-          })),
-          ...((bookRes.data || []) as Array<{ id: string; title: string; author: string | null; category: string | null; isbn: string | null }>).map((b) => ({
-            entityType: 'buku' as const,
-            entityId: b.id,
-            text: `${b.title} ${b.author || ''} ${b.category || ''} ${b.isbn || ''}`,
-          })),
-          ...((assetRes.data || []) as Array<{ id: string; name: string; code: string | null; category: string | null; location: string | null; condition: string }>).map((ast) => ({
-            entityType: 'aset' as const,
-            entityId: ast.id,
-            text: `${ast.name} ${ast.code || ''} ${ast.category || ''} ${ast.location || ''} ${ast.condition}`,
-          })),
-          ...((tktRes.data || []) as Array<{ id: string; title: string; description: string; ticket_type: string; is_anonymous: boolean }>).map((t) => ({
-            entityType: 'tiket' as const,
-            entityId: t.id,
-            text: `${t.title} ${t.description}`,
-            ticketType: t.ticket_type,
-            isAnonymous: t.is_anonymous,
-          })),
-        ]);
-      } else {
-        await collectBatch([
-          ...INITIAL_ANNOUNCEMENTS.map((a) => ({
-            entityType: 'berita' as const,
-            entityId: a.id,
-            text: `${a.title} ${a.content}`,
-          })),
-          ...INITIAL_MATERIALS.map((m) => ({
-            entityType: 'materi' as const,
-            entityId: m.id,
-            text: `${m.subject} ${m.title} ${m.description || ''}`,
-          })),
-          ...INITIAL_LIBRARY_BOOKS.map((b) => ({
-            entityType: 'buku' as const,
-            entityId: b.id,
-            text: `${b.title} ${b.author || ''} ${b.category || ''} ${b.isbn || ''}`,
-          })),
-          ...INITIAL_SCHOOL_ASSETS.map((ast) => ({
-            entityType: 'aset' as const,
-            entityId: ast.id,
-            text: `${ast.name} ${ast.code || ''} ${ast.category || ''} ${ast.location || ''} ${ast.condition}`,
-          })),
-          ...INITIAL_TICKETS.filter((t) => t.ticket_type !== 'konseling' && !t.is_anonymous).map((t) => ({
-            entityType: 'tiket' as const,
-            entityId: t.id,
-            text: `${t.title} ${t.description}`,
-            ticketType: t.ticket_type,
-            isAnonymous: t.is_anonymous,
-          })),
-        ]);
-      }
-
-      const semanticConfigured = indexed > 0 || skipped > 0;
-      res.json({
-        data: {
-          indexed,
-          skipped,
-          unavailable,
-          semanticConfigured,
-          message: semanticConfigured
-            ? `Reindex semantik selesai: ${indexed} baru diindeks, ${skipped} sudah mutakhir.`
-            : 'GEMINI_API_KEY atau tabel embeddings (pgvector) belum aktif untuk membuat indeks vektor.',
-        },
-      });
-    })
-  );
+  app.post('/api/search/reindex', handleSemanticReindex);
+  app.post('/api/embeddings/generate', handleSemanticReindex);
 
   app.get(
     '/api/search/semantic',
@@ -9069,10 +9381,10 @@ export function createApiApp() {
       if (adminClient) {
         const { data } = await adminClient
           .from('api_keys')
-          .select('id, scopes, rate_limit_per_hour, is_active, expires_at')
+          .select('id, key_hash, scopes, rate_limit_per_hour, is_active, expires_at')
           .eq('key_hash', keyHash)
           .maybeSingle();
-        if (data) {
+        if (data && verifySha256ConstantTime(String(data.key_hash || ''), keyHash)) {
           resolvedKey = {
             id: data.id as string,
             scopes: (data.scopes as string[]) || [],
@@ -9085,7 +9397,9 @@ export function createApiApp() {
       }
 
       if (!resolvedKey) {
-        const demoHit = demoApiKeysStore.find((k) => k.key_hash === keyHash);
+        const demoHit = demoApiKeysStore.find((k) =>
+          verifySha256ConstantTime(k.key_hash, keyHash)
+        );
         if (demoHit) {
           resolvedKey = {
             id: demoHit.id,
@@ -9522,18 +9836,24 @@ export function createApiApp() {
       responseBody = ssrfCheck.error;
     } else {
       try {
-        const resp = await fetch(ssrfCheck.normalizedUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'User-Agent': 'EduCore-Webhook/1.0',
-            'X-EduCore-Event': params.event,
-            'X-EduCore-Delivery': String(params.deliveryId),
-            'X-EduCore-Signature': signature,
-          },
-          body: bodyJson,
-          redirect: 'error',
-          signal: AbortSignal.timeout(8000),
+        const resp = await circuitBreakers.execute('webhooks', async () => {
+          const r = await fetch(ssrfCheck.normalizedUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': 'EduCore-Webhook/1.0',
+              'X-EduCore-Event': params.event,
+              'X-EduCore-Delivery': String(params.deliveryId),
+              'X-EduCore-Signature': signature,
+            },
+            body: bodyJson,
+            redirect: 'error',
+            signal: AbortSignal.timeout(8000),
+          });
+          if (r.status >= 500) {
+            throw new Error(`HTTP ${r.status}`);
+          }
+          return r;
         });
         statusCode = resp.status;
         const text = await resp.text().catch(() => '');
@@ -9580,12 +9900,17 @@ export function createApiApp() {
 
     if (willRetry) {
       const backoffMs = params.attempt === 1 ? 1000 : 4000;
-      setTimeout(() => {
-        void executeWebhookAttempt({
+      const timer = setTimeout(() => {
+        pendingWebhookTimers.delete(timer);
+        const task = executeWebhookAttempt({
           ...params,
           attempt: params.attempt + 1,
+        }).finally(() => {
+          inFlightWebhookDeliveries.delete(task);
         });
+        inFlightWebhookDeliveries.add(task);
       }, backoffMs);
+      pendingWebhookTimers.add(timer);
     }
 
     return {
@@ -9624,8 +9949,9 @@ export function createApiApp() {
             .select('id')
             .single();
           if (deliveryRow?.id) {
-            setTimeout(() => {
-              void executeWebhookAttempt({
+            const timer = setTimeout(() => {
+              pendingWebhookTimers.delete(timer);
+              const task = executeWebhookAttempt({
                 deliveryId: Number(deliveryRow.id),
                 webhookId: String(hook.id),
                 url: String(hook.url),
@@ -9634,8 +9960,12 @@ export function createApiApp() {
                 payload,
                 attempt: 1,
                 isDemo: false,
+              }).finally(() => {
+                inFlightWebhookDeliveries.delete(task);
               });
+              inFlightWebhookDeliveries.add(task);
             }, 15);
+            pendingWebhookTimers.add(timer);
           }
         }
         return;
@@ -9661,8 +9991,9 @@ export function createApiApp() {
         if (demoWebhookDeliveriesStore.length > 500) {
           demoWebhookDeliveriesStore.length = 500;
         }
-        setTimeout(() => {
-          void executeWebhookAttempt({
+        const timer = setTimeout(() => {
+          pendingWebhookTimers.delete(timer);
+          const task = executeWebhookAttempt({
             deliveryId,
             webhookId: hook.id,
             url: hook.url,
@@ -9671,8 +10002,12 @@ export function createApiApp() {
             payload,
             attempt: 1,
             isDemo: true,
+          }).finally(() => {
+            inFlightWebhookDeliveries.delete(task);
           });
+          inFlightWebhookDeliveries.add(task);
         }, 15);
+        pendingWebhookTimers.add(timer);
       }
     } catch {
       // Never fail primary business request if webhook emission fails
@@ -9687,6 +10022,19 @@ export function createApiApp() {
         res.status(403).json({ error: 'Hanya Super Admin yang berwenang mengelola webhook.' });
         return;
       }
+
+      const cutoff24hMs = Date.now() - 24 * 60 * 60 * 1000;
+      const build24hStats = (rows: Array<{ delivery_status: string; created_at: string }>) => {
+        const recent = rows.filter((d) => new Date(d.created_at).getTime() >= cutoff24hMs);
+        const total = recent.length;
+        const delivered = recent.filter((d) => d.delivery_status === 'delivered').length;
+        const failed = recent.filter((d) => d.delivery_status === 'failed').length;
+        const successRatePct = total > 0 ? Math.round((delivered / total) * 1000) / 10 : 100;
+        return {
+          stats24h: { total, delivered, failed, successRatePct },
+          lowSuccessAlert: total >= 5 && successRatePct < 80,
+        };
+      };
 
       if (!identity.isDemo) {
         const adminClient = createServerAdminClient();
@@ -9719,22 +10067,30 @@ export function createApiApp() {
           created_by: String(row.created_by),
           created_at: String(row.created_at),
         }));
+        const deliveries = (delRes.data || []) as WebhookDeliveryRecord[];
+        const { stats24h, lowSuccessAlert } = build24hStats(deliveries);
         res.json({
           data: {
             webhooks: safeHooks,
-            deliveries: delRes.data || [],
+            deliveries,
+            stats24h,
+            lowSuccessAlert,
           },
         });
         return;
       }
 
+      const demoDeliveries = demoWebhookDeliveriesStore.slice(0, 100);
+      const { stats24h, lowSuccessAlert } = build24hStats(demoDeliveries);
       res.json({
         data: {
           webhooks: demoWebhooksStore.map(({ secret, ...rest }) => ({
             ...rest,
             secret_masked: maskWebhookSecret(secret),
           })),
-          deliveries: demoWebhookDeliveriesStore.slice(0, 100),
+          deliveries: demoDeliveries,
+          stats24h,
+          lowSuccessAlert,
         },
       });
     })
@@ -10187,6 +10543,11 @@ export function createApiApp() {
         res.status(403).json({ error: 'Hanya Super Admin atau Cron Secret valid yang dapat membuat backup.' });
         return;
       }
+      const rlKey = `backup_ops:${auth.actorId || getClientIp(req) || 'cron'}`;
+      if (!checkSlidingRateLimit(rlKey, 5, 60 * 60 * 1000)) {
+        res.status(429).json({ error: 'Batas operasi backup (maks 5 kali/jam) telah tercapai.' });
+        return;
+      }
 
       const backupId = crypto.randomUUID();
       const dateFolder = getTodayWIBIso();
@@ -10424,6 +10785,10 @@ export function createApiApp() {
         res.status(403).json({ error: 'Hanya Super Admin yang berwenang mengunduh arsip backup.' });
         return;
       }
+      if (!checkSlidingRateLimit(`backup_ops:${identity.userId}`, 5, 60 * 60 * 1000)) {
+        res.status(429).json({ error: 'Batas operasi backup (maks 5 kali/jam) telah tercapai.' });
+        return;
+      }
       const { id } = req.params;
       let backup: BackupRecord | null = null;
 
@@ -10540,6 +10905,11 @@ export function createApiApp() {
         res.status(403).json({ error: 'Hanya Super Admin atau Cron Secret valid yang dapat membersihkan backup kedaluwarsa.' });
         return;
       }
+      const rlKey = `backup_ops:${auth.actorId || getClientIp(req) || 'cron'}`;
+      if (!checkSlidingRateLimit(rlKey, 5, 60 * 60 * 1000)) {
+        res.status(429).json({ error: 'Batas operasi backup (maks 5 kali/jam) telah tercapai.' });
+        return;
+      }
       const nowIso = new Date().toISOString();
 
       if (!auth.isDemo) {
@@ -10631,6 +11001,10 @@ export function createApiApp() {
       const identity = await resolveRequestIdentity(req);
       if (!identity || identity.role !== 'super_admin') {
         res.status(403).json({ error: 'Hanya Super Admin yang berwenang mengatur jadwal backup.' });
+        return;
+      }
+      if (!checkSlidingRateLimit(`backup_ops:${identity.userId}`, 5, 60 * 60 * 1000)) {
+        res.status(429).json({ error: 'Batas operasi backup (maks 5 kali/jam) telah tercapai.' });
         return;
       }
       const parsed = z
@@ -10944,6 +11318,8 @@ export function createApiApp() {
             totalFallbacksToday: totalAiFallbackToday,
             byFeature: todayFeatureRows,
           },
+          circuitBreakers: circuitBreakers.getSnapshot(),
+          migrationsCount: 10,
         },
       });
     })
@@ -11566,6 +11942,13 @@ export function createApiApp() {
       if (!isAuthorizedRole) {
         res.status(403).json({
           error: 'Hanya Super Admin, Kepala Sekolah, atau scheduler yang dapat menjalankan evaluasi gamifikasi.',
+        });
+        return;
+      }
+      const evalRlKey = `gamification_eval:${identity?.userId || getClientIp(req) || 'cron'}`;
+      if (!checkSlidingRateLimit(evalRlKey, 10, 60 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Batas evaluasi gamifikasi (maks 10 kali/jam) telah tercapai.',
         });
         return;
       }
@@ -14281,6 +14664,2698 @@ export function createApiApp() {
           },
         },
       });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 11 — Predictive Risk Alerts (Rule-Based, Non-AI)
+  // ==========================================================================
+  const RISK_SEVERITY_WEIGHT: Record<RiskSeverity, number> = {
+    high: 3,
+    medium: 2,
+    low: 1,
+  };
+
+  function buildParentSafeGuidance(riskType: RiskType, severity: RiskSeverity): string {
+    const urgency =
+      severity === 'high'
+        ? 'memerlukan perhatian segera'
+        : severity === 'medium'
+          ? 'perlu pemantauan intensif'
+          : 'disarankan untuk dipantau bersama';
+    switch (riskType) {
+      case 'attendance':
+        return `Ananda ${urgency} pada kedisiplinan kehadiran di sekolah dalam beberapa hari terakhir. Mohon dukungan orang tua dan koordinasi dengan wali kelas / Guru BK.`;
+      case 'academic':
+        return `Ananda ${urgency} dalam capaian evaluasi akademik terkini. Diharapkan pendampingan belajar di rumah serta konsultasi dengan guru mata pelajaran.`;
+      case 'financial':
+        return `Terdapat informasi administrasi kewajiban SPP yang ${urgency}. Silakan cek menu Pembayaran SPP atau hubungi Tata Usaha sekolah.`;
+      case 'wellbeing':
+        return `Ananda ${urgency} pada keseimbangan istirahat dan kesejahteraan keseharian. Guru BK siap mendampingi melalui layanan konsultasi yang aman dan suportif.`;
+      case 'discipline':
+        return `Ananda ${urgency} pada pembinaan tata tertib sekolah. Mohon kerja sama orang tua untuk mengingatkan komitmen kedisiplinan harian.`;
+    }
+  }
+
+  function recordAuditLogSafe(params: {
+    isDemo: boolean;
+    actorId: string | null;
+    action: string;
+    entity: string;
+    entityId?: string | null;
+    payload?: Record<string, unknown> | null;
+  }): Promise<void> {
+    if (params.isDemo) {
+      demoAuditLogsStore.unshift({
+        id: demoAuditLogSeq++,
+        actor_id: params.actorId || '11111111-1111-4111-8111-111111111101',
+        action: params.action,
+        entity: params.entity,
+        entity_id: params.entityId || null,
+        payload: params.payload || null,
+        created_at: new Date().toISOString(),
+      });
+      return Promise.resolve();
+    }
+    const adminClient = createServerAdminClient();
+    if (!adminClient) return Promise.resolve();
+    return Promise.resolve(
+      adminClient
+        .from('audit_logs')
+        .insert({
+          actor_id: params.actorId,
+          action: params.action,
+          entity: params.entity,
+          entity_id: params.entityId || null,
+          payload: params.payload || null,
+        })
+        .then(() => undefined)
+    ).catch(() => undefined);
+  }
+
+  app.post(
+    '/api/risk-alerts/evaluate',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      const cronAuth = authorizeAdminOrCronSecret(req, identity);
+      const isRoleAllowed =
+        identity &&
+        (identity.role === 'super_admin' ||
+          identity.role === 'guru_bk' ||
+          identity.role === 'kepala_sekolah');
+
+      if (!isRoleAllowed && !cronAuth.authorized) {
+        res.status(identity ? 403 : 401).json({
+          error:
+            'Hanya Super Admin, Guru BK, Kepala Sekolah, atau cron terjadwal yang dapat menjalankan evaluasi risiko.',
+        });
+        return;
+      }
+      const riskRlKey = `risk_eval:${identity?.userId || getClientIp(req) || 'cron'}`;
+      if (!checkSlidingRateLimit(riskRlKey, 10, 60 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Batas evaluasi peringatan dini (maks 10 kali/jam) telah tercapai.',
+        });
+        return;
+      }
+
+      const isDemo = identity ? identity.isDemo : cronAuth.isDemo;
+      const todayIso = getTodayWIBIso();
+      const [curYearStr, curMonthStr] = todayIso.split('-');
+      const currentYearMonth = Number(curYearStr) * 12 + Number(curMonthStr);
+      const sevenDaysAgoIso = addDaysWIBIso(todayIso, -7);
+      const threeDaysAgoIso = addDaysWIBIso(todayIso, -3);
+
+      type EvalCandidate = {
+        student_id: string;
+        risk_type: RiskType;
+        severity: RiskSeverity;
+        reason: string;
+        indicators: Record<string, unknown>;
+      };
+
+      let studentsList: Array<{ id: string; is_active?: boolean }> = [];
+      let attendancesList: Array<{ student_id: string; date: string; status: string }> = [];
+      let gradeEntriesList: Array<{
+        student_id: string;
+        subject: string;
+        score: number;
+        created_at: string;
+      }> = [];
+      let invoicesList: Array<{
+        student_id: string;
+        status: string;
+        period_month: number;
+        period_year: number;
+      }> = [];
+      let wellbeingList: Array<{
+        student_id: string;
+        checkin_date: string;
+        mood: number;
+        stress: number;
+      }> = [];
+      let disciplineList: Array<{
+        student_id: string;
+        record_type: string;
+        points: number;
+      }> = [];
+
+      if (isDemo) {
+        studentsList = INITIAL_STUDENTS.filter((s) => s.is_active !== false);
+        attendancesList = INITIAL_ATTENDANCES.map((a) => ({
+          student_id: a.student_id,
+          date: a.date,
+          status: a.status,
+        }));
+        gradeEntriesList = INITIAL_GRADE_ENTRIES.map((g) => ({
+          student_id: g.student_id,
+          subject: g.subject,
+          score: Number(g.score || 0),
+          created_at: g.created_at,
+        }));
+        invoicesList = INITIAL_INVOICES.map((i) => ({
+          student_id: i.student_id,
+          status: i.status,
+          period_month: i.period_month,
+          period_year: i.period_year,
+        }));
+        wellbeingList = demoWellbeingCheckinsStore.map((w) => ({
+          student_id: w.student_id,
+          checkin_date: w.checkin_date,
+          mood: Number(w.mood || 0),
+          stress: Number(w.stress || 0),
+        }));
+        disciplineList = INITIAL_STUDENT_RECORDS.map((r) => ({
+          student_id: r.student_id,
+          record_type: r.record_type,
+          points: Number(r.points || 0),
+        }));
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const [stuRes, attRes, grRes, invRes, wbRes, recRes] = await Promise.all([
+          adminClient.from('students').select('id, is_active').eq('is_active', true),
+          adminClient.from('attendances').select('student_id, date, status').limit(5000),
+          adminClient
+            .from('grade_entries')
+            .select('student_id, subject, score, created_at')
+            .order('created_at', { ascending: true })
+            .limit(5000),
+          adminClient
+            .from('invoices')
+            .select('student_id, status, period_month, period_year')
+            .limit(5000),
+          adminClient
+            .from('wellbeing_checkins')
+            .select('student_id, checkin_date, mood, stress')
+            .gte('checkin_date', sevenDaysAgoIso)
+            .limit(5000),
+          adminClient
+            .from('student_records')
+            .select('student_id, record_type, points')
+            .eq('record_type', 'pelanggaran')
+            .limit(5000),
+        ]);
+        studentsList = (stuRes.data || []) as typeof studentsList;
+        attendancesList = (attRes.data || []) as typeof attendancesList;
+        gradeEntriesList = (grRes.data || []) as typeof gradeEntriesList;
+        invoicesList = (invRes.data || []) as typeof invoicesList;
+        wellbeingList = (wbRes.data || []) as typeof wellbeingList;
+        disciplineList = (recRes.data || []) as typeof disciplineList;
+      }
+
+      const candidates: EvalCandidate[] = [];
+
+      for (const stu of studentsList) {
+        // 1. Attendance rule
+        const stuAtt = attendancesList.filter(
+          (a) => a.student_id === stu.id && a.status === 'alpha'
+        );
+        const alpha7d = stuAtt.filter((a) => a.date >= sevenDaysAgoIso).length;
+        const priorAlpha = stuAtt.filter((a) => a.date < sevenDaysAgoIso).length;
+        if (alpha7d >= 3) {
+          candidates.push({
+            student_id: stu.id,
+            risk_type: 'attendance',
+            severity: 'high',
+            reason: `Tercatat ${alpha7d} alpha dalam 7 hari terakhir (ambang >= 3).`,
+            indicators: { alpha_7d: alpha7d, prior_alpha: priorAlpha },
+          });
+        } else if (alpha7d === 2) {
+          candidates.push({
+            student_id: stu.id,
+            risk_type: 'attendance',
+            severity: 'medium',
+            reason: 'Tercatat 2 alpha dalam 7 hari terakhir.',
+            indicators: { alpha_7d: alpha7d, prior_alpha: priorAlpha },
+          });
+        } else if (alpha7d === 1 && priorAlpha >= 1) {
+          candidates.push({
+            student_id: stu.id,
+            risk_type: 'attendance',
+            severity: 'low',
+            reason: `Tercatat 1 alpha dalam 7 hari terakhir dengan ${priorAlpha} riwayat alpha sebelumnya.`,
+            indicators: { alpha_7d: alpha7d, prior_alpha: priorAlpha },
+          });
+        }
+
+        // 2. Academic rule
+        const stuGrades = gradeEntriesList
+          .filter((g) => g.student_id === stu.id)
+          .sort((a, b) => a.created_at.localeCompare(b.created_at));
+        if (stuGrades.length > 0) {
+          const avgScore =
+            stuGrades.reduce((sum, g) => sum + Number(g.score || 0), 0) / stuGrades.length;
+          if (avgScore < 65) {
+            candidates.push({
+              student_id: stu.id,
+              risk_type: 'academic',
+              severity: 'high',
+              reason: `Rata-rata nilai akademik ${avgScore.toFixed(1)} di bawah ambang batas 65.`,
+              indicators: { avg_grade: Number(avgScore.toFixed(1)), grade_count: stuGrades.length },
+            });
+          } else if (avgScore <= 75) {
+            candidates.push({
+              student_id: stu.id,
+              risk_type: 'academic',
+              severity: 'medium',
+              reason: `Rata-rata nilai akademik ${avgScore.toFixed(1)} berada pada rentang pantau (65–75).`,
+              indicators: { avg_grade: Number(avgScore.toFixed(1)), grade_count: stuGrades.length },
+            });
+          } else if (stuGrades.length >= 3) {
+            const last3 = stuGrades.slice(-3);
+            const declining =
+              last3[0].score > last3[1].score && last3[1].score > last3[2].score;
+            if (declining) {
+              candidates.push({
+                student_id: stu.id,
+                risk_type: 'academic',
+                severity: 'low',
+                reason: `Tren penurunan nilai berturut-turut (${last3.map((x) => x.score).join(' → ')}).`,
+                indicators: {
+                  avg_grade: Number(avgScore.toFixed(1)),
+                  trend_scores: last3.map((x) => x.score),
+                },
+              });
+            }
+          }
+        }
+
+        // 3. Financial rule
+        const stuUnpaid = invoicesList.filter(
+          (inv) => inv.student_id === stu.id && inv.status !== 'paid'
+        );
+        const overdueInvoices = stuUnpaid.filter(
+          (inv) => Number(inv.period_year) * 12 + Number(inv.period_month) < currentYearMonth
+        );
+        if (stuUnpaid.length >= 3) {
+          candidates.push({
+            student_id: stu.id,
+            risk_type: 'financial',
+            severity: 'high',
+            reason: `Tunggakan SPP tercatat ${stuUnpaid.length} bulan belum lunas (ambang >= 3).`,
+            indicators: { unpaid_months: stuUnpaid.length, overdue_count: overdueInvoices.length },
+          });
+        } else if (stuUnpaid.length >= 1 && overdueInvoices.length >= 1) {
+          candidates.push({
+            student_id: stu.id,
+            risk_type: 'financial',
+            severity: 'medium',
+            reason: `Terdapat ${stuUnpaid.length} tagihan belum lunas (${overdueInvoices.length} lewat jatuh tempo).`,
+            indicators: { unpaid_months: stuUnpaid.length, overdue_count: overdueInvoices.length },
+          });
+        }
+
+        // 4. Wellbeing rule (server-side check, NEVER expose notes!)
+        const wb7d = wellbeingList.filter(
+          (w) => w.student_id === stu.id && w.checkin_date >= sevenDaysAgoIso
+        );
+        const wb3d = wb7d.filter((w) => w.checkin_date >= threeDaysAgoIso);
+        if (wb7d.length > 0) {
+          const avgMood7d = wb7d.reduce((s, w) => s + w.mood, 0) / wb7d.length;
+          const maxStress3d = wb3d.reduce((m, w) => Math.max(m, w.stress), 0);
+          if (avgMood7d < 2) {
+            candidates.push({
+              student_id: stu.id,
+              risk_type: 'wellbeing',
+              severity: 'high',
+              reason: `Rata-rata suasana hati 7 hari tercatat ${avgMood7d.toFixed(1)} (< 2.0).`,
+              indicators: {
+                avg_mood_7d: Number(avgMood7d.toFixed(2)),
+                max_stress_3d: maxStress3d,
+                checkins_7d: wb7d.length,
+              },
+            });
+          } else if (maxStress3d >= 4) {
+            candidates.push({
+              student_id: stu.id,
+              risk_type: 'wellbeing',
+              severity: 'medium',
+              reason: `Indeks stres tinggi (${maxStress3d}/5) terdeteksi dalam 3 hari terakhir.`,
+              indicators: {
+                avg_mood_7d: Number(avgMood7d.toFixed(2)),
+                max_stress_3d: maxStress3d,
+                checkins_3d: wb3d.length,
+              },
+            });
+          }
+        }
+
+        // 5. Discipline rule
+        const violationPoints = disciplineList
+          .filter((d) => d.student_id === stu.id && d.record_type === 'pelanggaran')
+          .reduce((sum, d) => sum + Number(d.points || 0), 0);
+        if (violationPoints >= 50) {
+          candidates.push({
+            student_id: stu.id,
+            risk_type: 'discipline',
+            severity: 'high',
+            reason: `Akumulasi poin pelanggaran mencapai ${violationPoints} poin (ambang >= 50).`,
+            indicators: { violation_points: violationPoints },
+          });
+        } else if (violationPoints >= 25) {
+          candidates.push({
+            student_id: stu.id,
+            risk_type: 'discipline',
+            severity: 'medium',
+            reason: `Akumulasi poin pelanggaran mencapai ${violationPoints} poin (ambang 25–49).`,
+            indicators: { violation_points: violationPoints },
+          });
+        } else if (violationPoints >= 10) {
+          candidates.push({
+            student_id: stu.id,
+            risk_type: 'discipline',
+            severity: 'low',
+            reason: `Akumulasi poin pelanggaran mencapai ${violationPoints} poin (ambang >= 10).`,
+            indicators: { violation_points: violationPoints },
+          });
+        }
+      }
+
+      let createdCount = 0;
+      let updatedCount = 0;
+      let activeAlertsCount = 0;
+
+      if (isDemo) {
+        for (const cand of candidates) {
+          const existing = demoRiskAlertsStore.find(
+            (a) =>
+              a.student_id === cand.student_id &&
+              a.risk_type === cand.risk_type &&
+              (a.status === 'open' || a.status === 'acknowledged')
+          );
+          if (existing) {
+            existing.severity = cand.severity;
+            existing.reason = cand.reason;
+            existing.indicators = cand.indicators;
+            updatedCount += 1;
+          } else {
+            demoRiskAlertsStore.unshift({
+              id: crypto.randomUUID(),
+              student_id: cand.student_id,
+              risk_type: cand.risk_type,
+              severity: cand.severity,
+              reason: cand.reason,
+              indicators: cand.indicators,
+              status: 'open',
+              assigned_to: null,
+              resolved_by: null,
+              resolved_at: null,
+              resolution_notes: null,
+              created_at: new Date().toISOString(),
+            });
+            createdCount += 1;
+          }
+        }
+        activeAlertsCount = demoRiskAlertsStore.filter(
+          (a) => a.status === 'open' || a.status === 'acknowledged'
+        ).length;
+      } else {
+        const adminClient = createServerAdminClient()!;
+        const { data: existingRows } = await adminClient
+          .from('risk_alerts')
+          .select('id, student_id, risk_type, status')
+          .in('status', ['open', 'acknowledged']);
+        const existingMap = new Map<string, { id: string }>();
+        for (const row of existingRows || []) {
+          existingMap.set(`${row.student_id}:${row.risk_type}`, { id: String(row.id) });
+        }
+
+        for (const cand of candidates) {
+          const existing = existingMap.get(`${cand.student_id}:${cand.risk_type}`);
+          if (existing) {
+            await adminClient
+              .from('risk_alerts')
+              .update({
+                severity: cand.severity,
+                reason: cand.reason,
+                indicators: cand.indicators,
+              })
+              .eq('id', existing.id);
+            updatedCount += 1;
+          } else {
+            await adminClient.from('risk_alerts').insert({
+              student_id: cand.student_id,
+              risk_type: cand.risk_type,
+              severity: cand.severity,
+              reason: cand.reason,
+              indicators: cand.indicators,
+              status: 'open',
+            });
+            createdCount += 1;
+          }
+        }
+        const { count } = await adminClient
+          .from('risk_alerts')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['open', 'acknowledged']);
+        activeAlertsCount = Number(count || 0);
+      }
+
+      await recordAuditLogSafe({
+        isDemo,
+        actorId: identity?.userId || cronAuth.actorId,
+        action: 'EVALUATE_RISK_ALERTS',
+        entity: 'risk_alerts',
+        payload: {
+          evaluatedStudents: studentsList.length,
+          createdCount,
+          updatedCount,
+          activeAlertsCount,
+        },
+      });
+
+      res.json({
+        data: {
+          evaluatedStudents: studentsList.length,
+          matchedRules: candidates.length,
+          createdCount,
+          updatedCount,
+          activeAlertsCount,
+        },
+      });
+    })
+  );
+
+  app.get(
+    '/api/risk-alerts',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      const allowedRoles: UserRole[] = [
+        'guru_bk',
+        'super_admin',
+        'kepala_sekolah',
+        'wali_murid',
+        'siswa',
+      ];
+      if (!allowedRoles.includes(identity.role)) {
+        res.status(403).json({ error: 'Role Anda tidak memiliki akses ke peringatan risiko siswa.' });
+        return;
+      }
+
+      const filterSeverity =
+        typeof req.query.severity === 'string' && req.query.severity !== 'all'
+          ? req.query.severity
+          : '';
+      const filterType =
+        typeof req.query.risk_type === 'string' && req.query.risk_type !== 'all'
+          ? req.query.risk_type
+          : '';
+      const filterStatus =
+        typeof req.query.status === 'string' && req.query.status !== 'all'
+          ? req.query.status
+          : '';
+
+      let rawAlerts: RiskAlertRecord[] = [];
+      let studentsMeta: Array<{
+        id: string;
+        profile_id: string;
+        guardian_id: string | null;
+        nisn: string;
+        class_id: string | null;
+        full_name: string;
+        class_name: string;
+      }> = [];
+      let staffAssignees: Array<{ id: string; full_name: string; role: UserRole }> = [];
+      const profileNameMap = new Map<string, string>();
+      const profileNisnMap = new Map<string, string>();
+
+      if (identity.isDemo) {
+        for (const p of INITIAL_PROFILES) {
+          profileNameMap.set(p.id, p.full_name);
+          profileNisnMap.set(p.id, p.nisn || '');
+        }
+        const classMap = new Map(INITIAL_CLASSES.map((c) => [c.id, c.name]));
+        studentsMeta = INITIAL_STUDENTS.map((s) => ({
+          id: s.id,
+          profile_id: s.profile_id,
+          guardian_id: s.guardian_id,
+          nisn: profileNisnMap.get(s.profile_id) || '',
+          class_id: s.class_id,
+          full_name: profileNameMap.get(s.profile_id) || 'Siswa',
+          class_name: (s.class_id && classMap.get(s.class_id)) || '-',
+        }));
+        staffAssignees = INITIAL_PROFILES.filter(
+          (p) => p.role === 'guru_bk' || p.role === 'kepala_sekolah'
+        ).map((p) => ({ id: p.id, full_name: p.full_name, role: p.role }));
+        rawAlerts = demoRiskAlertsStore.map((a) => ({ ...a }));
+      } else {
+        const userClient = identity.accessToken
+          ? createServerUserClient(identity.accessToken)
+          : null;
+        const adminClient = createServerAdminClient();
+        const readClient = userClient || adminClient;
+        if (!readClient || !adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase belum tersedia.' });
+          return;
+        }
+        const [alertsRes, stuRes, profRes, clsRes] = await Promise.all([
+          readClient.from('risk_alerts').select('*').order('created_at', { ascending: false }).limit(500),
+          adminClient.from('students').select('id, profile_id, guardian_id, class_id'),
+          adminClient.from('profiles').select('id, full_name, role, nisn'),
+          adminClient.from('classes').select('id, name'),
+        ]);
+        if (alertsRes.error) {
+          res.status(500).json({ error: alertsRes.error.message });
+          return;
+        }
+        for (const p of profRes.data || []) {
+          profileNameMap.set(String(p.id), String(p.full_name || 'Pengguna'));
+          profileNisnMap.set(String(p.id), p.nisn ? String(p.nisn) : '');
+          if (p.role === 'guru_bk' || p.role === 'kepala_sekolah') {
+            staffAssignees.push({
+              id: String(p.id),
+              full_name: String(p.full_name),
+              role: p.role as UserRole,
+            });
+          }
+        }
+        const classMap = new Map<string, string>(
+          (clsRes.data || []).map((c) => [String(c.id), String(c.name)])
+        );
+        studentsMeta = (stuRes.data || []).map((s) => ({
+          id: String(s.id),
+          profile_id: String(s.profile_id),
+          guardian_id: s.guardian_id ? String(s.guardian_id) : null,
+          nisn: profileNisnMap.get(String(s.profile_id)) || '',
+          class_id: s.class_id ? String(s.class_id) : null,
+          full_name: profileNameMap.get(String(s.profile_id)) || 'Siswa',
+          class_name: (s.class_id && classMap.get(String(s.class_id))) || '-',
+        }));
+        rawAlerts = (alertsRes.data || []) as RiskAlertRecord[];
+      }
+
+      const studentMap = new Map(studentsMeta.map((s) => [s.id, s]));
+
+      // Role isolation for wali_murid & siswa: strictly sanitized subset!
+      if (identity.role === 'wali_murid' || identity.role === 'siswa') {
+        const allowedStudentIds = new Set(
+          studentsMeta
+            .filter((s) =>
+              identity.role === 'wali_murid'
+                ? s.guardian_id === identity.userId
+                : s.profile_id === identity.userId
+            )
+            .map((s) => s.id)
+        );
+        const sanitizedItems = rawAlerts
+          .filter(
+            (a) =>
+              allowedStudentIds.has(a.student_id) &&
+              a.status !== 'dismissed'
+          )
+          .sort(
+            (a, b) =>
+              RISK_SEVERITY_WEIGHT[b.severity] - RISK_SEVERITY_WEIGHT[a.severity] ||
+              b.created_at.localeCompare(a.created_at)
+          )
+          .map((a) => {
+            const stu = studentMap.get(a.student_id);
+            return {
+              id: a.id,
+              student_id: a.student_id,
+              student_name: stu?.full_name || 'Ananda',
+              class_name: stu?.class_name || '-',
+              risk_type: a.risk_type,
+              severity: a.severity,
+              status: a.status,
+              created_at: a.created_at,
+              guidance_message: buildParentSafeGuidance(a.risk_type, a.severity),
+            };
+          });
+
+        res.json({
+          data: {
+            items: sanitizedItems,
+            canReview: false,
+            isSanitizedView: true,
+          },
+        });
+        return;
+      }
+
+      // Apply filters for BK / Kepsek / Admin
+      const filtered = rawAlerts
+        .filter((a) => (!filterSeverity ? true : a.severity === filterSeverity))
+        .filter((a) => (!filterType ? true : a.risk_type === filterType))
+        .filter((a) => (!filterStatus ? true : a.status === filterStatus))
+        .sort(
+          (a, b) =>
+            RISK_SEVERITY_WEIGHT[b.severity] - RISK_SEVERITY_WEIGHT[a.severity] ||
+            b.created_at.localeCompare(a.created_at)
+        );
+
+      const enrichedItems = filtered.map((a) => {
+        const stu = studentMap.get(a.student_id);
+        return {
+          ...a,
+          student_name: stu?.full_name || 'Siswa',
+          student_nisn: stu?.nisn || '-',
+          class_name: stu?.class_name || '-',
+          assigned_to_name: a.assigned_to ? profileNameMap.get(a.assigned_to) || 'Staf' : null,
+          resolved_by_name: a.resolved_by ? profileNameMap.get(a.resolved_by) || 'Staf' : null,
+        };
+      });
+
+      // Summary KPIs on full rawAlerts set
+      const activeAlerts = rawAlerts.filter(
+        (a) => a.status === 'open' || a.status === 'acknowledged'
+      );
+      const byType: Record<RiskType, number> = {
+        attendance: 0,
+        academic: 0,
+        financial: 0,
+        wellbeing: 0,
+        discipline: 0,
+      };
+      const studentRiskAgg = new Map<
+        string,
+        {
+          student_id: string;
+          student_name: string;
+          class_name: string;
+          risk_score: number;
+          high_count: number;
+          active_alerts: number;
+          risk_types: Set<RiskType>;
+        }
+      >();
+
+      for (const a of activeAlerts) {
+        byType[a.risk_type] = (byType[a.risk_type] || 0) + 1;
+        const stu = studentMap.get(a.student_id);
+        const curr = studentRiskAgg.get(a.student_id) || {
+          student_id: a.student_id,
+          student_name: stu?.full_name || 'Siswa',
+          class_name: stu?.class_name || '-',
+          risk_score: 0,
+          high_count: 0,
+          active_alerts: 0,
+          risk_types: new Set<RiskType>(),
+        };
+        curr.risk_score += RISK_SEVERITY_WEIGHT[a.severity];
+        if (a.severity === 'high') curr.high_count += 1;
+        curr.active_alerts += 1;
+        curr.risk_types.add(a.risk_type);
+        studentRiskAgg.set(a.student_id, curr);
+      }
+
+      const top10Students = Array.from(studentRiskAgg.values())
+        .sort((a, b) => b.risk_score - a.risk_score || b.high_count - a.high_count)
+        .slice(0, 10)
+        .map((row) => ({
+          ...row,
+          risk_types: Array.from(row.risk_types),
+        }));
+
+      const todayIso = getTodayWIBIso();
+      const trend30d: Array<{ date: string; total: number; high: number }> = [];
+      for (let offset = -29; offset <= 0; offset += 1) {
+        const dIso = addDaysWIBIso(todayIso, offset);
+        const dayAlerts = rawAlerts.filter((a) => a.created_at.slice(0, 10) === dIso);
+        trend30d.push({
+          date: dIso,
+          total: dayAlerts.length,
+          high: dayAlerts.filter((a) => a.severity === 'high').length,
+        });
+      }
+
+      res.json({
+        data: {
+          items: enrichedItems,
+          summary: {
+            totalActive: activeAlerts.length,
+            openCount: rawAlerts.filter((a) => a.status === 'open').length,
+            highOpenCount: rawAlerts.filter(
+              (a) => a.status === 'open' && a.severity === 'high'
+            ).length,
+            acknowledgedCount: rawAlerts.filter((a) => a.status === 'acknowledged').length,
+            resolvedCount: rawAlerts.filter((a) => a.status === 'resolved').length,
+            byType,
+          },
+          top10Students,
+          trend30d,
+          staffAssignees,
+          canReview: identity.role === 'guru_bk' || identity.role === 'kepala_sekolah',
+          isSanitizedView: false,
+        },
+      });
+    })
+  );
+
+  const RiskAlertPatchSchema = z.object({
+    action: z.enum(['acknowledge', 'resolve', 'dismiss', 'assign']),
+    assigned_to: z.string().nullable().optional(),
+    resolution_notes: z.string().trim().max(1000).optional(),
+  });
+
+  app.patch(
+    '/api/risk-alerts/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      if (identity.role !== 'guru_bk' && identity.role !== 'kepala_sekolah') {
+        res.status(403).json({
+          error:
+            identity.role === 'super_admin'
+              ? 'Super Admin hanya memiliki akses baca pada peringatan risiko siswa.'
+              : 'Hanya Guru BK atau Kepala Sekolah yang dapat menindaklanjuti peringatan risiko.',
+        });
+        return;
+      }
+
+      const parsed = RiskAlertPatchSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload tindak lanjut peringatan risiko tidak valid.' });
+        return;
+      }
+
+      const alertId = req.params.id;
+      const { action, assigned_to, resolution_notes } = parsed.data;
+      const nowIso = new Date().toISOString();
+
+      let updated: RiskAlertRecord | null = null;
+      if (identity.isDemo) {
+        const target = demoRiskAlertsStore.find((a) => a.id === alertId);
+        if (!target) {
+          res.status(404).json({ error: 'Peringatan risiko tidak ditemukan.' });
+          return;
+        }
+        if (action === 'acknowledge') {
+          target.status = 'acknowledged';
+          if (!target.assigned_to) target.assigned_to = identity.userId;
+        } else if (action === 'resolve') {
+          target.status = 'resolved';
+          target.resolved_by = identity.userId;
+          target.resolved_at = nowIso;
+          target.resolution_notes = resolution_notes || target.resolution_notes || null;
+        } else if (action === 'dismiss') {
+          target.status = 'dismissed';
+          target.resolved_by = identity.userId;
+          target.resolved_at = nowIso;
+          target.resolution_notes = resolution_notes || 'Ditutup setelah verifikasi.';
+        } else if (action === 'assign') {
+          target.assigned_to = assigned_to === undefined ? identity.userId : assigned_to;
+        }
+        updated = { ...target };
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const updatePatch: Record<string, unknown> = {};
+        if (action === 'acknowledge') {
+          updatePatch.status = 'acknowledged';
+          updatePatch.assigned_to = assigned_to ?? identity.userId;
+        } else if (action === 'resolve') {
+          updatePatch.status = 'resolved';
+          updatePatch.resolved_by = identity.userId;
+          updatePatch.resolved_at = nowIso;
+          if (resolution_notes !== undefined) updatePatch.resolution_notes = resolution_notes || null;
+        } else if (action === 'dismiss') {
+          updatePatch.status = 'dismissed';
+          updatePatch.resolved_by = identity.userId;
+          updatePatch.resolved_at = nowIso;
+          updatePatch.resolution_notes = resolution_notes || 'Ditutup setelah verifikasi.';
+        } else if (action === 'assign') {
+          updatePatch.assigned_to = assigned_to === undefined ? identity.userId : assigned_to;
+        }
+        const { data, error } = await adminClient
+          .from('risk_alerts')
+          .update(updatePatch)
+          .eq('id', alertId)
+          .select('*')
+          .maybeSingle();
+        if (error) {
+          res.status(500).json({ error: error.message });
+          return;
+        }
+        if (!data) {
+          res.status(404).json({ error: 'Peringatan risiko tidak ditemukan.' });
+          return;
+        }
+        updated = data as RiskAlertRecord;
+      }
+
+      await recordAuditLogSafe({
+        isDemo: identity.isDemo,
+        actorId: identity.userId,
+        action: `RISK_ALERT_${action.toUpperCase()}`,
+        entity: 'risk_alerts',
+        entityId: alertId,
+        payload: { action, assigned_to: assigned_to ?? null },
+      });
+
+      res.json({ data: updated });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 12 — Compliance & Data Governance Dashboard
+  // ==========================================================================
+  const ALLOWED_RETENTION_TABLES = [
+    'audit_logs',
+    'copilot_messages',
+    'notifications_read',
+    'live_quiz_answers',
+    'comments',
+  ] as const;
+
+  app.get(
+    '/api/admin/compliance/overview',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      if (identity.role !== 'super_admin' && identity.role !== 'kepala_sekolah') {
+        res.status(403).json({
+          error: 'Hanya Super Admin atau Kepala Sekolah yang berwenang membuka dasbor kepatuhan data.',
+        });
+        return;
+      }
+
+      const actorId = typeof req.query.actor_id === 'string' ? req.query.actor_id.trim() : '';
+      const entity = typeof req.query.entity === 'string' ? req.query.entity.trim() : '';
+      const dateFrom = typeof req.query.date_from === 'string' ? req.query.date_from.trim() : '';
+      const dateTo = typeof req.query.date_to === 'string' ? req.query.date_to.trim() : '';
+      const limit = Math.min(500, Math.max(20, Number(req.query.limit || 200)));
+
+      let allLogs: AuditLog[] = [];
+      let retentionPolicies: RetentionPolicyRecord[] = [];
+      let dataRequests: DataRequestRecord[] = [];
+      let profilesList: Array<{ id: string; full_name: string; role: UserRole }> = [];
+
+      if (identity.isDemo) {
+        allLogs = demoAuditLogsStore.map((l) => ({ ...l }));
+        retentionPolicies = demoRetentionPoliciesStore.map((p) => ({ ...p }));
+        dataRequests = demoDataRequestsStore.map((d) => ({ ...d }));
+        profilesList = INITIAL_PROFILES.map((p) => {
+          const ov = demoAnonymizedProfileOverrides.get(p.id);
+          return {
+            id: p.id,
+            full_name: ov?.full_name || p.full_name,
+            role: p.role,
+          };
+        });
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const [logsRes, polRes, drRes, profRes] = await Promise.all([
+          adminClient
+            .from('audit_logs')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(1000),
+          adminClient.from('retention_policies').select('*').order('table_name', { ascending: true }),
+          adminClient
+            .from('data_requests')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(200),
+          adminClient.from('profiles').select('id, full_name, role').order('full_name'),
+        ]);
+        allLogs = (logsRes.data || []) as AuditLog[];
+        retentionPolicies = (polRes.data || []) as RetentionPolicyRecord[];
+        dataRequests = (drRes.data || []) as DataRequestRecord[];
+        profilesList = (profRes.data || []) as typeof profilesList;
+      }
+
+      const profileMap = new Map(profilesList.map((p) => [p.id, p]));
+
+      const filteredLogs = allLogs
+        .filter((l) => (!actorId ? true : l.actor_id === actorId))
+        .filter((l) => (!entity ? true : l.entity === entity))
+        .filter((l) => (!dateFrom ? true : l.created_at.slice(0, 10) >= dateFrom))
+        .filter((l) => (!dateTo ? true : l.created_at.slice(0, 10) <= dateTo))
+        .slice(0, limit)
+        .map((l) => {
+          const actor = l.actor_id ? profileMap.get(l.actor_id) : undefined;
+          return {
+            ...l,
+            actor_name: actor?.full_name || (l.actor_id ? 'Sistem / Staf' : 'Cron Sistem'),
+            actor_role: actor?.role || 'sistem',
+          };
+        });
+
+      const processingBuckets = new Map<
+        string,
+        { month: string; role: string; entity: string; count: number; latest_at: string }
+      >();
+      for (const l of allLogs) {
+        const month = l.created_at.slice(0, 7);
+        const actor = l.actor_id ? profileMap.get(l.actor_id) : undefined;
+        const role = actor?.role || 'sistem';
+        const key = `${month}|${role}|${l.entity}`;
+        const existing = processingBuckets.get(key);
+        if (!existing) {
+          processingBuckets.set(key, {
+            month,
+            role,
+            entity: l.entity,
+            count: 1,
+            latest_at: l.created_at,
+          });
+        } else {
+          existing.count += 1;
+          if (l.created_at > existing.latest_at) existing.latest_at = l.created_at;
+        }
+      }
+
+      const dataProcessingSummary = Array.from(processingBuckets.values()).sort(
+        (a, b) => b.month.localeCompare(a.month) || b.count - a.count
+      );
+
+      const enrichedRequests = dataRequests.map((dr) => {
+        const subject = profileMap.get(dr.subject_id);
+        const requester = profileMap.get(dr.requested_by);
+        const handler = dr.handled_by ? profileMap.get(dr.handled_by) : undefined;
+        return {
+          ...dr,
+          subject_name: subject?.full_name || dr.subject_id,
+          requester_name: requester?.full_name || dr.requested_by,
+          handler_name: handler?.full_name || null,
+        };
+      });
+
+      const entityOptions = Array.from(new Set(allLogs.map((l) => l.entity))).sort();
+
+      res.json({
+        data: {
+          auditLogs: filteredLogs,
+          retentionPolicies,
+          dataRequests: enrichedRequests,
+          dataProcessingSummary,
+          actorOptions: profilesList.map((p) => ({
+            id: p.id,
+            full_name: p.full_name,
+            role: p.role,
+          })),
+          entityOptions,
+          subjectOptions: profilesList.map((p) => ({
+            id: p.id,
+            full_name: p.full_name,
+            role: p.role,
+          })),
+          canManage: identity.role === 'super_admin',
+        },
+      });
+    })
+  );
+
+  const RetentionPolicyUpdateSchema = z.object({
+    retention_days: z.number().int().min(1).max(3650).optional(),
+    action: z.enum(['delete', 'anonymize']).optional(),
+    is_active: z.boolean().optional(),
+  });
+
+  app.patch(
+    '/api/admin/compliance/retention/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(identity ? 403 : 401).json({
+          error: 'Hanya Super Admin yang berwenang mengubah kebijakan retensi data.',
+        });
+        return;
+      }
+
+      const parsed = RetentionPolicyUpdateSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Konfigurasi kebijakan retensi tidak valid.' });
+        return;
+      }
+
+      const policyId = req.params.id;
+      let updated: RetentionPolicyRecord | null = null;
+
+      if (identity.isDemo) {
+        const target = demoRetentionPoliciesStore.find((p) => p.id === policyId);
+        if (!target) {
+          res.status(404).json({ error: 'Kebijakan retensi tidak ditemukan.' });
+          return;
+        }
+        if (parsed.data.retention_days !== undefined) {
+          target.retention_days = parsed.data.retention_days;
+        }
+        if (parsed.data.action !== undefined) target.action = parsed.data.action;
+        if (parsed.data.is_active !== undefined) target.is_active = parsed.data.is_active;
+        updated = { ...target };
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('retention_policies')
+          .update(parsed.data)
+          .eq('id', policyId)
+          .select('*')
+          .maybeSingle();
+        if (error) {
+          res.status(500).json({ error: error.message });
+          return;
+        }
+        if (!data) {
+          res.status(404).json({ error: 'Kebijakan retensi tidak ditemukan.' });
+          return;
+        }
+        updated = data as RetentionPolicyRecord;
+      }
+
+      await recordAuditLogSafe({
+        isDemo: identity.isDemo,
+        actorId: identity.userId,
+        action: 'UPDATE_RETENTION_POLICY',
+        entity: 'retention_policies',
+        entityId: policyId,
+        payload: parsed.data,
+      });
+
+      res.json({ data: updated });
+    })
+  );
+
+  app.post(
+    '/api/admin/compliance/retention/run',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      const auth = authorizeAdminOrCronSecret(req, identity);
+      if (!auth.authorized) {
+        res.status(identity ? 403 : 401).json({
+          error: 'Hanya Super Admin atau cron secret yang dapat menjalankan retensi data.',
+        });
+        return;
+      }
+      const retRlKey = `retention_run:${auth.actorId || getClientIp(req) || 'cron'}`;
+      if (!checkSlidingRateLimit(retRlKey, 2, 60 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Batas eksekusi retensi data otomatis (maks 2 kali/jam) telah tercapai.',
+        });
+        return;
+      }
+
+      const executedAt = new Date().toISOString();
+      const results: Array<{
+        id: string;
+        table_name: string;
+        action: 'delete' | 'anonymize';
+        retention_days: number;
+        affected_rows: number;
+        status: 'executed' | 'skipped';
+        note?: string;
+      }> = [];
+
+      if (auth.isDemo) {
+        for (const pol of demoRetentionPoliciesStore) {
+          if (!pol.is_active) continue;
+          const cutoffMs = Date.now() - pol.retention_days * 24 * 60 * 60 * 1000;
+          let affected = 0;
+          if (pol.table_name === 'audit_logs') {
+            const before = demoAuditLogsStore.length;
+            const kept = demoAuditLogsStore.filter(
+              (l) => new Date(l.created_at).getTime() >= cutoffMs
+            );
+            affected = before - kept.length;
+            demoAuditLogsStore.length = 0;
+            demoAuditLogsStore.push(...kept);
+          }
+          pol.last_run_at = executedAt;
+          results.push({
+            id: pol.id,
+            table_name: pol.table_name,
+            action: pol.action,
+            retention_days: pol.retention_days,
+            affected_rows: affected,
+            status: 'executed',
+          });
+        }
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data: policies, error: polErr } = await adminClient
+          .from('retention_policies')
+          .select('*')
+          .eq('is_active', true);
+        if (polErr) {
+          res.status(500).json({ error: polErr.message });
+          return;
+        }
+
+        for (const pol of (policies || []) as RetentionPolicyRecord[]) {
+          if (
+            !ALLOWED_RETENTION_TABLES.includes(
+              pol.table_name as (typeof ALLOWED_RETENTION_TABLES)[number]
+            )
+          ) {
+            results.push({
+              id: pol.id,
+              table_name: pol.table_name,
+              action: pol.action,
+              retention_days: pol.retention_days,
+              affected_rows: 0,
+              status: 'skipped',
+              note: 'Tabel di luar daftar putih retensi.',
+            });
+            continue;
+          }
+
+          const cutoffIso = new Date(
+            Date.now() - pol.retention_days * 24 * 60 * 60 * 1000
+          ).toISOString();
+          let affected = 0;
+          let status: 'executed' | 'skipped' = 'executed';
+          let note: string | undefined;
+
+          try {
+            if (pol.action === 'delete') {
+              const delRes = await adminClient
+                .from(pol.table_name)
+                .delete({ count: 'exact' })
+                .lt('created_at', cutoffIso);
+              if (delRes.error) {
+                status = 'skipped';
+                note = delRes.error.message;
+              } else {
+                affected = Number(delRes.count || 0);
+              }
+            } else {
+              // Anonymize comments safely without dropping rows
+              const updRes = await adminClient
+                .from(pol.table_name)
+                .update({ content: '[Komentar dianonimkan oleh kebijakan retensi]', author_id: null })
+                .lt('created_at', cutoffIso)
+                .select('id');
+              if (updRes.error) {
+                status = 'skipped';
+                note = updRes.error.message;
+              } else {
+                affected = (updRes.data || []).length;
+              }
+            }
+          } catch (err) {
+            status = 'skipped';
+            note = err instanceof Error ? err.message : 'Tabel opsional belum tersedia.';
+          }
+
+          await adminClient
+            .from('retention_policies')
+            .update({ last_run_at: executedAt })
+            .eq('id', pol.id);
+
+          results.push({
+            id: pol.id,
+            table_name: pol.table_name,
+            action: pol.action,
+            retention_days: pol.retention_days,
+            affected_rows: affected,
+            status,
+            note,
+          });
+        }
+      }
+
+      await recordAuditLogSafe({
+        isDemo: auth.isDemo,
+        actorId: identity?.userId || auth.actorId,
+        action: 'RUN_RETENTION_POLICIES',
+        entity: 'retention_policies',
+        payload: { executedAt, results },
+      });
+
+      res.json({ data: { executedAt, results } });
+    })
+  );
+
+  app.get(
+    '/api/compliance/my-requests',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+
+      if (identity.isDemo) {
+        const mine = demoDataRequestsStore.filter(
+          (r) => r.requested_by === identity.userId || r.subject_id === identity.userId
+        );
+        res.json({ data: mine });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+        return;
+      }
+      const { data, error } = await adminClient
+        .from('data_requests')
+        .select('*')
+        .or(`requested_by.eq.${identity.userId},subject_id.eq.${identity.userId}`)
+        .order('created_at', { ascending: false });
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      res.json({ data: data || [] });
+    })
+  );
+
+  const CreateDataRequestSchema = z.object({
+    request_type: z.enum(['access', 'delete', 'rectify', 'portability']),
+    subject_type: z.enum(['siswa', 'wali_murid', 'guru', 'guru_bk', 'staff']),
+    subject_id: z.string().min(1).max(128),
+    reason: z.string().trim().max(1000).optional(),
+  });
+
+  app.post(
+    '/api/admin/compliance/data-requests',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      const parsed = CreateDataRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload permintaan data tidak valid.' });
+        return;
+      }
+
+      const { request_type, subject_type, subject_id, reason } = parsed.data;
+      if (identity.role !== 'super_admin' && subject_id !== identity.userId) {
+        let isOwnChild = false;
+        if (identity.role === 'wali_murid') {
+          if (identity.isDemo) {
+            isOwnChild = INITIAL_STUDENTS.some(
+              (s) =>
+                s.guardian_id === identity.userId &&
+                (s.profile_id === subject_id || s.id === subject_id)
+            );
+          } else {
+            const adminClient = createServerAdminClient();
+            if (adminClient) {
+              const { data: child } = await adminClient
+                .from('students')
+                .select('id')
+                .eq('guardian_id', identity.userId)
+                .or(`profile_id.eq.${subject_id},id.eq.${subject_id}`)
+                .maybeSingle();
+              isOwnChild = Boolean(child);
+            }
+          }
+        }
+        if (!isOwnChild) {
+          res.status(403).json({
+            error: 'Anda hanya dapat mengajukan permintaan data untuk diri sendiri atau anak perwalian Anda.',
+          });
+          return;
+        }
+      }
+
+      const created: DataRequestRecord = {
+        id: crypto.randomUUID(),
+        request_type: request_type as DataRequestType,
+        subject_type: subject_type as DataSubjectType,
+        subject_id,
+        requested_by: identity.userId,
+        reason: reason || null,
+        status: 'pending',
+        response_notes: null,
+        export_object_key: null,
+        fulfilled_at: null,
+        rejection_reason: null,
+        handled_by: null,
+        created_at: new Date().toISOString(),
+      };
+
+      if (identity.isDemo) {
+        demoDataRequestsStore.unshift(created);
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('data_requests')
+          .insert({
+            request_type: created.request_type,
+            subject_type: created.subject_type,
+            subject_id: created.subject_id,
+            requested_by: created.requested_by,
+            reason: created.reason,
+            status: 'pending',
+          })
+          .select('*')
+          .single();
+        if (error) {
+          res.status(500).json({ error: error.message });
+          return;
+        }
+        Object.assign(created, data);
+      }
+
+      await recordAuditLogSafe({
+        isDemo: identity.isDemo,
+        actorId: identity.userId,
+        action: 'CREATE_DATA_REQUEST',
+        entity: 'data_requests',
+        entityId: created.id,
+        payload: { request_type, subject_type, subject_id },
+      });
+
+      res.status(201).json({ data: created });
+    })
+  );
+
+  const ProcessDataRequestSchema = z.object({
+    action: z.enum(['processing', 'fulfill', 'reject']),
+    response_notes: z.string().trim().max(1000).optional(),
+    rejection_reason: z.string().trim().max(1000).optional(),
+  });
+
+  app.post(
+    '/api/admin/compliance/data-requests/:id/process',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(identity ? 403 : 401).json({
+          error: 'Hanya Super Admin yang berwenang memproses permintaan data subjek.',
+        });
+        return;
+      }
+
+      const parsed = ProcessDataRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload pemrosesan permintaan data tidak valid.' });
+        return;
+      }
+
+      const reqId = req.params.id;
+      const { action, response_notes, rejection_reason } = parsed.data;
+      if (action === 'reject' && (!rejection_reason || rejection_reason.length < 3)) {
+        res.status(400).json({ error: 'Alasan penolakan wajib diisi minimal 3 karakter.' });
+        return;
+      }
+
+      let targetReq: DataRequestRecord | null = null;
+      if (identity.isDemo) {
+        targetReq = demoDataRequestsStore.find((r) => r.id === reqId) || null;
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data } = await adminClient
+          .from('data_requests')
+          .select('*')
+          .eq('id', reqId)
+          .maybeSingle();
+        targetReq = (data as DataRequestRecord | null) || null;
+      }
+
+      if (!targetReq) {
+        res.status(404).json({ error: 'Permintaan data tidak ditemukan.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      let exportObjectKey: string | null = targetReq.export_object_key || null;
+      let nextStatus: DataRequestStatus = targetReq.status;
+      let nextNotes = response_notes || targetReq.response_notes || null;
+      let nextFulfilledAt = targetReq.fulfilled_at;
+      let nextRejection = targetReq.rejection_reason;
+
+      if (action === 'processing') {
+        nextStatus = 'processing';
+        nextNotes = response_notes || 'Sedang diverifikasi oleh tim tata usaha.';
+      } else if (action === 'reject') {
+        nextStatus = 'rejected';
+        nextRejection = rejection_reason || 'Ditolak oleh admin.';
+        nextNotes = response_notes || nextNotes;
+      } else if (action === 'fulfill') {
+        nextStatus = 'fulfilled';
+        nextFulfilledAt = nowIso;
+
+        if (targetReq.request_type === 'access' || targetReq.request_type === 'portability') {
+          let bundlePayload: Record<string, unknown> = {};
+          if (identity.isDemo) {
+            const prof = INITIAL_PROFILES.find((p) => p.id === targetReq!.subject_id);
+            const stu = INITIAL_STUDENTS.find(
+              (s) => s.profile_id === targetReq!.subject_id || s.id === targetReq!.subject_id
+            );
+            bundlePayload = {
+              exported_at: nowIso,
+              schema: 'educore.compliance.subject_export.v1',
+              subject: {
+                subject_id: targetReq.subject_id,
+                subject_type: targetReq.subject_type,
+                profile: prof || null,
+                student: stu || null,
+              },
+              records: {
+                attendances: stu
+                  ? INITIAL_ATTENDANCES.filter((a) => a.student_id === stu.id)
+                  : [],
+                grades: stu
+                  ? INITIAL_GRADE_ENTRIES.filter((g) => g.student_id === stu.id)
+                  : [],
+                invoices: stu
+                  ? INITIAL_INVOICES.filter((i) => i.student_id === stu.id)
+                  : [],
+                certifications: demoCertificationsStore.filter(
+                  (c) => c.teacher_id === targetReq!.subject_id
+                ),
+                professional_development: demoPdStore.filter(
+                  (p) => p.teacher_id === targetReq!.subject_id
+                ),
+                audit_logs: demoAuditLogsStore
+                  .filter((l) => l.actor_id === targetReq!.subject_id)
+                  .slice(0, 50),
+              },
+            };
+          } else {
+            const adminClient = createServerAdminClient()!;
+            const [profRes, stuRes, logsRes, certRes, pdRes] = await Promise.all([
+              adminClient
+                .from('profiles')
+                .select('id, full_name, role, nisn, nip, phone, created_at')
+                .eq('id', targetReq.subject_id)
+                .maybeSingle(),
+              adminClient
+                .from('students')
+                .select('*')
+                .or(`profile_id.eq.${targetReq.subject_id},id.eq.${targetReq.subject_id}`)
+                .maybeSingle(),
+              adminClient
+                .from('audit_logs')
+                .select('id, action, entity, entity_id, created_at')
+                .eq('actor_id', targetReq.subject_id)
+                .order('created_at', { ascending: false })
+                .limit(100),
+              adminClient
+                .from('certifications')
+                .select('*')
+                .eq('teacher_id', targetReq.subject_id),
+              adminClient
+                .from('professional_development')
+                .select('*')
+                .eq('teacher_id', targetReq.subject_id),
+            ]);
+
+            const stuId = stuRes.data?.id ? String(stuRes.data.id) : null;
+            let attRows: unknown[] = [];
+            let gradeRows: unknown[] = [];
+            let invRows: unknown[] = [];
+            if (stuId) {
+              const [aRes, gRes, iRes] = await Promise.all([
+                adminClient.from('attendances').select('*').eq('student_id', stuId).limit(200),
+                adminClient.from('grade_entries').select('*').eq('student_id', stuId).limit(200),
+                adminClient.from('invoices').select('*').eq('student_id', stuId).limit(200),
+              ]);
+              attRows = aRes.data || [];
+              gradeRows = gRes.data || [];
+              invRows = iRes.data || [];
+            }
+
+            bundlePayload = {
+              exported_at: nowIso,
+              schema: 'educore.compliance.subject_export.v1',
+              subject: {
+                subject_id: targetReq.subject_id,
+                subject_type: targetReq.subject_type,
+                profile: profRes.data || null,
+                student: stuRes.data || null,
+              },
+              records: {
+                attendances: attRows,
+                grades: gradeRows,
+                invoices: invRows,
+                certifications: certRes.data || [],
+                professional_development: pdRes.data || [],
+                audit_logs: logsRes.data || [],
+              },
+            };
+          }
+
+          const jsonBuffer = Buffer.from(JSON.stringify(bundlePayload, null, 2), 'utf8');
+          const safeAdmin = identity.userId.replace(/[^a-zA-Z0-9_-]/g, '');
+          exportObjectKey = `users/${safeAdmin}/compliance_export/${targetReq.id}.json`;
+          const stored = await putObjectBuffer({
+            objectKey: exportObjectKey,
+            body: jsonBuffer,
+            contentType: 'application/json',
+          });
+          if (stored.mode === 'preview_local') {
+            setLocalPreviewObject(exportObjectKey, {
+              buffer: jsonBuffer,
+              contentType: 'application/json',
+              uploadedBy: identity.userId,
+              createdAt: Date.now(),
+            });
+          }
+          nextNotes =
+            response_notes ||
+            'Paket data JSON berhasil dibuat dan tautan unduhan terenkripsi telah disiapkan.';
+        } else if (targetReq.request_type === 'delete') {
+          const shortTag = targetReq.subject_id.slice(0, 6);
+          if (identity.isDemo) {
+            demoAnonymizedProfileOverrides.set(targetReq.subject_id, {
+              full_name: `Pengguna Dianonimkan #${shortTag}`,
+            });
+          } else {
+            const adminClient = createServerAdminClient()!;
+            await adminClient
+              .from('profiles')
+              .update({
+                full_name: `Pengguna Dianonimkan #${shortTag}`,
+                phone: null,
+                nisn: null,
+                nip: null,
+              })
+              .eq('id', targetReq.subject_id);
+          }
+          nextNotes =
+            response_notes ||
+            `Data identitas pribadi subjek #${shortTag} telah dianonimkan sesuai kebijakan penghapusan data.`;
+        } else {
+          nextNotes =
+            response_notes || 'Permintaan perbaikan (rectification) data telah ditindaklanjuti.';
+        }
+      }
+
+      if (identity.isDemo) {
+        targetReq.status = nextStatus;
+        targetReq.response_notes = nextNotes;
+        targetReq.export_object_key = exportObjectKey;
+        targetReq.fulfilled_at = nextFulfilledAt;
+        targetReq.rejection_reason = nextRejection;
+        targetReq.handled_by = identity.userId;
+      } else {
+        const adminClient = createServerAdminClient()!;
+        const { data: upd, error: updErr } = await adminClient
+          .from('data_requests')
+          .update({
+            status: nextStatus,
+            response_notes: nextNotes,
+            export_object_key: exportObjectKey,
+            fulfilled_at: nextFulfilledAt,
+            rejection_reason: nextRejection,
+            handled_by: identity.userId,
+          })
+          .eq('id', reqId)
+          .select('*')
+          .single();
+        if (updErr) {
+          res.status(500).json({ error: updErr.message });
+          return;
+        }
+        targetReq = upd as DataRequestRecord;
+      }
+
+      await recordAuditLogSafe({
+        isDemo: identity.isDemo,
+        actorId: identity.userId,
+        action: `DATA_REQUEST_${action.toUpperCase()}`,
+        entity: 'data_requests',
+        entityId: reqId,
+        payload: {
+          request_type: targetReq.request_type,
+          status: nextStatus,
+          export_object_key: exportObjectKey,
+        },
+      });
+
+      res.json({ data: targetReq });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 13 — Teacher Certification & Professional Development
+  // ==========================================================================
+  function computeCertDerivedStatus(cert: CertificationRecord, todayIso: string, plus30Iso: string) {
+    let effectiveStatus: CertificationStatus = cert.status;
+    let daysUntilExpiry: number | null = null;
+    let isExpiringSoon = false;
+
+    if (cert.expires_at) {
+      const expMs = new Date(`${cert.expires_at}T00:00:00Z`).getTime();
+      const todayMs = new Date(`${todayIso}T00:00:00Z`).getTime();
+      daysUntilExpiry = Math.ceil((expMs - todayMs) / (24 * 60 * 60 * 1000));
+      if (cert.status !== 'revoked') {
+        if (cert.expires_at < todayIso) {
+          effectiveStatus = 'expired';
+        } else {
+          effectiveStatus = 'active';
+          if (cert.expires_at <= plus30Iso) {
+            isExpiringSoon = true;
+          }
+        }
+      }
+    }
+
+    return { effectiveStatus, daysUntilExpiry, isExpiringSoon };
+  }
+
+  app.get(
+    '/api/certifications/overview',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      const allowed: UserRole[] = ['super_admin', 'kepala_sekolah', 'guru', 'guru_bk'];
+      if (!allowed.includes(identity.role)) {
+        res.status(403).json({
+          error: 'Role Anda tidak memiliki akses ke modul sertifikasi & pengembangan profesi guru.',
+        });
+        return;
+      }
+
+      const todayIso = getTodayWIBIso();
+      const plus30Iso = addDaysWIBIso(todayIso, 30);
+      const currentYear = todayIso.slice(0, 4);
+      const filterTeacherId =
+        typeof req.query.teacher_id === 'string' && req.query.teacher_id !== 'all'
+          ? req.query.teacher_id
+          : '';
+      const filterStatus =
+        typeof req.query.status === 'string' && req.query.status !== 'all'
+          ? req.query.status
+          : '';
+
+      let rawCerts: CertificationRecord[] = [];
+      let rawPd: ProfessionalDevelopmentRecord[] = [];
+      let teachers: Array<{ id: string; full_name: string; role: UserRole }> = [];
+
+      if (identity.isDemo) {
+        rawCerts = demoCertificationsStore.map((c) => ({ ...c }));
+        rawPd = demoPdStore.map((p) => ({ ...p }));
+        teachers = INITIAL_PROFILES.filter(
+          (p) => p.role === 'guru' || p.role === 'guru_bk'
+        ).map((p) => ({ id: p.id, full_name: p.full_name, role: p.role }));
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const [certRes, pdRes, profRes] = await Promise.all([
+          adminClient.from('certifications').select('*').order('created_at', { ascending: false }),
+          adminClient
+            .from('professional_development')
+            .select('*')
+            .order('created_at', { ascending: false }),
+          adminClient
+            .from('profiles')
+            .select('id, full_name, role')
+            .in('role', ['guru', 'guru_bk'])
+            .order('full_name'),
+        ]);
+        if (certRes.error) {
+          res.status(500).json({ error: certRes.error.message });
+          return;
+        }
+        if (pdRes.error) {
+          res.status(500).json({ error: pdRes.error.message });
+          return;
+        }
+        rawCerts = (certRes.data || []) as CertificationRecord[];
+        rawPd = (pdRes.data || []) as ProfessionalDevelopmentRecord[];
+        teachers = (profRes.data || []) as typeof teachers;
+      }
+
+      const isSelfOnly = identity.role === 'guru' || identity.role === 'guru_bk';
+      const scopedTeachers = isSelfOnly
+        ? teachers.filter((t) => t.id === identity.userId)
+        : teachers;
+      const teacherMap = new Map(teachers.map((t) => [t.id, t]));
+
+      const scopedCerts = rawCerts
+        .filter((c) => (isSelfOnly ? c.teacher_id === identity.userId : true))
+        .filter((c) => (!filterTeacherId || isSelfOnly ? true : c.teacher_id === filterTeacherId))
+        .map((c) => {
+          const derived = computeCertDerivedStatus(c, todayIso, plus30Iso);
+          const teacher = teacherMap.get(c.teacher_id);
+          return {
+            ...c,
+            approval_status: (c.approval_status || 'approved') as TeacherApprovalStatus,
+            effective_status: derived.effectiveStatus,
+            days_until_expiry: derived.daysUntilExpiry,
+            is_expiring_soon: derived.isExpiringSoon,
+            teacher_name: teacher?.full_name || 'Guru',
+            teacher_role: teacher?.role || 'guru',
+          };
+        })
+        .filter((c) => {
+          if (!filterStatus) return true;
+          if (filterStatus === 'expiring_soon') return c.is_expiring_soon;
+          if (filterStatus === 'pending') return c.approval_status === 'pending';
+          return c.effective_status === filterStatus;
+        });
+
+      const scopedPd = rawPd
+        .filter((p) => (isSelfOnly ? p.teacher_id === identity.userId : true))
+        .filter((p) => (!filterTeacherId || isSelfOnly ? true : p.teacher_id === filterTeacherId))
+        .map((p) => {
+          const teacher = teacherMap.get(p.teacher_id);
+          return {
+            ...p,
+            approval_status: (p.approval_status || 'approved') as TeacherApprovalStatus,
+            teacher_name: teacher?.full_name || 'Guru',
+            teacher_role: teacher?.role || 'guru',
+          };
+        });
+
+      const teacherSummary = scopedTeachers.map((t) => {
+        const tCerts = rawCerts
+          .filter((c) => c.teacher_id === t.id && (c.approval_status || 'approved') === 'approved')
+          .map((c) => computeCertDerivedStatus(c, todayIso, plus30Iso));
+        const tPdApproved = rawPd.filter(
+          (p) => p.teacher_id === t.id && (p.approval_status || 'approved') === 'approved'
+        );
+        const totalPdHoursThisYear = tPdApproved
+          .filter((p) => (p.completed_at || '').startsWith(currentYear))
+          .reduce((sum, p) => sum + Number(p.hours || 0), 0);
+        const totalPdHoursAllTime = tPdApproved.reduce(
+          (sum, p) => sum + Number(p.hours || 0),
+          0
+        );
+        const pendingSubmissionsCount =
+          rawCerts.filter((c) => c.teacher_id === t.id && c.approval_status === 'pending').length +
+          rawPd.filter((p) => p.teacher_id === t.id && p.approval_status === 'pending').length;
+
+        return {
+          teacher_id: t.id,
+          teacher_name: t.full_name,
+          teacher_role: t.role,
+          totalCerts: tCerts.length,
+          activeCount: tCerts.filter((c) => c.effectiveStatus === 'active').length,
+          expiringSoonCount: tCerts.filter((c) => c.isExpiringSoon).length,
+          expiredCount: tCerts.filter((c) => c.effectiveStatus === 'expired').length,
+          totalPdHoursThisYear,
+          totalPdHoursAllTime,
+          pendingSubmissionsCount,
+        };
+      });
+
+      const stats = {
+        totalCerts: scopedCerts.length,
+        activeCount: scopedCerts.filter((c) => c.effective_status === 'active').length,
+        expiringSoonCount: scopedCerts.filter((c) => c.is_expiring_soon).length,
+        expiredCount: scopedCerts.filter((c) => c.effective_status === 'expired').length,
+        pendingApprovalsCount:
+          scopedCerts.filter((c) => c.approval_status === 'pending').length +
+          scopedPd.filter((p) => p.approval_status === 'pending').length,
+        totalPdHoursThisYear: teacherSummary.reduce((sum, s) => sum + s.totalPdHoursThisYear, 0),
+      };
+
+      res.json({
+        data: {
+          certifications: scopedCerts,
+          professionalDevelopment: scopedPd,
+          teacherSummary,
+          teachers: scopedTeachers,
+          stats,
+          canManageAll: identity.role === 'super_admin',
+          isReadOnly: identity.role === 'kepala_sekolah',
+        },
+      });
+    })
+  );
+
+  const CreateCertificationSchema = z.object({
+    teacher_id: z.string().min(1).max(128).optional(),
+    name: z.string().trim().min(3).max(200),
+    issuer: z.string().trim().min(2).max(200),
+    issued_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    document_key: z.string().max(512).nullable().optional(),
+    status: z.enum(['active', 'expired', 'revoked']).optional(),
+  });
+
+  app.post(
+    '/api/certifications',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      if (
+        identity.role !== 'super_admin' &&
+        identity.role !== 'guru' &&
+        identity.role !== 'guru_bk'
+      ) {
+        res.status(403).json({ error: 'Anda tidak memiliki izin menambah data sertifikasi.' });
+        return;
+      }
+
+      const parsed = CreateCertificationSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Data sertifikasi tidak valid. Periksa nama, penerbit, dan tanggal.' });
+        return;
+      }
+
+      const todayIso = getTodayWIBIso();
+      const targetTeacherId =
+        identity.role === 'super_admin'
+          ? parsed.data.teacher_id || identity.userId
+          : identity.userId;
+      const approvalStatus: TeacherApprovalStatus =
+        identity.role === 'super_admin' ? 'approved' : 'pending';
+      const computedStatus: CertificationStatus =
+        parsed.data.status === 'revoked'
+          ? 'revoked'
+          : parsed.data.expires_at && parsed.data.expires_at < todayIso
+            ? 'expired'
+            : parsed.data.status || 'active';
+
+      const created: CertificationRecord = {
+        id: crypto.randomUUID(),
+        teacher_id: targetTeacherId,
+        name: parsed.data.name,
+        issuer: parsed.data.issuer,
+        issued_date: parsed.data.issued_date,
+        expires_at: parsed.data.expires_at || null,
+        document_key: parsed.data.document_key || null,
+        status: computedStatus,
+        approval_status: approvalStatus,
+        created_at: new Date().toISOString(),
+      };
+
+      if (identity.isDemo) {
+        demoCertificationsStore.unshift(created);
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('certifications')
+          .insert({
+            teacher_id: created.teacher_id,
+            name: created.name,
+            issuer: created.issuer,
+            issued_date: created.issued_date,
+            expires_at: created.expires_at,
+            document_key: created.document_key,
+            status: created.status,
+            approval_status: created.approval_status,
+          })
+          .select('*')
+          .single();
+        if (error) {
+          res.status(500).json({ error: error.message });
+          return;
+        }
+        Object.assign(created, data);
+      }
+
+      await recordAuditLogSafe({
+        isDemo: identity.isDemo,
+        actorId: identity.userId,
+        action: 'CREATE_CERTIFICATION',
+        entity: 'certifications',
+        entityId: created.id,
+        payload: { teacher_id: targetTeacherId, approval_status: approvalStatus },
+      });
+
+      res.status(201).json({ data: created });
+    })
+  );
+
+  const UpdateCertificationSchema = z.object({
+    name: z.string().trim().min(3).max(200).optional(),
+    issuer: z.string().trim().min(2).max(200).optional(),
+    issued_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    status: z.enum(['active', 'expired', 'revoked']).optional(),
+    approval_status: z.enum(['pending', 'approved', 'rejected']).optional(),
+  });
+
+  app.patch(
+    '/api/certifications/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(identity ? 403 : 401).json({
+          error: 'Hanya Super Admin yang berwenang memverifikasi atau mengubah sertifikasi.',
+        });
+        return;
+      }
+
+      const parsed = UpdateCertificationSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload pembaruan sertifikasi tidak valid.' });
+        return;
+      }
+
+      const certId = req.params.id;
+      let updated: CertificationRecord | null = null;
+
+      if (identity.isDemo) {
+        const target = demoCertificationsStore.find((c) => c.id === certId);
+        if (!target) {
+          res.status(404).json({ error: 'Data sertifikasi tidak ditemukan.' });
+          return;
+        }
+        Object.assign(target, parsed.data);
+        updated = { ...target };
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('certifications')
+          .update(parsed.data)
+          .eq('id', certId)
+          .select('*')
+          .maybeSingle();
+        if (error) {
+          res.status(500).json({ error: error.message });
+          return;
+        }
+        if (!data) {
+          res.status(404).json({ error: 'Data sertifikasi tidak ditemukan.' });
+          return;
+        }
+        updated = data as CertificationRecord;
+      }
+
+      await recordAuditLogSafe({
+        isDemo: identity.isDemo,
+        actorId: identity.userId,
+        action: 'UPDATE_CERTIFICATION',
+        entity: 'certifications',
+        entityId: certId,
+        payload: parsed.data,
+      });
+
+      res.json({ data: updated });
+    })
+  );
+
+  app.delete(
+    '/api/certifications/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      const certId = req.params.id;
+
+      if (identity.isDemo) {
+        const idx = demoCertificationsStore.findIndex((c) => c.id === certId);
+        if (idx === -1) {
+          res.status(404).json({ error: 'Data sertifikasi tidak ditemukan.' });
+          return;
+        }
+        const target = demoCertificationsStore[idx];
+        const canOwnerDeletePending =
+          (identity.role === 'guru' || identity.role === 'guru_bk') &&
+          target.teacher_id === identity.userId &&
+          target.approval_status === 'pending';
+        if (identity.role !== 'super_admin' && !canOwnerDeletePending) {
+          res.status(403).json({ error: 'Anda tidak berwenang menghapus sertifikasi ini.' });
+          return;
+        }
+        demoCertificationsStore.splice(idx, 1);
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data: existing } = await adminClient
+          .from('certifications')
+          .select('id, teacher_id, approval_status')
+          .eq('id', certId)
+          .maybeSingle();
+        if (!existing) {
+          res.status(404).json({ error: 'Data sertifikasi tidak ditemukan.' });
+          return;
+        }
+        const canOwnerDeletePending =
+          (identity.role === 'guru' || identity.role === 'guru_bk') &&
+          existing.teacher_id === identity.userId &&
+          existing.approval_status === 'pending';
+        if (identity.role !== 'super_admin' && !canOwnerDeletePending) {
+          res.status(403).json({ error: 'Anda tidak berwenang menghapus sertifikasi ini.' });
+          return;
+        }
+        await adminClient.from('certifications').delete().eq('id', certId);
+      }
+
+      res.json({ data: { deleted: true, id: certId } });
+    })
+  );
+
+  const CreatePdSchema = z.object({
+    teacher_id: z.string().min(1).max(128).optional(),
+    title: z.string().trim().min(3).max(200),
+    provider: z.string().trim().max(200).nullable().optional(),
+    hours: z.number().int().min(1).max(1000).nullable().optional(),
+    completed_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    document_key: z.string().max(512).nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+  });
+
+  app.post(
+    '/api/pd',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      if (
+        identity.role !== 'super_admin' &&
+        identity.role !== 'guru' &&
+        identity.role !== 'guru_bk'
+      ) {
+        res.status(403).json({ error: 'Anda tidak memiliki izin menambah catatan PD.' });
+        return;
+      }
+
+      const parsed = CreatePdSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Data pengembangan profesi tidak valid.' });
+        return;
+      }
+
+      const targetTeacherId =
+        identity.role === 'super_admin'
+          ? parsed.data.teacher_id || identity.userId
+          : identity.userId;
+      const approvalStatus: TeacherApprovalStatus =
+        identity.role === 'super_admin' ? 'approved' : 'pending';
+
+      const created: ProfessionalDevelopmentRecord = {
+        id: crypto.randomUUID(),
+        teacher_id: targetTeacherId,
+        title: parsed.data.title,
+        provider: parsed.data.provider || null,
+        hours: parsed.data.hours ?? null,
+        completed_at: parsed.data.completed_at || getTodayWIBIso(),
+        document_key: parsed.data.document_key || null,
+        notes: parsed.data.notes || null,
+        approval_status: approvalStatus,
+        created_at: new Date().toISOString(),
+      };
+
+      if (identity.isDemo) {
+        demoPdStore.unshift(created);
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('professional_development')
+          .insert({
+            teacher_id: created.teacher_id,
+            title: created.title,
+            provider: created.provider,
+            hours: created.hours,
+            completed_at: created.completed_at,
+            document_key: created.document_key,
+            notes: created.notes,
+            approval_status: created.approval_status,
+          })
+          .select('*')
+          .single();
+        if (error) {
+          res.status(500).json({ error: error.message });
+          return;
+        }
+        Object.assign(created, data);
+      }
+
+      await recordAuditLogSafe({
+        isDemo: identity.isDemo,
+        actorId: identity.userId,
+        action: 'CREATE_PD_RECORD',
+        entity: 'professional_development',
+        entityId: created.id,
+        payload: { teacher_id: targetTeacherId, hours: created.hours, approval_status: approvalStatus },
+      });
+
+      res.status(201).json({ data: created });
+    })
+  );
+
+  const UpdatePdSchema = z.object({
+    title: z.string().trim().min(3).max(200).optional(),
+    provider: z.string().trim().max(200).nullable().optional(),
+    hours: z.number().int().min(1).max(1000).nullable().optional(),
+    completed_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+    approval_status: z.enum(['pending', 'approved', 'rejected']).optional(),
+  });
+
+  app.patch(
+    '/api/pd/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity || identity.role !== 'super_admin') {
+        res.status(identity ? 403 : 401).json({
+          error: 'Hanya Super Admin yang berwenang memverifikasi atau mengubah catatan PD.',
+        });
+        return;
+      }
+
+      const parsed = UpdatePdSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload pembaruan catatan PD tidak valid.' });
+        return;
+      }
+
+      const pdId = req.params.id;
+      let updated: ProfessionalDevelopmentRecord | null = null;
+      if (identity.isDemo) {
+        const target = demoPdStore.find((p) => p.id === pdId);
+        if (!target) {
+          res.status(404).json({ error: 'Catatan PD tidak ditemukan.' });
+          return;
+        }
+        Object.assign(target, parsed.data);
+        updated = { ...target };
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('professional_development')
+          .update(parsed.data)
+          .eq('id', pdId)
+          .select('*')
+          .maybeSingle();
+        if (error) {
+          res.status(500).json({ error: error.message });
+          return;
+        }
+        if (!data) {
+          res.status(404).json({ error: 'Catatan PD tidak ditemukan.' });
+          return;
+        }
+        updated = data as ProfessionalDevelopmentRecord;
+      }
+
+      await recordAuditLogSafe({
+        isDemo: identity.isDemo,
+        actorId: identity.userId,
+        action: 'UPDATE_PD_RECORD',
+        entity: 'professional_development',
+        entityId: pdId,
+        payload: parsed.data,
+      });
+
+      res.json({ data: updated });
+    })
+  );
+
+  app.delete(
+    '/api/pd/:id',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      const pdId = req.params.id;
+
+      if (identity.isDemo) {
+        const idx = demoPdStore.findIndex((p) => p.id === pdId);
+        if (idx === -1) {
+          res.status(404).json({ error: 'Catatan PD tidak ditemukan.' });
+          return;
+        }
+        const target = demoPdStore[idx];
+        const canOwnerDeletePending =
+          (identity.role === 'guru' || identity.role === 'guru_bk') &&
+          target.teacher_id === identity.userId &&
+          target.approval_status === 'pending';
+        if (identity.role !== 'super_admin' && !canOwnerDeletePending) {
+          res.status(403).json({ error: 'Anda tidak berwenang menghapus catatan PD ini.' });
+          return;
+        }
+        demoPdStore.splice(idx, 1);
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data: existing } = await adminClient
+          .from('professional_development')
+          .select('id, teacher_id, approval_status')
+          .eq('id', pdId)
+          .maybeSingle();
+        if (!existing) {
+          res.status(404).json({ error: 'Catatan PD tidak ditemukan.' });
+          return;
+        }
+        const canOwnerDeletePending =
+          (identity.role === 'guru' || identity.role === 'guru_bk') &&
+          existing.teacher_id === identity.userId &&
+          existing.approval_status === 'pending';
+        if (identity.role !== 'super_admin' && !canOwnerDeletePending) {
+          res.status(403).json({ error: 'Anda tidak berwenang menghapus catatan PD ini.' });
+          return;
+        }
+        await adminClient.from('professional_development').delete().eq('id', pdId);
+      }
+
+      res.json({ data: { deleted: true, id: pdId } });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 14 — MULTI-LANGUAGE CONTENT TRANSLATIONS
+  // ==========================================================================
+  app.get(
+    '/api/translations',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      const isStaff =
+        identity &&
+        (identity.role === 'super_admin' ||
+          identity.role === 'kepala_sekolah' ||
+          identity.role === 'guru');
+      const entityType =
+        typeof req.query.entity_type === 'string' ? req.query.entity_type : null;
+      const entityId =
+        typeof req.query.entity_id === 'string' ? req.query.entity_id : null;
+      const localeFilter =
+        typeof req.query.locale === 'string' ? req.query.locale : null;
+
+      if (!identity || identity.isDemo) {
+        const items = demoTranslationsStore.filter((t) => {
+          if (!isStaff && t.status !== 'published') return false;
+          if (entityType && t.entity_type !== entityType) return false;
+          if (entityId && t.entity_id !== entityId) return false;
+          if (localeFilter && t.locale !== localeFilter) return false;
+          return true;
+        });
+        res.json({ data: { items } });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+        return;
+      }
+      let query = adminClient.from('content_translations').select('*');
+      if (!isStaff) query = query.eq('status', 'published');
+      if (entityType) query = query.eq('entity_type', entityType);
+      if (entityId) query = query.eq('entity_id', entityId);
+      if (localeFilter) query = query.eq('locale', localeFilter);
+      const { data, error } = await query.order('created_at', { ascending: false });
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      res.json({ data: { items: data || [] } });
+    })
+  );
+
+  app.put(
+    '/api/translations',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (
+        !identity ||
+        (identity.role !== 'super_admin' &&
+          identity.role !== 'kepala_sekolah' &&
+          identity.role !== 'guru')
+      ) {
+        res.status(identity ? 403 : 401).json({
+          error: 'Hanya Guru, Kepala Sekolah, atau Super Admin yang dapat mengelola terjemahan.',
+        });
+        return;
+      }
+
+      const parsed = ContentTranslationUpsertSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload terjemahan konten tidak valid.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      let saved: ContentTranslationRecord;
+
+      if (identity.isDemo) {
+        const idx = demoTranslationsStore.findIndex(
+          (t) =>
+            t.entity_type === parsed.data.entity_type &&
+            t.entity_id === parsed.data.entity_id &&
+            t.locale === parsed.data.locale
+        );
+        if (idx >= 0) {
+          demoTranslationsStore[idx] = {
+            ...demoTranslationsStore[idx],
+            title: parsed.data.title,
+            content: parsed.data.content,
+            status: parsed.data.status,
+            translated_by: identity.userId,
+          };
+          saved = { ...demoTranslationsStore[idx] };
+        } else {
+          saved = {
+            id: crypto.randomUUID(),
+            entity_type: parsed.data.entity_type,
+            entity_id: parsed.data.entity_id,
+            locale: parsed.data.locale,
+            title: parsed.data.title,
+            content: parsed.data.content,
+            status: parsed.data.status,
+            translated_by: identity.userId,
+            created_at: nowIso,
+          };
+          demoTranslationsStore.unshift(saved);
+        }
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('content_translations')
+          .upsert(
+            {
+              entity_type: parsed.data.entity_type,
+              entity_id: parsed.data.entity_id,
+              locale: parsed.data.locale,
+              title: parsed.data.title,
+              content: parsed.data.content,
+              status: parsed.data.status,
+              translated_by: identity.userId,
+            },
+            { onConflict: 'entity_type,entity_id,locale' }
+          )
+          .select('*')
+          .single();
+        if (error || !data) {
+          res.status(500).json({ error: error?.message || 'Gagal menyimpan terjemahan.' });
+          return;
+        }
+        saved = data as ContentTranslationRecord;
+      }
+
+      await recordAuditLogSafe({
+        isDemo: identity.isDemo,
+        actorId: identity.userId,
+        action: 'UPSERT_TRANSLATION',
+        entity: 'content_translations',
+        entityId: saved.id,
+        payload: {
+          entity_type: saved.entity_type,
+          entity_id: saved.entity_id,
+          locale: saved.locale,
+          status: saved.status,
+        },
+      });
+
+      res.json({ data: saved });
+    })
+  );
+
+  app.post(
+    '/api/translations/ai-draft',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (
+        !identity ||
+        (identity.role !== 'super_admin' &&
+          identity.role !== 'kepala_sekolah' &&
+          identity.role !== 'guru')
+      ) {
+        res.status(identity ? 403 : 401).json({
+          error: 'Hanya Guru, Kepala Sekolah, atau Super Admin yang dapat menggunakan asisten terjemahan AI.',
+        });
+        return;
+      }
+
+      if (!checkSlidingRateLimit(`ai_translate:${identity.userId}`, 15, 60 * 60 * 1000)) {
+        res.status(429).json({
+          error: 'Batas permintaan terjemahan AI (maks 15 kali/jam) telah tercapai.',
+        });
+        return;
+      }
+
+      const parsed = AiTranslationDraftSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Input terjemahan AI tidak valid.' });
+        return;
+      }
+
+      let translated: { title: string; content: string };
+      let usedFallback = false;
+      try {
+        translated = await translateContentWithGemini({
+          title: parsed.data.title,
+          content: parsed.data.content,
+          targetLocale: parsed.data.target_locale,
+          entityType: parsed.data.entity_type,
+        });
+      } catch (err) {
+        if (err instanceof GeminiUnavailableError && identity.isDemo) {
+          usedFallback = true;
+          translated = {
+            title: `[EN Draft] ${parsed.data.title}`,
+            content: `[English Draft Review Needed]\n\n${parsed.data.content}`,
+          };
+        } else if (err instanceof GeminiUnavailableError) {
+          res.status(503).json({ error: err.message });
+          return;
+        } else {
+          res.status(422).json({
+            error: err instanceof Error ? err.message : 'Gagal menerjemahkan konten.',
+          });
+          return;
+        }
+      }
+
+      recordAiUsageMetric('content_translation', usedFallback);
+
+      const entityId = parsed.data.entity_id || crypto.randomUUID();
+      const nowIso = new Date().toISOString();
+      let draftRecord: ContentTranslationRecord = {
+        id: crypto.randomUUID(),
+        entity_type: parsed.data.entity_type,
+        entity_id: entityId,
+        locale: parsed.data.target_locale,
+        title: translated.title,
+        content: translated.content,
+        status: 'draft',
+        translated_by: identity.userId,
+        created_at: nowIso,
+      };
+
+      if (parsed.data.save_draft && parsed.data.entity_id) {
+        if (identity.isDemo) {
+          const idx = demoTranslationsStore.findIndex(
+            (t) =>
+              t.entity_type === draftRecord.entity_type &&
+              t.entity_id === draftRecord.entity_id &&
+              t.locale === draftRecord.locale
+          );
+          if (idx >= 0) {
+            demoTranslationsStore[idx] = {
+              ...demoTranslationsStore[idx],
+              title: draftRecord.title,
+              content: draftRecord.content,
+              status: 'draft',
+              translated_by: identity.userId,
+            };
+            draftRecord = { ...demoTranslationsStore[idx] };
+          } else {
+            demoTranslationsStore.unshift(draftRecord);
+          }
+        } else {
+          const adminClient = createServerAdminClient();
+          if (adminClient) {
+            const { data } = await adminClient
+              .from('content_translations')
+              .upsert(
+                {
+                  entity_type: draftRecord.entity_type,
+                  entity_id: draftRecord.entity_id,
+                  locale: draftRecord.locale,
+                  title: draftRecord.title,
+                  content: draftRecord.content,
+                  status: 'draft',
+                  translated_by: identity.userId,
+                },
+                { onConflict: 'entity_type,entity_id,locale' }
+              )
+              .select('*')
+              .maybeSingle();
+            if (data) draftRecord = data as ContentTranslationRecord;
+          }
+        }
+      }
+
+      res.json({ data: draftRecord });
+    })
+  );
+
+  // ==========================================================================
+  // MODUL 15C — USER CONSENTS (PRIVACY & WELLBEING CONSENT)
+  // ==========================================================================
+  app.get(
+    '/api/consents',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+
+      if (identity.isDemo) {
+        const items = demoUserConsentsStore.filter((c) => c.user_id === identity.userId);
+        res.json({ data: { items } });
+        return;
+      }
+
+      const adminClient = createServerAdminClient();
+      if (!adminClient) {
+        res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+        return;
+      }
+      const { data, error } = await adminClient
+        .from('user_consents')
+        .select('*')
+        .eq('user_id', identity.userId);
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      res.json({ data: { items: data || [] } });
+    })
+  );
+
+  app.post(
+    '/api/consents',
+    asyncHandler(async (req: Request, res: Response) => {
+      const identity = await resolveRequestIdentity(req);
+      if (!identity) {
+        res.status(401).json({ error: 'Sesi tidak valid.' });
+        return;
+      }
+      const parsed = UserConsentUpsertSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Payload persetujuan tidak valid.' });
+        return;
+      }
+
+      const consented =
+        typeof parsed.data.consented === 'boolean'
+          ? parsed.data.consented
+          : Boolean(parsed.data.accepted);
+      const policyVersion = parsed.data.policy_version || '2026-12-10';
+      const nowIso = new Date().toISOString();
+      let saved: UserConsentRecord;
+
+      if (identity.isDemo) {
+        const idx = demoUserConsentsStore.findIndex(
+          (c) =>
+            c.user_id === identity.userId &&
+            c.consent_type === parsed.data.consent_type
+        );
+        if (idx >= 0) {
+          demoUserConsentsStore[idx] = {
+            ...demoUserConsentsStore[idx],
+            consented,
+            policy_version: policyVersion,
+            consented_at: nowIso,
+          };
+          saved = { ...demoUserConsentsStore[idx] };
+        } else {
+          saved = {
+            id: crypto.randomUUID(),
+            user_id: identity.userId,
+            consent_type: parsed.data.consent_type,
+            consented,
+            policy_version: policyVersion,
+            consented_at: nowIso,
+          };
+          demoUserConsentsStore.unshift(saved);
+        }
+      } else {
+        const adminClient = createServerAdminClient();
+        if (!adminClient) {
+          res.status(503).json({ error: 'Koneksi Supabase admin belum tersedia.' });
+          return;
+        }
+        const { data, error } = await adminClient
+          .from('user_consents')
+          .upsert(
+            {
+              user_id: identity.userId,
+              consent_type: parsed.data.consent_type,
+              consented,
+              policy_version: policyVersion,
+              consented_at: nowIso,
+            },
+            { onConflict: 'user_id,consent_type' }
+          )
+          .select('*')
+          .single();
+        if (error || !data) {
+          res.status(500).json({ error: error?.message || 'Gagal menyimpan persetujuan.' });
+          return;
+        }
+        saved = data as UserConsentRecord;
+      }
+
+      await recordAuditLogSafe({
+        isDemo: identity.isDemo,
+        actorId: identity.userId,
+        action: 'UPDATE_USER_CONSENT',
+        entity: 'user_consents',
+        entityId: saved.id,
+        payload: {
+          consent_type: saved.consent_type,
+          consented: saved.consented,
+          policy_version: saved.policy_version,
+        },
+      });
+
+      res.json({ data: saved });
     })
   );
 
