@@ -4,5 +4,9 @@ dist/
 coverage/
 .DS_Store
 *.log
+*.tsbuildinfo
+.aistudio/
+artifacts/
+diagnostics/
 .env*
 !.env.example

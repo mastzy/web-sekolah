@@ -10,6 +10,14 @@ import JSZip from 'jszip';
 import { z } from 'zod';
 import { nanoid } from 'nanoid';
 import {
+  getBackupStatus,
+  getGeminiStatus,
+  getR2Status,
+  getSupabaseServiceRoleKey,
+  getSupabaseStatus,
+  getTurnstileStatus,
+} from './env';
+import {
   createServerAdminClient,
   createServerUserClient,
   getProfileFromBearerToken,
@@ -1359,13 +1367,17 @@ export function createApiApp() {
   app.get(
     '/api/health',
     asyncHandler(async (_req: Request, res: Response) => {
-      const geminiConfigured = Boolean(
-        process.env.GEMINI_API_KEY &&
-          process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
-      );
-      const supabaseConfigured = isServerSupabaseConfigured();
-      const r2Configured = isR2Configured();
-      const backupEncryptionConfigured = Boolean(getBackupEncryptionKeyBuffer());
+      const geminiStatus = getGeminiStatus();
+      const supabaseStatus = getSupabaseStatus();
+      const r2Status = getR2Status();
+      const turnstileStatus = getTurnstileStatus();
+      const backupStatus = getBackupStatus();
+      const serviceRoleOk = getSupabaseServiceRoleKey() !== null;
+
+      const geminiConfigured = geminiStatus.ok;
+      const supabaseConfigured = supabaseStatus.ok && serviceRoleOk;
+      const r2Configured = r2Status.ok;
+      const backupEncryptionConfigured = backupStatus.ok || Boolean(getBackupEncryptionKeyBuffer());
       const uptimeSeconds = Math.floor(process.uptime());
 
       let activeApiKeys = demoApiKeysStore.filter((k) => k.is_active).length;
@@ -1430,6 +1442,8 @@ export function createApiApp() {
           : 100;
 
       const payload = {
+        ok: true,
+        service: 'nexuscampus-sim',
         status: 'ok',
         dateWib: getTodayWIBIso(),
         supabaseConfigured,
@@ -1437,8 +1451,21 @@ export function createApiApp() {
         r2Configured,
         backupEncryptionConfigured,
         uptimeSeconds,
+        uptime_seconds: uptimeSeconds,
+        node_version: process.version,
         startedAt: SERVER_PROCESS_STARTED_AT,
         migrations_count: 10,
+        env: {
+          supabase: supabaseStatus,
+          supabaseServiceRole: {
+            ok: serviceRoleOk,
+            missing: serviceRoleOk ? [] : ['SUPABASE_SERVICE_ROLE_KEY'],
+          },
+          gemini: geminiStatus,
+          r2: r2Status,
+          turnstile: turnstileStatus,
+          backup: backupStatus,
+        },
         api_keys: { active_count: activeApiKeys },
         webhooks: {
           active_count: activeWebhooks,

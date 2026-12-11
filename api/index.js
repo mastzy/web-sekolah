@@ -9,6 +9,91 @@ import JSZip from "jszip";
 import { z as z3 } from "zod";
 import { nanoid } from "nanoid";
 
+// src/server/env.ts
+function readTrimmed(name) {
+  const val = (process.env[name] || "").trim();
+  if (!val || /^MY_/i.test(val) || val.includes("placeholder")) {
+    return null;
+  }
+  return val;
+}
+function getSupabaseUrl() {
+  const url = readTrimmed("SUPABASE_URL") ?? readTrimmed("VITE_SUPABASE_URL");
+  if (!url) return null;
+  if (!url.startsWith("https://") || !url.includes(".supabase.co")) {
+    return null;
+  }
+  return url;
+}
+function getSupabaseServiceRoleKey() {
+  const key = readTrimmed("SUPABASE_SERVICE_ROLE_KEY");
+  if (!key) return null;
+  if (key.length < 40 || !key.startsWith("eyJ")) {
+    return null;
+  }
+  return key;
+}
+function getGeminiApiKey() {
+  const key = readTrimmed("GEMINI_API_KEY");
+  if (!key) return null;
+  if (!key.startsWith("AIza") && key.length < 20) {
+    return null;
+  }
+  return key;
+}
+function getTurnstileSecret() {
+  return readTrimmed("TURNSTILE_SECRET_KEY");
+}
+function getBackupEncryptionKey() {
+  const key = readTrimmed("BACKUP_ENCRYPTION_KEY");
+  if (!key || key.length !== 64) {
+    return null;
+  }
+  return key;
+}
+function getSupabaseStatus() {
+  const missing = [];
+  if (!getSupabaseUrl()) {
+    missing.push("SUPABASE_URL (fallback: VITE_SUPABASE_URL)");
+  }
+  if (!getSupabaseServiceRoleKey()) {
+    missing.push("SUPABASE_SERVICE_ROLE_KEY");
+  }
+  return { ok: missing.length === 0, missing };
+}
+function getR2Status() {
+  const missing = [];
+  if (!readTrimmed("R2_ACCOUNT_ID")) missing.push("R2_ACCOUNT_ID");
+  if (!readTrimmed("R2_ACCESS_KEY_ID")) missing.push("R2_ACCESS_KEY_ID");
+  if (!readTrimmed("R2_SECRET_ACCESS_KEY")) missing.push("R2_SECRET_ACCESS_KEY");
+  if (!readTrimmed("R2_BUCKET_NAME")) missing.push("R2_BUCKET_NAME");
+  return { ok: missing.length === 0, missing };
+}
+function getGeminiStatus() {
+  const missing = [];
+  if (!getGeminiApiKey()) missing.push("GEMINI_API_KEY");
+  return { ok: missing.length === 0, missing };
+}
+function getBackupStatus() {
+  const missing = [];
+  if (!getBackupEncryptionKey()) missing.push("BACKUP_ENCRYPTION_KEY");
+  return { ok: missing.length === 0, missing };
+}
+function getTurnstileStatus() {
+  const missing = [];
+  if (!getTurnstileSecret()) missing.push("TURNSTILE_SECRET_KEY");
+  return { ok: missing.length === 0, missing };
+}
+var envReported = false;
+function logEnvReportOnce() {
+  if (envReported) return;
+  envReported = true;
+  const fmt = (status) => status.ok ? "ok" : `missing[${status.missing.join(", ")}]`;
+  console.log(
+    `[env] supabase=${fmt(getSupabaseStatus())}, gemini=${fmt(getGeminiStatus())}, r2=${fmt(getR2Status())}, turnstile=${fmt(getTurnstileStatus())}, backup=${fmt(getBackupStatus())}`
+  );
+}
+
 // src/lib/supabase/server.ts
 import { createClient } from "@supabase/supabase-js";
 function isValidSupabaseUrl(value) {
@@ -3964,12 +4049,16 @@ function createApiApp() {
   app2.get(
     "/api/health",
     asyncHandler(async (_req, res) => {
-      const geminiConfigured = Boolean(
-        process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== "MY_GEMINI_API_KEY"
-      );
-      const supabaseConfigured = isServerSupabaseConfigured();
-      const r2Configured = isR2Configured();
-      const backupEncryptionConfigured = Boolean(getBackupEncryptionKeyBuffer());
+      const geminiStatus = getGeminiStatus();
+      const supabaseStatus = getSupabaseStatus();
+      const r2Status = getR2Status();
+      const turnstileStatus = getTurnstileStatus();
+      const backupStatus = getBackupStatus();
+      const serviceRoleOk = getSupabaseServiceRoleKey() !== null;
+      const geminiConfigured = geminiStatus.ok;
+      const supabaseConfigured = supabaseStatus.ok && serviceRoleOk;
+      const r2Configured = r2Status.ok;
+      const backupEncryptionConfigured = backupStatus.ok || Boolean(getBackupEncryptionKeyBuffer());
       const uptimeSeconds = Math.floor(process.uptime());
       let activeApiKeys = demoApiKeysStore.filter((k) => k.is_active).length;
       let activeWebhooks = demoWebhooksStore.filter((w) => w.is_active).length;
@@ -4011,6 +4100,8 @@ function createApiApp() {
       }
       const webhookSuccessRatePct = deliveriesTotal24h > 0 ? Math.round(deliveriesSuccess24h / deliveriesTotal24h * 1e3) / 10 : 100;
       const payload = {
+        ok: true,
+        service: "nexuscampus-sim",
         status: "ok",
         dateWib: getTodayWIBIso(),
         supabaseConfigured,
@@ -4018,8 +4109,21 @@ function createApiApp() {
         r2Configured,
         backupEncryptionConfigured,
         uptimeSeconds,
+        uptime_seconds: uptimeSeconds,
+        node_version: process.version,
         startedAt: SERVER_PROCESS_STARTED_AT,
         migrations_count: 10,
+        env: {
+          supabase: supabaseStatus,
+          supabaseServiceRole: {
+            ok: serviceRoleOk,
+            missing: serviceRoleOk ? [] : ["SUPABASE_SERVICE_ROLE_KEY"]
+          },
+          gemini: geminiStatus,
+          r2: r2Status,
+          turnstile: turnstileStatus,
+          backup: backupStatus
+        },
         api_keys: { active_count: activeApiKeys },
         webhooks: {
           active_count: activeWebhooks,
@@ -16541,6 +16645,7 @@ ${parsed.data.content}`
 }
 
 // src/server/vercel.ts
+logEnvReportOnce();
 var app = createApiApp();
 var vercel_default = app;
 export {

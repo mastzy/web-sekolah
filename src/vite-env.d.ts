@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_PUBLIC_APP_URL?: string;
   readonly VITE_TURNSTILE_SITE_KEY?: string;
   readonly VITE_SHOW_STATUS_BADGE?: string;
+  readonly VITE_VAPID_PUBLIC_KEY?: string;
+  readonly VITE_DEFAULT_LOCALE?: string;
 }
 
 interface ImportMeta {

@@ -7,7 +7,7 @@
     "dev": "tsx server.ts",
     "start": "node server.ts",
     "build:api": "node scripts/build-api.mjs",
-    "build": "npm run build:api && vite build",
+    "build": "npm run build:api && vite build && node scripts/verify-bundle.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",

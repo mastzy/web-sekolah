@@ -64,8 +64,10 @@
   --color-surface-card: var(--surface-card);
   --color-surface-muted: var(--surface-muted);
   --color-surface-elevated: var(--surface-elevated);
+  --color-border: var(--border-subtle);
   --color-border-subtle: var(--border-subtle);
   --color-border-strong: var(--border-strong);
+  --color-ring: var(--ring-focus);
   --color-ring-focus: var(--ring-focus);
 
   /* Radii */
@@ -108,4 +110,35 @@
   --border-strong: #334155;
   --ring-focus: #818cf8;
   color-scheme: dark;
+}
+
+html {
+  color-scheme: light dark;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
 }

@@ -6,6 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer, type ViteDevServer } from 'vite';
 import { createApiApp, flushWebhookQueue } from './src/server/app';
+import { logEnvReportOnce } from './src/server/env';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,7 +31,8 @@ async function startServer() {
   }
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[EduCore SIM] Server listening on http://0.0.0.0:${PORT}`);
+    console.log(`[NexusCampus SIM] Server listening on http://0.0.0.0:${PORT}`);
+    logEnvReportOnce();
   });
 
   let shuttingDown = false;
