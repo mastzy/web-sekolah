@@ -1,0 +1,29 @@
+TAHAP 2: Implementasikan tiga modul bisnis pertama di atas fondasi Tahap 1. JANGAN menghapus atau menimpa kode Tahap 1 (auth, layout, mode demo).
+
+YANG HARUS DIBUAT:
+
+A. PRESENSI CEPAT (Guru / Wali Kelas)
+- Halaman /dashboard/guru/presensi: pilih kelas (dari classes di mana homeroom_teacher_id = user) dan tanggal; tampilkan grid siswa dengan tombol status hadir/sakit/izin/alpha.
+- Simpan massal ke tabel attendances (satu baris per siswa per tanggal; unique constraint student_id + date). Gunakan upsert agar guru dapat mengedit presensi yang sudah ada.
+- Siswa dan wali melihat riwayat presensi di halaman masing-masing (read-only), difilter oleh RLS (my_student_id / my_guardian_student_id).
+
+B. KEUANGAN SPP + KUITANSI QR + HALAMAN PUBLIK
+- Halaman /dashboard/admin/keuangan: daftar invoices, filter status; tombol "Generate Tagihan" untuk membuat invoices massal per kelas per periode (period_month, period_year, amount). Cegah duplikasi dengan unique constraint yang sudah ada.
+- Halaman /dashboard/wali/tagihan: daftar invoices milik anak; tombol "Unggah Bukti" memanggil POST /api/upload (presigned URL R2) lalu setelah upload sukses memanggil endpoint internal untuk mengubah status menjadi pending_verification dan menyimpan proof_object_key. Batasi tipe file ke image/jpeg, image/png, image/webp dan ukuran maksimum 2 MB di client dan server.
+- Halaman /dashboard/admin/keuangan/[invoiceId]: TU melihat bukti (signed GET URL), tombol Setujui / Tolak. Jika tolak, rejection_reason wajib diisi. Jika setujui, generate receipt_code unik server-side (gunakan nanoid 12 karakter) dan set status paid, verified_by, verified_at.
+- Halaman publik /verify/[receipt_code]: Server Component yang hanya menampilkan nama siswa ter-mask (mis. "A*** B***"), period_month/period_year, amount, dan status. Jangan menampilkan NISN, alamat, atau data lain. Query menggunakan Supabase client dengan policy SELECT publik terbatas pada receipt_code; jika tidak ditemukan, tampilkan 404.
+- Kuitansi digital: halaman /dashboard/wali/tagihan/[invoiceId]/kuitansi yang merender kuitansi dengan QR code yang mengarah ke /verify/[receipt_code].
+
+C. CBT ONLINE DENGAN TIMER & AUTO-GRADING
+- Halaman /dashboard/guru/cbt: buat cbt_exams (title, class_id, duration_minutes, shuffle_questions, max_tab_switches, starts_at, ends_at). Setelah dibuat, tambah cbt_questions (question_text, options JSONB {A,B,C,D}, correct_option A–D, image_key opsional).
+- Publish ujian (is_published = true) agar siswa di kelas tersebut dapat melihatnya.
+- Halaman /dashboard/siswa/cbt: daftar ujian published untuk kelasnya; tombol "Mulai" membuat cbt_attempts dengan deadline_at = started_at + duration_minutes (server-side, bukan client). Timer di klien hanya tampilan; hitung sisa waktu dari deadline_at.
+- Saat mengerjakan: jawaban disimpan periodik ke cbt_answers (upsert per question_id). Setiap event visibilitychange mengirim POST ke /api/cbt/[attemptId]/event dengan body { event: "TAB_SWITCH" }; server menambah tab_switch_count secara atomik. Jika melebihi max_tab_switches, set is_terminated = true dan submitted_at server-side.
+- Submit: server memeriksa deadline_at; jika sudah lewat, tolak submit kecuali attempt sudah terminated. Hitung score dengan membandingkan cbt_answers.selected_option dengan cbt_questions.correct_option; simpan score dan submitted_at pada cbt_attempts.
+- Siswa dapat melihat skor CBT miliknya setelah submitted_at terisi.
+
+KRITERIA SELESAI:
+- Presensi massal tersimpan dan dapat dilihat oleh siswa/wali.
+- Alur tagihan → upload bukti → verifikasi TU → receipt_code → /verify/[code] berfungsi end-to-end.
+- CBT: attempt dibuat dengan deadline server-side, timer berjalan, jawaban tersimpan periodik, event pindah tab tercatat, submit menghasilkan score.
+- Tidak ada kode Tahap 1 yang hilang atau rusak.

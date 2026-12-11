@@ -76,7 +76,7 @@ function RoleGuard({ children }: { children: React.ReactNode }) {
   if (!authReady) {
     return (
       <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500">
-        Memuat sesi EduCore SIM...
+        Memuat sesi NexusCampus SIM...
       </div>
     );
   }
@@ -97,7 +97,7 @@ function RootRedirect() {
   if (!authReady) {
     return (
       <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500">
-        Memuat EduCore SIM...
+        Memuat NexusCampus SIM...
       </div>
     );
   }

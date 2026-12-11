@@ -68,7 +68,7 @@ export function LandingPage() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600 text-white">
               <GraduationCap className="h-4 w-4" />
             </span>
-            <span>EduCore SIM</span>
+            <span>NexusCampus SIM</span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-neutral-600 dark:text-neutral-300">
@@ -369,7 +369,7 @@ export function LandingPage() {
 
       <footer className="border-t border-border-subtle bg-surface-card py-6 px-4 sm:px-8">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-neutral-500 dark:text-neutral-400">
-          <span>EduCore SIM · Sistem Informasi Manajemen Sekolah Terpadu</span>
+          <span>NexusCampus SIM · Sistem Informasi Manajemen Sekolah Terpadu</span>
           <div className="flex flex-wrap items-center gap-4">
             <ConnectionStatusBadge />
             <Link to="/privasi" className="hover:text-neutral-900 dark:hover:text-white transition-colors">

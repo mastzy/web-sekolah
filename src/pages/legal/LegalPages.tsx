@@ -24,7 +24,7 @@ function LegalShell({
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600 text-white">
               <GraduationCap className="h-4 w-4" />
             </span>
-            <span>EduCore SIM</span>
+            <span>NexusCampus SIM</span>
           </Link>
           <div className="flex items-center gap-3">
             <Link
@@ -61,7 +61,7 @@ export function PrivacyPolicyPage() {
       <Card>
         <CardHeader
           title="1. Ruang Lingkup Data yang Dikelola"
-          description="EduCore SIM memproses data sekolah secara ketat berbasis izin role (RBAC & PostgreSQL RLS)."
+          description="NexusCampus SIM memproses data sekolah secara ketat berbasis izin role (RBAC & PostgreSQL RLS)."
         />
         <CardBody className="space-y-3 text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
           <p>
@@ -145,7 +145,7 @@ export function TermsPage() {
   return (
     <LegalShell
       title="Syarat & Ketentuan Penggunaan Layanan"
-      subtitle="Berlaku sejak 10 Desember 2026 — Ketentuan akses portal sekolah EduCore SIM."
+      subtitle="Berlaku sejak 10 Desember 2026 — Ketentuan akses portal sekolah NexusCampus SIM."
     >
       <Card>
         <CardHeader

@@ -1,4 +1,4 @@
-# EduCore SIM — Automated & Manual Testing Checklist
+# NexusCampus SIM — Automated & Manual Testing Checklist
 
 Dokumen ini merangkum cakupan pengujian otomatis (`Vitest`) serta daftar periksa regresi sebelum **Production Freeze**.
 

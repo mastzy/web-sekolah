@@ -1,6 +1,6 @@
-# Developer API v1 & Webhooks — EduCore SIM
+# Developer API v1 & Webhooks — NexusCampus SIM
 
-Dokumentasi integrasi eksternal resmi untuk **EduCore SIM** (juga dipublikasikan secara interaktif di rute `/developers` bila diaktifkan di Pengaturan Admin).
+Dokumentasi integrasi eksternal resmi untuk **NexusCampus SIM** (juga dipublikasikan secara interaktif di rute `/developers` bila diaktifkan di Pengaturan Admin).
 
 ---
 

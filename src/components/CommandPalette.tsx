@@ -255,7 +255,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Search 2.0 EduCore SIM"
+      aria-label="Search 2.0 NexusCampus SIM"
     >
       <div className="animate-scale-in w-full max-w-2xl rounded-2xl border border-border-subtle bg-surface-elevated shadow-pop overflow-hidden">
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border-subtle">
@@ -310,7 +310,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           {items.length === 0 ? (
             <div className="py-10 text-center text-xs text-neutral-500">
               {debounced.length < 2
-                ? 'Ketik minimal 2 karakter untuk mencari di seluruh modul EduCore SIM.'
+                ? 'Ketik minimal 2 karakter untuk mencari di seluruh modul NexusCampus SIM.'
                 : `Tidak ditemukan hasil untuk "${debounced}".`}
             </div>
           ) : (

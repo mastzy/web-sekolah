@@ -1,6 +1,6 @@
-# Arsitektur Sistem — EduCore SIM
+# Arsitektur Sistem — NexusCampus SIM
 
-Dokumen ini menjelaskan arsitektur aplikasi, lapisan data, isolasi keamanan, dan batasan teknis **EduCore SIM** pada status **Production Freeze (2026-12-10)**.
+Dokumen ini menjelaskan arsitektur aplikasi, lapisan data, isolasi keamanan, dan batasan teknis **NexusCampus SIM** pada status **Production Freeze (2026-12-10)**.
 
 ---
 

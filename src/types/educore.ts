@@ -1,5 +1,5 @@
 // ============================================================================
-// EduCore SIM — Schema & Enum Registry (100% synchronized with PostgreSQL DDL)
+// NexusCampus SIM — Schema & Enum Registry (100% synchronized with PostgreSQL DDL)
 // ============================================================================
 
 export const USER_ROLES = [

@@ -125,7 +125,7 @@ export function StatusPage() {
             </div>
             <div>
               <span className="text-base font-bold tracking-tight text-slate-900">
-                EduCore SIM · Diagnostik Environment
+                NexusCampus SIM · Diagnostik Environment
               </span>
             </div>
           </div>

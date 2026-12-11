@@ -1,6 +1,6 @@
-# Keamanan Sistem — EduCore SIM
+# Keamanan Sistem — NexusCampus SIM
 
-Dokumen ini merangkum kontrol keamanan berlapis (*defense-in-depth*) pada **EduCore SIM**.
+Dokumen ini merangkum kontrol keamanan berlapis (*defense-in-depth*) pada **NexusCampus SIM**.
 
 ---
 

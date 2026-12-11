@@ -1,0 +1,30 @@
+TAHAP 3: Implementasikan modul layanan terpadu, integrasi Gemini, dan finalisasi upload R2. Pertahankan seluruh kode Tahap 1 dan Tahap 2.
+
+YANG HARUS DIBUAT:
+
+A. TIKET LAYANAN (Sarpras, Peminjaman, Konseling BK)
+- Form pengajuan tiket di /dashboard/siswa/tiket dan /dashboard/guru/tiket: pilih ticket_type (sarpras/peminjaman/konseling). Untuk konseling, sediakan checkbox "Kirim sebagai anonim". Jika anonim dicentang, is_anonymous = true dan submitted_by = null; jika tidak, submitted_by = user.id.
+- Setelah insert tiket, panggil POST /api/tickets/triage dengan { ticket_id }. Route Handler membaca tiket, memanggil Gemini melalui @google/genai (model gemini-2.5-flash) dengan system instruction: "Klasifikasikan urgensi tiket konseling/sekolah ke normal|penting|darurat dan ringkas secara objektif. Kembalikan JSON { urgency, ai_summary }." Validasi output dengan Zod. Jika Gemini gagal/timeout/kuota habis, terapkan fallback rule-based: kata kunci darurat → "darurat"; penting → "penting"; default "normal". Set ai_fallback_used sesuai kondisi.
+- Halaman /dashboard/bk/tiket: Guru BK melihat tiket konseling terurut urgency (darurat → penting → normal), dapat membuka detail (termasuk internal_note yang hanya terlihat oleh role guru_bk), mengubah status, dan menolak dengan rejection_reason wajib.
+- Halaman /dashboard/admin/tiket-sarpras: TU melihat tiket sarpras/peminjaman, menindaklanjuti, menolak dengan rejection_reason.
+- Pastikan RLS mencegah Guru BK melihat tiket sarpras/peminjaman dan mencegah TU melihat tiket konseling.
+
+B. AI EXECUTIVE BRIEFING (Kepala Sekolah)
+- Halaman /dashboard/kepsek: tampilkan KPI agregat (persentase kehadiran minggu ini, jumlah invoices paid/unpaid, jumlah tiket per urgency) yang dihitung server-side dari data yang diizinkan RLS.
+- Tombol "Generate AI Weekly Briefing" memanggil POST /api/ai/briefing dengan { week_start, week_end }. Route Handler menghitung agregat (hanya angka, tanpa data pribadi siswa), memanggil Gemini untuk menghasilkan SATU paragraf rekomendasi, menyimpan ke ai_briefings, dan mengembalikan content.
+- Tampilkan briefing terbaru dan riwayat briefing di halaman Kepala Sekolah.
+
+C. FINALISASI UPLOAD R2
+- Pastikan POST /api/upload digunakan oleh: (a) upload bukti bayar di /dashboard/wali/tagihan, (b) upload gambar soal di form cbt_questions (purpose: "question_image"), (c) upload foto laporan tiket (purpose: "ticket_attachment", opsional).
+- Server memverifikasi sesi, role, kepemilikan entity_id, content_type (image/jpeg|png|webp), dan file_size_bytes ≤ 2 MB sebelum menandatangani PutObjectCommand. Object key selalu berada di bawah prefix pengguna; client tidak dapat memilih path.
+- Setelah upload sukses, client memanggil endpoint internal untuk menautkan object_key ke record terkait (invoice.proof_object_key atau cbt_questions.image_key atau service_tickets attachment). Jangan menyimpan object_key dari client tanpa verifikasi.
+
+D. TURNBSTILE & KEAMANAN FORM PUBLIK
+- Terapkan verifikasi Turnstile server-side pada /api/auth/parent dan pada endpoint pembuatan tiket anonim (jika ada). Panggil Siteverify API dengan secret key dan remoteip; tolak jika success = false. Jangan melakukan verifikasi client-side saja.
+
+KRITERIA SELESAI:
+- Tiket konseling anonim tersimpan dengan submitted_by null dan is_anonymous true; Guru BK melihat urgency dari AI/fallback dan internal_note tidak terekspos ke role lain.
+- Tiket sarpras/peminjaman hanya terlihat oleh TU.
+- AI briefing menghasilkan satu paragraf dan tersimpan di ai_briefings; Kepala Sekolah dapat melihatnya kembali.
+- Upload R2 berfungsi untuk bukti bayar, gambar soal, dan lampiran tiket; object key berada di bawah prefix pengguna dan tipe/ukuran divalidasi server-side.
+- Seluruh kode Tahap 1 dan Tahap 2 tetap utuh dan fungsional.

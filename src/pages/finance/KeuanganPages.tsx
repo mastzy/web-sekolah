@@ -1427,7 +1427,7 @@ export function WaliKuitansiPage() {
         <div className="flex items-start justify-between gap-4 pb-6 border-b border-slate-200">
           <div>
             <p className="text-xs font-medium text-indigo-600">
-              {schoolSettings?.school_name || 'EduCore SIM'} · Kuitansi SPP
+              {schoolSettings?.school_name || 'NexusCampus SIM'} · Kuitansi SPP
             </p>
             <h2 className="mt-1 text-xl font-bold text-slate-900">
               Tanda Terima Pembayaran Sah

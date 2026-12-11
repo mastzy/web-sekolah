@@ -2580,7 +2580,7 @@ Kepada Yth. Bapak/Ibu Wali Murid SMA EduCore,
 
 Dengan hormat, kami menginformasikan bahwa pembagian rapor hasil belajar semester ganjil akan dilaksanakan pada hari Sabtu mendatang pukul 08.00\u201311.30 WIB.
 
-- Wali murid dimohon memeriksa ringkasan rapor sementara di portal **EduCore SIM**.
+- Wali murid dimohon memeriksa ringkasan rapor sementara di portal **NexusCampus SIM**.
 - Konsultasi akademik tersedia bersama wali kelas dan Guru BK.`,
     doc_type: "letter_draft",
     collaborators: [DEMO_USERS.super_admin.id, DEMO_USERS.kepala_sekolah.id],

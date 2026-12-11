@@ -1,4 +1,4 @@
-# Changelog — EduCore SIM
+# Changelog — NexusCampus SIM
 
 ## [Production Freeze — 2026-12-10] (Tahap 9 & Tahap 10 Lengkap)
 - **Modul 15 — Reliability, Security & Compliance Upgrade**:

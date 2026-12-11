@@ -1725,7 +1725,7 @@ export const INITIAL_COLLAB_DOCUMENTS: CollabDocumentRecord[] = [
   {
     id: 'cd001111-1111-4111-8111-111111111102',
     title: 'Draft Surat Edaran Pemberitahuan Jadwal Pembagian Rapor',
-    content_markdown: `# Surat Edaran Resmi Sekolah\n\n**Nomor:** 421.3/108/SMA-EDUCORE/2026\n**Perihal:** Pemberitahuan Pengambilan Rapor Semester Ganjil\n\nKepada Yth. Bapak/Ibu Wali Murid SMA EduCore,\n\nDengan hormat, kami menginformasikan bahwa pembagian rapor hasil belajar semester ganjil akan dilaksanakan pada hari Sabtu mendatang pukul 08.00–11.30 WIB.\n\n- Wali murid dimohon memeriksa ringkasan rapor sementara di portal **EduCore SIM**.\n- Konsultasi akademik tersedia bersama wali kelas dan Guru BK.`,
+    content_markdown: `# Surat Edaran Resmi Sekolah\n\n**Nomor:** 421.3/108/SMA-EDUCORE/2026\n**Perihal:** Pemberitahuan Pengambilan Rapor Semester Ganjil\n\nKepada Yth. Bapak/Ibu Wali Murid SMA EduCore,\n\nDengan hormat, kami menginformasikan bahwa pembagian rapor hasil belajar semester ganjil akan dilaksanakan pada hari Sabtu mendatang pukul 08.00–11.30 WIB.\n\n- Wali murid dimohon memeriksa ringkasan rapor sementara di portal **NexusCampus SIM**.\n- Konsultasi akademik tersedia bersama wali kelas dan Guru BK.`,
     doc_type: 'letter_draft',
     collaborators: [DEMO_USERS.super_admin.id, DEMO_USERS.kepala_sekolah.id],
     is_readonly: false,

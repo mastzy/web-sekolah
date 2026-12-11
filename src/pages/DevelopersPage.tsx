@@ -130,7 +130,7 @@ const ENDPOINTS: EndpointDoc[] = [
 export function DevelopersPage() {
   const [loading, setLoading] = useState(true);
   const [published, setPublished] = useState(false);
-  const [schoolName, setSchoolName] = useState('EduCore SIM');
+  const [schoolName, setSchoolName] = useState('NexusCampus SIM');
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
 
   useEffect(() => {

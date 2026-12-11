@@ -647,7 +647,7 @@ export function RaporSementaraPage({ mode }: { mode: 'siswa' | 'wali' }) {
           <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
-                Laporan Hasil Belajar Sementara — EduCore SIM
+                Laporan Hasil Belajar Sementara — NexusCampus SIM
               </h2>
               {activeStudent && (
                 <p className="text-xs text-slate-600 mt-0.5">

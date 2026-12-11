@@ -1,4 +1,4 @@
-# EduCore SIM — Manual E2E Verification Checklist (`manual`)
+# NexusCampus SIM — Manual E2E Verification Checklist (`manual`)
 
 > **Status Otomasi (Modul 6A):** `manual` (Sesuai keputusan arsitektur, `@playwright/test` tidak diinstal di container; seluruh pengujian E2E terdokumentasi di checklist ini hingga Production Freeze).
 

@@ -1,4 +1,4 @@
-# EduCore SIM
+# NexusCampus SIM
 
 Sistem Informasi Manajemen Sekolah terpadu berbasis **React + Vite + TypeScript + Tailwind CSS + Express + Supabase PostgreSQL** dengan dukungan 6 role (`super_admin`, `guru`, `guru_bk`, `siswa`, `wali_murid`, `kepala_sekolah`), verifikasi kuitansi SPP publik ber-QR (`/verify/:receipt_code`), ujian CBT anti-cheat ber-timer server + **AI Question Generator**, penilaian rapor bobot server + cetak PDF, tiket layanan & konseling anonim dengan triase **Gemini AI** & thread balasan, penyimpanan bukti terproteksi **Cloudflare R2**, proteksi bot **Cloudflare Turnstile**, serta **Mode Demo 1-Klik** untuk pengujian instan.
 

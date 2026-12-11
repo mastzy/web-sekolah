@@ -20,13 +20,13 @@ function addDaysYmd(isoDate: string, days: number): string {
 
 export function generateAcademicCalendarIcs(
   events: AcademicEvent[],
-  calendarName = 'Kalender Akademik EduCore SIM'
+  calendarName = 'Kalender Akademik NexusCampus SIM'
 ): string {
   const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//EduCore SIM//Academic Calendar//ID',
+    'PRODID:-//NexusCampus SIM//Academic Calendar//ID',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsText(calendarName)}`,

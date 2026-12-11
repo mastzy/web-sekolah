@@ -143,7 +143,7 @@ export function LoginPage() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600 text-white">
               <GraduationCap className="h-4 w-4" />
             </span>
-            <span>EduCore SIM</span>
+            <span>NexusCampus SIM</span>
           </Link>
 
           <div className="flex items-center gap-3 shrink-0">
@@ -167,7 +167,7 @@ export function LoginPage() {
             {!heroImgError ? (
               <img
                 src="/src/assets/images/educore_campus_hero_1796744251858.jpg"
-                alt="Gedung sekolah modern EduCore SIM"
+                alt="Gedung sekolah modern NexusCampus SIM"
                 referrerPolicy="no-referrer"
                 onError={() => setHeroImgError(true)}
                 className="w-full h-full object-cover"

@@ -1,4 +1,4 @@
-# Runbook Operasional & Pemulihan Bencana — EduCore SIM
+# Runbook Operasional & Pemulihan Bencana — NexusCampus SIM
 
 Panduan singkat tim DevOps / Tata Usaha untuk operasional harian, pemantauan, rotasi secret, dan pemulihan insiden.
 

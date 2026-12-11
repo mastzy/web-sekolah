@@ -1,6 +1,6 @@
-# Tata Kelola Kepatuhan & Privasi Data — EduCore SIM
+# Tata Kelola Kepatuhan & Privasi Data — NexusCampus SIM
 
-Dokumen ini menjelaskan kebijakan retensi data, pemenuhan hak subjek data (*GDPR-lite / UU PDP*), dan prosedur audit di lingkungan **EduCore SIM**.
+Dokumen ini menjelaskan kebijakan retensi data, pemenuhan hak subjek data (*GDPR-lite / UU PDP*), dan prosedur audit di lingkungan **NexusCampus SIM**.
 
 ## 1. Kebijakan Retensi Data Otomatis
 

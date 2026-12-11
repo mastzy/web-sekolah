@@ -1,0 +1,13 @@
+
+## `04-Deployment-Cloudflare-Guide.md`
+
+```markdown
+# Panduan Deployment — Supabase, Cloudflare R2, Vercel, Domain `.my.id`
+
+## 1. Supabase Production
+
+1. Buat project baru di [supabase.com](https://supabase.com) (region terdekat, mis. Singapore).
+2. Buka **SQL Editor**, jalankan seluruh isi `02-Database-Schema-RLS.sql`. Verifikasi tidak ada error dan semua tabel memiliki RLS aktif:
+   ```sql
+   select tablename from pg_tables
+   where schemaname = 'public' and rowsecurity = false;

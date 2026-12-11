@@ -260,7 +260,7 @@ export function DashboardLayout({ title, subtitle, children, actions }: Dashboar
                 </div>
                 <div className="min-w-0">
                   <span className="block font-display font-semibold tracking-tight text-sm text-neutral-900 dark:text-neutral-50 truncate">
-                    {schoolSettings.school_name || 'EduCore SIM'}
+                    {schoolSettings.school_name || 'NexusCampus SIM'}
                   </span>
                   <span className="block text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
                     TA {schoolSettings.active_academic_year || '2026/2027'}
@@ -316,7 +316,7 @@ export function DashboardLayout({ title, subtitle, children, actions }: Dashboar
                     <GraduationCap className="h-4 w-4" />
                   </div>
                   <span className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-50 truncate">
-                    {schoolSettings.school_name || 'EduCore SIM'}
+                    {schoolSettings.school_name || 'NexusCampus SIM'}
                   </span>
                 </div>
                 <button
@@ -444,7 +444,7 @@ export function DashboardLayout({ title, subtitle, children, actions }: Dashboar
       <Modal
         open={profileOpen}
         onClose={() => setProfileOpen(false)}
-        title="Profil Akun EduCore SIM"
+        title="Profil Akun NexusCampus SIM"
         description="Informasi akun aktif dan status lingkungan sesi saat ini."
         maxWidthClass="max-w-md"
       >
