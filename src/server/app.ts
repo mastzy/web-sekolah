@@ -13,6 +13,7 @@ import {
   getBackupStatus,
   getGeminiStatus,
   getR2Status,
+  getSupabaseEnvDiagnostics,
   getSupabaseServiceRoleKey,
   getSupabaseStatus,
   getTurnstileStatus,
@@ -1457,6 +1458,7 @@ export function createApiApp() {
         migrations_count: 10,
         env: {
           supabase: supabaseStatus,
+          supabaseDiagnostics: getSupabaseEnvDiagnostics(),
           supabaseServiceRole: {
             ok: serviceRoleOk,
             missing: serviceRoleOk ? [] : ['SUPABASE_SERVICE_ROLE_KEY'],

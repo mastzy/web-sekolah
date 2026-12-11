@@ -19,7 +19,10 @@ function readTrimmed(name: string): string | null {
 }
 
 export function getSupabaseUrl(): string | null {
-  const url = readTrimmed('SUPABASE_URL') ?? readTrimmed('VITE_SUPABASE_URL');
+  const url =
+    readTrimmed('SUPABASE_URL') ??
+    readTrimmed('VITE_SUPABASE_URL') ??
+    readTrimmed('NEXT_PUBLIC_SUPABASE_URL');
   if (!url) return null;
   if (!url.startsWith('https://') || !url.includes('.supabase.co')) {
     return null;
@@ -28,7 +31,10 @@ export function getSupabaseUrl(): string | null {
 }
 
 export function getSupabaseAnonKey(): string | null {
-  const key = readTrimmed('SUPABASE_ANON_KEY') ?? readTrimmed('VITE_SUPABASE_ANON_KEY');
+  const key =
+    readTrimmed('SUPABASE_ANON_KEY') ??
+    readTrimmed('VITE_SUPABASE_ANON_KEY') ??
+    readTrimmed('NEXT_PUBLIC_SUPABASE_ANON_KEY');
   if (!key) return null;
   if (key.length < 40 || !key.startsWith('eyJ')) {
     return null;
@@ -85,12 +91,33 @@ export function getApiWebhookSecret(): string | null {
 export function getSupabaseStatus(): EnvStatus {
   const missing: string[] = [];
   if (!getSupabaseUrl()) {
-    missing.push('SUPABASE_URL (fallback: VITE_SUPABASE_URL)');
+    missing.push('SUPABASE_URL (fallback: VITE_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_URL)');
   }
   if (!getSupabaseServiceRoleKey()) {
     missing.push('SUPABASE_SERVICE_ROLE_KEY');
   }
   return { ok: missing.length === 0, missing };
+}
+
+export function getSupabaseEnvDiagnostics() {
+  return {
+    url: {
+      SUPABASE_URL: Boolean(readTrimmed('SUPABASE_URL')),
+      VITE_SUPABASE_URL: Boolean(readTrimmed('VITE_SUPABASE_URL')),
+      NEXT_PUBLIC_SUPABASE_URL: Boolean(readTrimmed('NEXT_PUBLIC_SUPABASE_URL')),
+      resolved: Boolean(getSupabaseUrl()),
+    },
+    anonKey: {
+      SUPABASE_ANON_KEY: Boolean(readTrimmed('SUPABASE_ANON_KEY')),
+      VITE_SUPABASE_ANON_KEY: Boolean(readTrimmed('VITE_SUPABASE_ANON_KEY')),
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: Boolean(readTrimmed('NEXT_PUBLIC_SUPABASE_ANON_KEY')),
+      resolved: Boolean(getSupabaseAnonKey()),
+    },
+    serviceRole: {
+      SUPABASE_SERVICE_ROLE_KEY: Boolean(readTrimmed('SUPABASE_SERVICE_ROLE_KEY')),
+      resolved: Boolean(getSupabaseServiceRoleKey()),
+    },
+  };
 }
 
 export function getR2Status(): EnvStatus {

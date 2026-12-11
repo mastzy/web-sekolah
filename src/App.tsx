@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   BrowserRouter,
   Navigate,
@@ -13,61 +13,79 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { isRouteAllowedForRole, ROLE_DASHBOARD_HOME } from './lib/rbac';
 import { DashboardLayout } from './components/DashboardLayout';
 import { LandingPage } from './pages/LandingPage';
-import { LoginPage } from './pages/LoginPage';
-import { StatusPage } from './pages/StatusPage';
-import { PrivacyPolicyPage, TermsPage } from './pages/legal/LegalPages';
 
-// Phase 3 Pages & Modules
-import { AdminDashboardOverview, GuruDashboardOverview, BkDashboardOverview, SiswaDashboardOverview, WaliDashboardOverview } from './pages/dashboard/RoleDashboards';
-import { PerpustakaanPage } from './pages/library/PerpustakaanPages';
-import { EkskulPage } from './pages/extracurricular/EkskulPages';
-import { AdminAsetPage } from './pages/assets/AsetPages';
-import { DisiplinPage, DisiplinPrintPage } from './pages/discipline/DisiplinPages';
-import { KalenderPage } from './pages/calendar/KalenderPages';
-import { GuruKehadiranPage, AdminRekapGuruPage } from './pages/attendance/GuruAbsensiPages';
-import { LaporanTerpaduPage } from './pages/reports/LaporanPages';
-import { PengaturanSekolahPage } from './pages/admin/PengaturanSekolahPage';
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const StatusPage = lazy(() => import('./pages/StatusPage').then((m) => ({ default: m.StatusPage })));
+const PrivacyPolicyPage = lazy(() => import('./pages/legal/LegalPages').then((m) => ({ default: m.PrivacyPolicyPage })));
+const TermsPage = lazy(() => import('./pages/legal/LegalPages').then((m) => ({ default: m.TermsPage })));
 
-import { AdminMasterDataPage } from './pages/admin/AdminMasterDataPage';
-import { GuruPresensiPage, ReadOnlyPresensiPage } from './pages/attendance/PresensiPages';
-import { AdminInvoiceVerifyPage, AdminKeuanganPage, PublicVerifyPage, WaliKuitansiPage, WaliTagihanPage } from './pages/finance/KeuanganPages';
-import { GuruCbtHasilPage, GuruCbtPage, SiswaCbtPage } from './pages/cbt/CbtPages';
-import { GuruNilaiPage, RaporPrintPage, RaporSementaraPage } from './pages/grades/NilaiPages';
-import { AdminTiketSarprasPage, BkTiketPage, SubmitTicketPage } from './pages/tickets/TicketPages';
-import { KepsekBriefingPrintPage, KepsekDashboardPage } from './pages/kepsek/KepsekPages';
-import { AdminJadwalPage, GuruJadwalPage, ReadOnlyJadwalPage } from './pages/schedule/JadwalPages';
-import { GuruMateriPage, GuruTugasPage, StudentMateriPage } from './pages/materials/MateriPages';
-import { AllPengumumanPage, ManagePengumumanPage } from './pages/announcements/PengumumanPages';
-import { SearchPage } from './pages/search/SearchPage';
-import { AdminApiKeysPage } from './pages/admin/AdminApiKeysPage';
-import { AdminWebhooksPage } from './pages/admin/AdminWebhooksPage';
-import { AdminBackupPage } from './pages/admin/AdminBackupPage';
-import { AdminHealthPage } from './pages/admin/AdminHealthPage';
-import { DevelopersPage } from './pages/DevelopersPage';
-import {
-  AdminGamifikasiPage,
-  SiswaGamifikasiPage,
-  WaliGamifikasiPage,
-} from './pages/gamification/GamificationPages';
-import {
-  BkWellbeingPage,
-  KepsekWellbeingPage,
-  SiswaWellbeingPage,
-} from './pages/wellbeing/WellbeingPages';
-import { AdminAnggaranPage, KepsekAnggaranPage } from './pages/budget/BudgetPages';
-import { CollabDocsPage } from './pages/collab/CollabDocsPages';
-import {
-  AdminRiskAlertsPage,
-  BkRiskAlertsPage,
-  KepsekRiskAlertsPage,
-  WaliRiskAlertsPage,
-} from './pages/risk/RiskAlertsPages';
-import { AdminCompliancePage } from './pages/compliance/CompliancePage';
-import {
-  AdminCertificationsPage,
-  GuruPdPage,
-  KepsekTeacherDevPage,
-} from './pages/certifications/CertificationsPages';
+// Phase 3 Pages & Modules (lazy-loaded for < 500 kB main chunk)
+const AdminDashboardOverview = lazy(() => import('./pages/dashboard/RoleDashboards').then((m) => ({ default: m.AdminDashboardOverview })));
+const GuruDashboardOverview = lazy(() => import('./pages/dashboard/RoleDashboards').then((m) => ({ default: m.GuruDashboardOverview })));
+const BkDashboardOverview = lazy(() => import('./pages/dashboard/RoleDashboards').then((m) => ({ default: m.BkDashboardOverview })));
+const SiswaDashboardOverview = lazy(() => import('./pages/dashboard/RoleDashboards').then((m) => ({ default: m.SiswaDashboardOverview })));
+const WaliDashboardOverview = lazy(() => import('./pages/dashboard/RoleDashboards').then((m) => ({ default: m.WaliDashboardOverview })));
+const PerpustakaanPage = lazy(() => import('./pages/library/PerpustakaanPages').then((m) => ({ default: m.PerpustakaanPage })));
+const EkskulPage = lazy(() => import('./pages/extracurricular/EkskulPages').then((m) => ({ default: m.EkskulPage })));
+const AdminAsetPage = lazy(() => import('./pages/assets/AsetPages').then((m) => ({ default: m.AdminAsetPage })));
+const DisiplinPage = lazy(() => import('./pages/discipline/DisiplinPages').then((m) => ({ default: m.DisiplinPage })));
+const DisiplinPrintPage = lazy(() => import('./pages/discipline/DisiplinPages').then((m) => ({ default: m.DisiplinPrintPage })));
+const KalenderPage = lazy(() => import('./pages/calendar/KalenderPages').then((m) => ({ default: m.KalenderPage })));
+const GuruKehadiranPage = lazy(() => import('./pages/attendance/GuruAbsensiPages').then((m) => ({ default: m.GuruKehadiranPage })));
+const AdminRekapGuruPage = lazy(() => import('./pages/attendance/GuruAbsensiPages').then((m) => ({ default: m.AdminRekapGuruPage })));
+const LaporanTerpaduPage = lazy(() => import('./pages/reports/LaporanPages').then((m) => ({ default: m.LaporanTerpaduPage })));
+const PengaturanSekolahPage = lazy(() => import('./pages/admin/PengaturanSekolahPage').then((m) => ({ default: m.PengaturanSekolahPage })));
+
+const AdminMasterDataPage = lazy(() => import('./pages/admin/AdminMasterDataPage').then((m) => ({ default: m.AdminMasterDataPage })));
+const GuruPresensiPage = lazy(() => import('./pages/attendance/PresensiPages').then((m) => ({ default: m.GuruPresensiPage })));
+const ReadOnlyPresensiPage = lazy(() => import('./pages/attendance/PresensiPages').then((m) => ({ default: m.ReadOnlyPresensiPage })));
+const AdminInvoiceVerifyPage = lazy(() => import('./pages/finance/KeuanganPages').then((m) => ({ default: m.AdminInvoiceVerifyPage })));
+const AdminKeuanganPage = lazy(() => import('./pages/finance/KeuanganPages').then((m) => ({ default: m.AdminKeuanganPage })));
+const PublicVerifyPage = lazy(() => import('./pages/finance/KeuanganPages').then((m) => ({ default: m.PublicVerifyPage })));
+const WaliKuitansiPage = lazy(() => import('./pages/finance/KeuanganPages').then((m) => ({ default: m.WaliKuitansiPage })));
+const WaliTagihanPage = lazy(() => import('./pages/finance/KeuanganPages').then((m) => ({ default: m.WaliTagihanPage })));
+const GuruCbtHasilPage = lazy(() => import('./pages/cbt/CbtPages').then((m) => ({ default: m.GuruCbtHasilPage })));
+const GuruCbtPage = lazy(() => import('./pages/cbt/CbtPages').then((m) => ({ default: m.GuruCbtPage })));
+const SiswaCbtPage = lazy(() => import('./pages/cbt/CbtPages').then((m) => ({ default: m.SiswaCbtPage })));
+const GuruNilaiPage = lazy(() => import('./pages/grades/NilaiPages').then((m) => ({ default: m.GuruNilaiPage })));
+const RaporPrintPage = lazy(() => import('./pages/grades/NilaiPages').then((m) => ({ default: m.RaporPrintPage })));
+const RaporSementaraPage = lazy(() => import('./pages/grades/NilaiPages').then((m) => ({ default: m.RaporSementaraPage })));
+const AdminTiketSarprasPage = lazy(() => import('./pages/tickets/TicketPages').then((m) => ({ default: m.AdminTiketSarprasPage })));
+const BkTiketPage = lazy(() => import('./pages/tickets/TicketPages').then((m) => ({ default: m.BkTiketPage })));
+const SubmitTicketPage = lazy(() => import('./pages/tickets/TicketPages').then((m) => ({ default: m.SubmitTicketPage })));
+const KepsekBriefingPrintPage = lazy(() => import('./pages/kepsek/KepsekPages').then((m) => ({ default: m.KepsekBriefingPrintPage })));
+const KepsekDashboardPage = lazy(() => import('./pages/kepsek/KepsekPages').then((m) => ({ default: m.KepsekDashboardPage })));
+const AdminJadwalPage = lazy(() => import('./pages/schedule/JadwalPages').then((m) => ({ default: m.AdminJadwalPage })));
+const GuruJadwalPage = lazy(() => import('./pages/schedule/JadwalPages').then((m) => ({ default: m.GuruJadwalPage })));
+const ReadOnlyJadwalPage = lazy(() => import('./pages/schedule/JadwalPages').then((m) => ({ default: m.ReadOnlyJadwalPage })));
+const GuruMateriPage = lazy(() => import('./pages/materials/MateriPages').then((m) => ({ default: m.GuruMateriPage })));
+const GuruTugasPage = lazy(() => import('./pages/materials/MateriPages').then((m) => ({ default: m.GuruTugasPage })));
+const StudentMateriPage = lazy(() => import('./pages/materials/MateriPages').then((m) => ({ default: m.StudentMateriPage })));
+const AllPengumumanPage = lazy(() => import('./pages/announcements/PengumumanPages').then((m) => ({ default: m.AllPengumumanPage })));
+const ManagePengumumanPage = lazy(() => import('./pages/announcements/PengumumanPages').then((m) => ({ default: m.ManagePengumumanPage })));
+const SearchPage = lazy(() => import('./pages/search/SearchPage').then((m) => ({ default: m.SearchPage })));
+const AdminApiKeysPage = lazy(() => import('./pages/admin/AdminApiKeysPage').then((m) => ({ default: m.AdminApiKeysPage })));
+const AdminWebhooksPage = lazy(() => import('./pages/admin/AdminWebhooksPage').then((m) => ({ default: m.AdminWebhooksPage })));
+const AdminBackupPage = lazy(() => import('./pages/admin/AdminBackupPage').then((m) => ({ default: m.AdminBackupPage })));
+const AdminHealthPage = lazy(() => import('./pages/admin/AdminHealthPage').then((m) => ({ default: m.AdminHealthPage })));
+const DevelopersPage = lazy(() => import('./pages/DevelopersPage').then((m) => ({ default: m.DevelopersPage })));
+const AdminGamifikasiPage = lazy(() => import('./pages/gamification/GamificationPages').then((m) => ({ default: m.AdminGamifikasiPage })));
+const SiswaGamifikasiPage = lazy(() => import('./pages/gamification/GamificationPages').then((m) => ({ default: m.SiswaGamifikasiPage })));
+const WaliGamifikasiPage = lazy(() => import('./pages/gamification/GamificationPages').then((m) => ({ default: m.WaliGamifikasiPage })));
+const BkWellbeingPage = lazy(() => import('./pages/wellbeing/WellbeingPages').then((m) => ({ default: m.BkWellbeingPage })));
+const KepsekWellbeingPage = lazy(() => import('./pages/wellbeing/WellbeingPages').then((m) => ({ default: m.KepsekWellbeingPage })));
+const SiswaWellbeingPage = lazy(() => import('./pages/wellbeing/WellbeingPages').then((m) => ({ default: m.SiswaWellbeingPage })));
+const AdminAnggaranPage = lazy(() => import('./pages/budget/BudgetPages').then((m) => ({ default: m.AdminAnggaranPage })));
+const KepsekAnggaranPage = lazy(() => import('./pages/budget/BudgetPages').then((m) => ({ default: m.KepsekAnggaranPage })));
+const CollabDocsPage = lazy(() => import('./pages/collab/CollabDocsPages').then((m) => ({ default: m.CollabDocsPage })));
+const AdminRiskAlertsPage = lazy(() => import('./pages/risk/RiskAlertsPages').then((m) => ({ default: m.AdminRiskAlertsPage })));
+const BkRiskAlertsPage = lazy(() => import('./pages/risk/RiskAlertsPages').then((m) => ({ default: m.BkRiskAlertsPage })));
+const KepsekRiskAlertsPage = lazy(() => import('./pages/risk/RiskAlertsPages').then((m) => ({ default: m.KepsekRiskAlertsPage })));
+const WaliRiskAlertsPage = lazy(() => import('./pages/risk/RiskAlertsPages').then((m) => ({ default: m.WaliRiskAlertsPage })));
+const AdminCompliancePage = lazy(() => import('./pages/compliance/CompliancePage').then((m) => ({ default: m.AdminCompliancePage })));
+const AdminCertificationsPage = lazy(() => import('./pages/certifications/CertificationsPages').then((m) => ({ default: m.AdminCertificationsPage })));
+const GuruPdPage = lazy(() => import('./pages/certifications/CertificationsPages').then((m) => ({ default: m.GuruPdPage })));
+const KepsekTeacherDevPage = lazy(() => import('./pages/certifications/CertificationsPages').then((m) => ({ default: m.KepsekTeacherDevPage })));
 
 function RoleGuard({ children }: { children: React.ReactNode }) {
   const { session, authReady } = useEduCore();
@@ -112,6 +130,13 @@ export default function App() {
         <ToastProvider>
           <EduCoreProvider>
             <BrowserRouter>
+              <Suspense
+                fallback={
+                  <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500">
+                    Memuat halaman NexusCampus SIM...
+                  </div>
+                }
+              >
               <Routes>
                 <Route path="/" element={<RootRedirect />} />
                 <Route path="/login" element={<LoginPage />} />
@@ -241,6 +266,7 @@ export default function App() {
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+              </Suspense>
             </BrowserRouter>
           </EduCoreProvider>
         </ToastProvider>
