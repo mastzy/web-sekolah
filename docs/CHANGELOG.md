@@ -1,5 +1,11 @@
 # Changelog — NexusCampus SIM
 
+## [Chunk Load Error Fix] — 2026-12-18
+- `lazyWithRetry`: retry + auto-reload sekali saat chunk load error (anti-loop via sessionStorage).
+- `ErrorBoundary`: deteksi `ChunkLoadError` + UI "Muat Ulang Halaman".
+- `vercel.json`: exclude `/assets/*` dari SPA fallback + `Cache-Control` headers (assets immutable, HTML must-revalidate).
+- `src/lib/supabase/url.ts`: resolver URL Supabase tersanitasi + fallback berurutan + diagnostik alasan penolakan.
+
 ## [Production Freeze — 2026-12-10] (Tahap 9 & Tahap 10 Lengkap)
 - **Modul 15 — Reliability, Security & Compliance Upgrade**:
   - Header `Content-Security-Policy` aktif pada server Express tanpa `'unsafe-eval'`.
