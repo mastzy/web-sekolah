@@ -15,6 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
 import { SvgBarChart } from '../../components/charts/SvgCharts';
 import { EmptyState, ErrorBanner, InlineSpinner } from '../../components/UiStates';
 import {
@@ -820,6 +821,7 @@ export function AdminAnggaranPage() {
     <DashboardLayout
       title="Anggaran & Pengeluaran Sekolah"
       subtitle="Kelola kategori, pagu anggaran tahunan/bulanan, pengajuan biaya, bukti nota R2, dan pelunasan."
+      backTo={useRoleDashboardPath()}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" onClick={() => setCatModalOpen(true)}>
@@ -1589,6 +1591,7 @@ export function KepsekAnggaranPage() {
     <DashboardLayout
       title="Persetujuan & Monitoring Anggaran"
       subtitle="Tinjau pengajuan pengeluaran sekolah, setujui atau tolak dengan catatan, dan pantau serapan pagu."
+      backTo={useRoleDashboardPath()}
     >
       <div className="space-y-6">
         <Card className="p-4">

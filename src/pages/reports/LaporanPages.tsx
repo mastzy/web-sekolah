@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
-import { Button, Card, CardBody, CardHeader, Input, Select, PageHeader, PageBody } from '../../components/ui';
+import { Button, Card, CardBody, CardHeader, Input, Select } from '../../components/ui';
+import { DashboardLayout } from '../../components/DashboardLayout';
+import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
 import { Printer, Download } from 'lucide-react';
 import Papa from 'papaparse';
 import { getTodayWIBIso } from '../../lib/datetime';
@@ -90,21 +92,21 @@ export function LaporanTerpaduPage() {
   };
 
   return (
-    <PageBody>
-      <PageHeader
-        title="Laporan Terpadu & Eksekutif"
-        description="Analisis komprehensif keuangan, presensi, sarpras, dan rekapitulasi data operasional sekolah."
-        actions={
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" iconLeft={<Download className="h-4 w-4" />} onClick={exportCsv}>
-              Export CSV
-            </Button>
-            <Button size="sm" iconLeft={<Printer className="h-4 w-4" />} onClick={() => window.print()}>
-              Cetak Laporan
-            </Button>
-          </div>
-        }
-      />
+    <DashboardLayout
+      title="Laporan Terpadu & Eksekutif"
+      subtitle="Analisis komprehensif keuangan, presensi, sarpras, dan rekapitulasi data operasional sekolah."
+      backTo={useRoleDashboardPath()}
+      actions={
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" iconLeft={<Download className="h-4 w-4" />} onClick={exportCsv}>
+            Export CSV
+          </Button>
+          <Button size="sm" iconLeft={<Printer className="h-4 w-4" />} onClick={() => window.print()}>
+            Cetak Laporan
+          </Button>
+        </div>
+      }
+    >
 
       <Card className="print:shadow-none print:border-none">
         <CardHeader
@@ -202,6 +204,6 @@ export function LaporanTerpaduPage() {
           </div>
         </CardBody>
       </Card>
-    </PageBody>
+    </DashboardLayout>
   );
 }

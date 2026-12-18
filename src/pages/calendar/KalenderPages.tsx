@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
 import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
-import { Button, Card, CardBody, CardHeader, Input, Select, Modal, ConfirmDialog, Badge, PageHeader, PageBody } from '../../components/ui';
+import { Button, Card, CardBody, CardHeader, Input, Select, Modal, ConfirmDialog, Badge } from '../../components/ui';
+import { DashboardLayout } from '../../components/DashboardLayout';
 import { Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatDateWIB, getErrorMessage, getTodayWIBIso } from '../../lib/datetime';
 import type { AcademicEvent, AcademicEventType } from '../../types/educore';
@@ -85,20 +86,18 @@ export function KalenderPage() {
   };
 
   return (
-    <PageBody>
-      <PageHeader
-        title="Kalender Akademik Sekolah"
-        description="Jadwal kegiatan sekolah, ujian semester, hari libur nasional, dan agenda penting."
-        backTo={useRoleDashboardPath()}
-        actions={
-          isAdmin ? (
-            <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => { setEditEvent(null); setTitle(''); setDescription(''); setStartDate(getTodayWIBIso()); setEndDate(getTodayWIBIso()); setModalOpen(true); }}>
-              Tambah Agenda Kalender
-            </Button>
-          ) : null
-        }
-      />
-
+    <DashboardLayout
+      title="Kalender Akademik Sekolah"
+      subtitle="Jadwal kegiatan sekolah, ujian semester, hari libur nasional, dan agenda penting."
+      backTo={useRoleDashboardPath()}
+      actions={
+        isAdmin ? (
+          <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => { setEditEvent(null); setTitle(''); setDescription(''); setStartDate(getTodayWIBIso()); setEndDate(getTodayWIBIso()); setModalOpen(true); }}>
+            Tambah Agenda Kalender
+          </Button>
+        ) : null
+      }
+    >
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
           <CardHeader
@@ -216,6 +215,6 @@ export function KalenderPage() {
         }
         confirmText="Ya, Hapus"
       />
-    </PageBody>
+    </DashboardLayout>
   );
 }

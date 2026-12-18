@@ -55,7 +55,7 @@ import { AnnouncementBanner } from '../pages/announcements/PengumumanPages';
 import { CommandPalette } from './CommandPalette';
 import { ConnectionStatusBadge } from './ConnectionStatusBadge';
 import { NotificationBell } from './NotificationBell';
-import { Avatar, Breadcrumbs, Dropdown, LocaleToggle, Modal, ThemeToggle } from './ui';
+import { Avatar, BackButton, Breadcrumbs, Dropdown, LocaleToggle, Modal, ThemeToggle } from './ui';
 
 const ICON_MAP: Record<NavIconName, React.ComponentType<{ className?: string }>> = {
   Home,
@@ -98,9 +98,18 @@ interface DashboardLayoutProps {
   subtitle?: string;
   children: React.ReactNode;
   actions?: React.ReactNode;
+  backTo?: string;
+  backLabel?: string;
 }
 
-export function DashboardLayout({ title, subtitle, children, actions }: DashboardLayoutProps) {
+export function DashboardLayout({
+  title,
+  subtitle,
+  children,
+  actions,
+  backTo,
+  backLabel,
+}: DashboardLayoutProps) {
   const { session, dataError, refreshLiveData, logout, schoolSettings } = useEduCore();
   const location = useLocation();
   const navigate = useNavigate();
@@ -423,6 +432,12 @@ export function DashboardLayout({ title, subtitle, children, actions }: Dashboar
 
             <AnnouncementBanner />
 
+            {backTo && (
+              <div className="mb-2">
+                <BackButton to={backTo} label={backLabel} />
+              </div>
+            )}
+
             <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-50">
@@ -437,7 +452,7 @@ export function DashboardLayout({ title, subtitle, children, actions }: Dashboar
               {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
             </div>
 
-            {children}
+            <div className="space-y-6 animate-in">{children}</div>
           </main>
         </div>
       </div>

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
-import { Button, Card, CardBody, CardHeader, Input, FileUpload, PageHeader, PageBody } from '../../components/ui';
+import { Button, Card, CardBody, CardHeader, Input, FileUpload } from '../../components/ui';
+import { DashboardLayout } from '../../components/DashboardLayout';
+import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
 import { getErrorMessage } from '../../lib/datetime';
 
 export function PengaturanSekolahPage() {
@@ -37,12 +39,11 @@ export function PengaturanSekolahPage() {
   };
 
   return (
-    <PageBody>
-      <PageHeader
-        title="Pengaturan Profil Sekolah"
-        description="Kelola identitas kop surat, kepala sekolah, tahun ajaran aktif, dan logo institusi."
-      />
-
+    <DashboardLayout
+      title="Pengaturan Profil Sekolah"
+      subtitle="Kelola identitas kop surat, kepala sekolah, tahun ajaran aktif, dan logo institusi."
+      backTo={useRoleDashboardPath()}
+    >
       <div className="max-w-2xl mx-auto">
         <Card>
           <CardHeader title="Identitas Resmi Institusi" description="Perubahan informasi ini akan otomatis diterapkan pada seluruh Rapor, Kuitansi, dan Kop Surat resmi." />
@@ -69,6 +70,6 @@ export function PengaturanSekolahPage() {
           </CardBody>
         </Card>
       </div>
-    </PageBody>
+    </DashboardLayout>
   );
 }

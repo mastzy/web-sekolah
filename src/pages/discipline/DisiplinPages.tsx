@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
 import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
-import { Button, Card, CardBody, CardHeader, Input, Select, Modal, Badge, PageHeader, PageBody } from '../../components/ui';
+import { Button, Card, CardBody, CardHeader, Input, Select, Modal, Badge } from '../../components/ui';
+import { DashboardLayout } from '../../components/DashboardLayout';
 import { EmptyState } from '../../components/UiStates';
 import { Flag, Plus, Printer } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -52,20 +53,18 @@ export function DisiplinPage() {
   };
 
   return (
-    <PageBody>
-      <PageHeader
-        title="Disiplin & Prestasi Siswa"
-        description="Pencatatan pelanggaran, prestasi, poin penalti, serta tingkat pembinaan BK."
-        backTo={useRoleDashboardPath()}
-        actions={
-          canManage ? (
-            <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => setModalOpen(true)}>
-              Catat Pelanggaran / Prestasi
-            </Button>
-          ) : null
-        }
-      />
-
+    <DashboardLayout
+      title="Disiplin & Prestasi Siswa"
+      subtitle="Pencatatan pelanggaran, prestasi, poin penalti, serta tingkat pembinaan BK."
+      backTo={useRoleDashboardPath()}
+      actions={
+        canManage ? (
+          <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => setModalOpen(true)}>
+            Catat Pelanggaran / Prestasi
+          </Button>
+        ) : null
+      }
+    >
       <Card>
         <CardHeader
           title="Rekap Poin Disiplin per Siswa"
@@ -179,7 +178,7 @@ export function DisiplinPage() {
           </div>
         </form>
       </Modal>
-    </PageBody>
+    </DashboardLayout>
   );
 }
 

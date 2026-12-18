@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
-import { Button, Card, CardBody, CardHeader, Input, Select, Modal, Badge, PageHeader, PageBody } from '../../components/ui';
+import { Button, Card, CardBody, CardHeader, Input, Select, Modal, Badge } from '../../components/ui';
+import { DashboardLayout } from '../../components/DashboardLayout';
+import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
 import { UserCheck, Clock, CheckCircle2 } from 'lucide-react';
 import { formatDateWIB, formatTimeWIB, getErrorMessage, getTodayWIBIso } from '../../lib/datetime';
 import type { TeacherAttendanceStatus } from '../../types/educore';
@@ -35,12 +37,11 @@ export function GuruKehadiranPage() {
   };
 
   return (
-    <PageBody>
-      <PageHeader
-        title="Check-In Harian Guru"
-        description="Absensi harian tenaga pendidik (check-in dan check-out sekali per hari)."
-      />
-
+    <DashboardLayout
+      title="Check-In Harian Guru"
+      subtitle="Absensi harian tenaga pendidik (check-in dan check-out sekali per hari)."
+      backTo={useRoleDashboardPath()}
+    >
       <div className="max-w-xl mx-auto space-y-6">
         <Card className="p-8 text-center space-y-5">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary-50 dark:bg-primary-950 text-primary-600">
@@ -115,7 +116,7 @@ export function GuruKehadiranPage() {
           </CardBody>
         </Card>
       </div>
-    </PageBody>
+    </DashboardLayout>
   );
 }
 
@@ -151,17 +152,16 @@ export function AdminRekapGuruPage() {
   };
 
   return (
-    <PageBody>
-      <PageHeader
-        title="Rekap Kehadiran Guru & Staf"
-        description="Monitoring kehadiran mengajar guru harian oleh administrator."
-        actions={
-          <Button size="sm" onClick={() => setOverrideModal(true)}>
-            Override / Input Manual Kehadiran
-          </Button>
-        }
-      />
-
+    <DashboardLayout
+      title="Rekap Kehadiran Guru & Staf"
+      subtitle="Monitoring kehadiran mengajar guru harian oleh administrator."
+      backTo={useRoleDashboardPath()}
+      actions={
+        <Button size="sm" onClick={() => setOverrideModal(true)}>
+          Override / Input Manual Kehadiran
+        </Button>
+      }
+    >
       <Card>
         <CardHeader
           title="Daftar Kehadiran Guru"
@@ -237,6 +237,6 @@ export function AdminRekapGuruPage() {
           </div>
         </form>
       </Modal>
-    </PageBody>
+    </DashboardLayout>
   );
 }

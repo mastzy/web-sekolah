@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
 import { SvgBarChart, SvgLineChart } from '../../components/charts/SvgCharts';
 import { EmptyState, ErrorBanner, InlineSpinner } from '../../components/UiStates';
 import {
@@ -423,6 +424,7 @@ export function BkRiskAlertsPage() {
     <DashboardLayout
       title="Predictive Risk Alerts"
       subtitle="Deteksi dini siswa berisiko berbasis aturan transparan (kehadiran, akademik, keuangan, wellbeing, dan disiplin)."
+      backTo={useRoleDashboardPath()}
       actions={
         <Button
           onClick={() => void handleEvaluate()}
@@ -723,6 +725,7 @@ export function AdminRiskAlertsPage() {
     <DashboardLayout
       title="Ringkasan Risiko Siswa (Read-Only)"
       subtitle="Pemantauan ringkas peringatan risiko siswa lintas kategori. Tindak lanjut dan konseling ditangani khusus oleh Guru BK & Kepala Sekolah."
+      backTo={useRoleDashboardPath()}
     >
       <div className="space-y-6">
         <Alert variant="info" title="Akses Baca Tata Kelola">
@@ -893,6 +896,7 @@ export function KepsekRiskAlertsPage() {
     <DashboardLayout
       title="Dasbor Eksekutif Siswa Berisiko"
       subtitle="Top 10 siswa dengan prioritas pemantauan tertinggi dan tren peringatan risiko 30 hari terakhir."
+      backTo={useRoleDashboardPath()}
       actions={
         <Button
           variant="outline"
@@ -1097,6 +1101,7 @@ export function WaliRiskAlertsPage() {
     <DashboardLayout
       title="Perhatian Khusus Anak"
       subtitle="Informasi pendampingan dini yang relevan untuk mendukung perkembangan belajar dan kesejahteraan ananda bersama pihak sekolah."
+      backTo={useRoleDashboardPath()}
     >
       <div className="space-y-6">
         {error && <ErrorBanner message={error} onRetry={() => void reload()} />}

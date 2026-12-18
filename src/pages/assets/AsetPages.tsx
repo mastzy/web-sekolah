@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
-import { Button, Card, CardBody, CardHeader, Input, Select, Modal, ConfirmDialog, Badge, SearchInput, FileUpload, PageHeader, PageBody } from '../../components/ui';
+import { Button, Card, CardBody, CardHeader, Input, Select, Modal, ConfirmDialog, Badge, SearchInput, FileUpload } from '../../components/ui';
+import { DashboardLayout } from '../../components/DashboardLayout';
+import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
 import { EmptyState } from '../../components/UiStates';
 import { Package, Plus, FileSpreadsheet, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import Papa from 'papaparse';
@@ -124,22 +126,21 @@ export function AdminAsetPage() {
   };
 
   return (
-    <PageBody>
-      <PageHeader
-        title="Manajemen Aset & Sarpras"
-        description="Inventaris sarana dan prasarana sekolah, pemantauan kondisi aset, serta pelaporan inventaris."
-        actions={
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" iconLeft={<FileSpreadsheet className="h-4 w-4" />} onClick={exportCsv}>
-              Export CSV
-            </Button>
-            <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => { setEditAsset(null); setName(''); setCode(''); setNotes(''); setPhotoFile(null); setModalOpen(true); }}>
-              Tambah Aset
-            </Button>
-          </div>
-        }
-      />
-
+    <DashboardLayout
+      title="Manajemen Aset & Sarpras"
+      subtitle="Inventaris sarana dan prasarana sekolah, pemantauan kondisi aset, serta pelaporan inventaris."
+      backTo={useRoleDashboardPath()}
+      actions={
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" iconLeft={<FileSpreadsheet className="h-4 w-4" />} onClick={exportCsv}>
+            Export CSV
+          </Button>
+          <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => { setEditAsset(null); setName(''); setCode(''); setNotes(''); setPhotoFile(null); setModalOpen(true); }}>
+            Tambah Aset
+          </Button>
+        </div>
+      }
+    >
       {/* 4 Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-5 flex items-center justify-between">
@@ -315,6 +316,6 @@ export function AdminAsetPage() {
         }
         confirmText="Ya, Hapus"
       />
-    </PageBody>
+    </DashboardLayout>
   );
 }

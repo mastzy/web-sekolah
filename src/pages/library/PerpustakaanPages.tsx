@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
 import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
-import { Button, Card, CardBody, CardHeader, Input, Select, Modal, ConfirmDialog, Badge, Tabs, SearchInput, PageHeader, PageBody } from '../../components/ui';
+import { Button, Card, CardBody, CardHeader, Input, Select, Modal, ConfirmDialog, Badge, Tabs, SearchInput } from '../../components/ui';
+import { DashboardLayout } from '../../components/DashboardLayout';
 import { EmptyState } from '../../components/UiStates';
 import { Library, Plus, UserCheck, RotateCcw } from 'lucide-react';
 import { addDaysWIBIso, daysDiffWIB, formatDateWIB, getErrorMessage, getTodayWIBIso } from '../../lib/datetime';
@@ -134,25 +135,23 @@ export function PerpustakaanPage() {
   };
 
   return (
-    <PageBody>
-      <PageHeader
-        title="Perpustakaan Digital"
-        description="Katalog buku perpustakaan sekolah, peminjaman fisik, dan perhitungan denda otomatis."
-        backTo={useRoleDashboardPath()}
-        actions={
-          isAdmin ? (
-            <div className="flex gap-2">
-              <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => { setEditBook(null); setBookTitle(''); setBookAuthor(''); setBookIsbn(''); setBookCopies(5); setBookModal(true); }}>
-                Tambah Buku
-              </Button>
-              <Button size="sm" variant="outline" iconLeft={<UserCheck className="h-4 w-4" />} onClick={() => setLoanModal(true)}>
-                Pinjamkan Buku
-              </Button>
-            </div>
-          ) : null
-        }
-      />
-
+    <DashboardLayout
+      title="Perpustakaan Digital"
+      subtitle="Katalog buku perpustakaan sekolah, peminjaman fisik, dan perhitungan denda otomatis."
+      backTo={useRoleDashboardPath()}
+      actions={
+        isAdmin ? (
+          <div className="flex gap-2">
+            <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => { setEditBook(null); setBookTitle(''); setBookAuthor(''); setBookIsbn(''); setBookCopies(5); setBookModal(true); }}>
+              Tambah Buku
+            </Button>
+            <Button size="sm" variant="outline" iconLeft={<UserCheck className="h-4 w-4" />} onClick={() => setLoanModal(true)}>
+              Pinjamkan Buku
+            </Button>
+          </div>
+        ) : null
+      }
+    >
       <Tabs
         active={activeTab}
         onChange={setActiveTab}
@@ -358,6 +357,6 @@ export function PerpustakaanPage() {
         }
         confirmText="Ya, Hapus"
       />
-    </PageBody>
+    </DashboardLayout>
   );
 }

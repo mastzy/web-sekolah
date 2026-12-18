@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { DashboardLayout } from '../../components/DashboardLayout';
+import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
 import {
   CardSkeleton,
   EmptyState,
@@ -244,6 +245,7 @@ export function ManagePengumumanPage() {
     <DashboardLayout
       title="Pengumuman Sekolah"
       subtitle="Terbitkan pengumuman resmi sekolah dengan target role spesifik, status aktif/nonaktif, dan versi bahasa Inggris opsional."
+      backTo={useRoleDashboardPath()}
     >
       <div className="space-y-6">
         {dataError && (
@@ -657,6 +659,7 @@ export function AllPengumumanPage() {
           ? 'Official active announcements addressed to your role (EN translation shown when published).'
           : 'Seluruh pengumuman resmi aktif yang ditujukan untuk peran Anda.'
       }
+      backTo={useRoleDashboardPath()}
     >
       <div className="space-y-5">
         {dataError && (
