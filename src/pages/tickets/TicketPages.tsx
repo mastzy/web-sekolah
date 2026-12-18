@@ -420,7 +420,7 @@ export function SubmitTicketPage() {
             <label className="block text-xs font-medium text-slate-700 mb-1.5">
               Jenis Layanan
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(
                 [
                   ['sarpras', 'Sarpras'],

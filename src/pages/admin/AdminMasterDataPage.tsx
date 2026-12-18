@@ -2033,6 +2033,7 @@ export function AdminAsetPage() {
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
@@ -2074,6 +2075,7 @@ export function AdminAsetPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
 
         <form

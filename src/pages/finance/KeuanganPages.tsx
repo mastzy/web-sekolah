@@ -720,7 +720,7 @@ export function AdminKeuanganPage() {
               </form>
             ) : (
               <div className="space-y-4">
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
                     <p className="text-[11px] font-medium text-indigo-700">
                       Akan Ditagih

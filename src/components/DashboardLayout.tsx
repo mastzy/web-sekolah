@@ -416,7 +416,7 @@ export function DashboardLayout({
           </header>
 
           {/* Content Container */}
-          <main className="flex-1 p-4 sm:p-8 max-w-[1280px] w-full mx-auto">
+          <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1280px] w-full mx-auto">
             {!session.isDemo && dataError && (
               <div className="mb-5 rounded-xl border border-danger-200 dark:border-danger-700/50 bg-danger-50 dark:bg-danger-500/10 px-4 py-3 text-xs text-danger-800 dark:text-danger-200 flex items-center justify-between gap-4">
                 <span>Gagal memuat data Supabase: {dataError}</span>

@@ -208,7 +208,8 @@ export function DisiplinPrintPage() {
 
       <div className="space-y-3">
         <h4 className="font-bold text-xs uppercase tracking-wide">Riwayat Catatan & Pelanggaran</h4>
-        <table className="w-full text-left text-xs border border-neutral-300">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border border-neutral-300">
           <thead>
             <tr className="bg-neutral-100 border-b border-neutral-300">
               <th className="p-2.5">Tanggal</th>
@@ -230,7 +231,8 @@ export function DisiplinPrintPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
 
       <div className="flex justify-between pt-12 text-xs">

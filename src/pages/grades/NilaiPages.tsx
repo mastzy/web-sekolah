@@ -804,6 +804,7 @@ export function RaporPrintPage({ mode }: { mode: 'siswa' | 'wali' }) {
         )}
 
         {/* Tabel Nilai */}
+        <div className="overflow-x-auto print:overflow-visible">
         <table className="w-full text-left border-collapse border border-slate-300 text-sm mb-6">
           <thead>
             <tr className="bg-slate-100 print:bg-slate-100 text-xs font-semibold text-slate-700">
@@ -863,6 +864,7 @@ export function RaporPrintPage({ mode }: { mode: 'siswa' | 'wali' }) {
             </tr>
           </tbody>
         </table>
+        </div>
 
         <p className="text-xs text-slate-500 mb-10">
           Keterangan Pembobotan: Nilai Akhir = 30% Tugas + 30% UTS + 40% UAS. Dokumen ini adalah rapor sementara hasil belajar berjalan sebelum penerbitan rapor resmi akhir semester.
