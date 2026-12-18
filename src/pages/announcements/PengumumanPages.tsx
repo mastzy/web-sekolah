@@ -71,7 +71,7 @@ export function AnnouncementBanner() {
               key={item.id}
               className="rounded-lg border border-indigo-100 bg-white px-3.5 py-2.5"
             >
-              <p className="text-xs font-semibold text-slate-900 truncate">
+              <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 truncate" title={loc.title}>
                 {loc.title}
               </p>
               <p className="mt-0.5 text-[11px] text-slate-600 line-clamp-2">

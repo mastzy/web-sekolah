@@ -27,6 +27,7 @@ import {
   Textarea,
 } from '../../components/ui';
 import { useEduCore } from '../../context/EduCoreContext';
+import { apiFetch, ApiError } from '../../lib/apiFetch';
 import type {
   RiskAlertRecord,
   RiskAlertStatus,
@@ -115,12 +116,141 @@ function formatIndicators(indicators: Record<string, unknown> | undefined): stri
     .join(' · ');
 }
 
+const DEMO_RISK_ALERTS_RESPONSE: RiskAlertsResponse = {
+  items: [
+    {
+      id: 'demo-risk-1',
+      student_id: 'demo-s1',
+      student_name: 'Ahmad Fauzi',
+      student_nisn: '0081234501',
+      class_name: 'XI IPA 1',
+      risk_type: 'attendance',
+      severity: 'high',
+      reason: 'Alpha 3x dalam 7 hari terakhir',
+      indicators: { alpha_7d: 3, kehadiran_pct: '72%' },
+      status: 'open',
+      assigned_to: null,
+      resolved_by: null,
+      resolved_at: null,
+      resolution_notes: null,
+      guidance_message: 'Perlu pemanggilan wali murid & konseling kehadiran.',
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'demo-risk-2',
+      student_id: 'demo-s2',
+      student_name: 'Siti Nurhaliza',
+      student_nisn: '0081234502',
+      class_name: 'XI IPS 2',
+      risk_type: 'academic',
+      severity: 'medium',
+      reason: 'Rata-rata nilai turun 15% bulan ini',
+      indicators: { penurunan_nilai: '-15%', mapel_kritis: 'Matematika' },
+      status: 'open',
+      assigned_to: null,
+      resolved_by: null,
+      resolved_at: null,
+      resolution_notes: null,
+      guidance_message: 'Jadwalkan bimbingan belajar tambahan bersama guru mapel.',
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'demo-risk-3',
+      student_id: 'demo-s3',
+      student_name: 'Budi Santoso',
+      student_nisn: '0081234503',
+      class_name: 'X IPA 1',
+      risk_type: 'financial',
+      severity: 'medium',
+      reason: 'Tunggakan SPP 2 bulan',
+      indicators: { tunggakan_bulan: 2 },
+      status: 'open',
+      assigned_to: null,
+      resolved_by: null,
+      resolved_at: null,
+      resolution_notes: null,
+      guidance_message: 'Koordinasikan skema cicilan SPP dengan wali murid.',
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'demo-risk-4',
+      student_id: 'demo-s4',
+      student_name: 'Dewi Lestari',
+      student_nisn: '0081234504',
+      class_name: 'XII IPA 1',
+      risk_type: 'discipline',
+      severity: 'low',
+      reason: 'Poin pelanggaran mencapai 25',
+      indicators: { poin_pelanggaran: 25 },
+      status: 'acknowledged',
+      assigned_to: null,
+      resolved_by: null,
+      resolved_at: null,
+      resolution_notes: null,
+      guidance_message: 'Sudah dalam pemantauan wali kelas.',
+      created_at: new Date().toISOString(),
+    },
+  ],
+  summary: {
+    totalActive: 4,
+    openCount: 3,
+    highOpenCount: 1,
+    acknowledgedCount: 1,
+    resolvedCount: 0,
+    byType: {
+      attendance: 1,
+      academic: 1,
+      financial: 1,
+      wellbeing: 0,
+      discipline: 1,
+    },
+  },
+  top10Students: [
+    {
+      student_id: 'demo-s1',
+      student_name: 'Ahmad Fauzi',
+      class_name: 'XI IPA 1',
+      risk_score: 85,
+      high_count: 1,
+      active_alerts: 1,
+      risk_types: ['attendance'],
+    },
+    {
+      student_id: 'demo-s2',
+      student_name: 'Siti Nurhaliza',
+      class_name: 'XI IPS 2',
+      risk_score: 65,
+      high_count: 0,
+      active_alerts: 1,
+      risk_types: ['academic'],
+    },
+    {
+      student_id: 'demo-s3',
+      student_name: 'Budi Santoso',
+      class_name: 'X IPA 1',
+      risk_score: 60,
+      high_count: 0,
+      active_alerts: 1,
+      risk_types: ['financial'],
+    },
+  ],
+  trend30d: [
+    { date: 'H-6', total: 2, high: 0 },
+    { date: 'H-4', total: 3, high: 1 },
+    { date: 'H-2', total: 3, high: 1 },
+    { date: 'Hari ini', total: 4, high: 1 },
+  ],
+  staffAssignees: [],
+  canReview: true,
+  isSanitizedView: false,
+};
+
 function useRiskAlertsData(filters: {
   severity: string;
   riskType: string;
   status: string;
 }) {
-  const { getAuthHeaders, notify } = useEduCore();
+  const { getAuthHeaders } = useEduCore();
   const [data, setData] = useState<RiskAlertsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -134,22 +264,24 @@ function useRiskAlertsData(filters: {
       if (filters.riskType && filters.riskType !== 'all') params.set('risk_type', filters.riskType);
       if (filters.status && filters.status !== 'all') params.set('status', filters.status);
 
-      const resp = await fetch(`/api/risk-alerts?${params.toString()}`, {
-        headers: getAuthHeaders(),
-      });
-      const json = await resp.json();
-      if (!resp.ok) {
-        throw new Error(json.error || 'Gagal memuat daftar peringatan risiko.');
-      }
-      setData(json.data as RiskAlertsResponse);
+      const json = await apiFetch<{ data: RiskAlertsResponse }>(
+        `/api/risk-alerts?${params.toString()}`,
+        {
+          headers: getAuthHeaders(),
+          demoFallback: () => ({ data: DEMO_RISK_ALERTS_RESPONSE }),
+        }
+      );
+      setData(json.data);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal memuat data risiko.';
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : 'Gagal memuat data risiko.';
       setError(msg);
-      notify(msg, 'error');
     } finally {
       setLoading(false);
     }
-  }, [filters.severity, filters.riskType, filters.status, getAuthHeaders, notify]);
+  }, [filters.severity, filters.riskType, filters.status, getAuthHeaders]);
 
   useEffect(() => {
     void load();

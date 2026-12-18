@@ -259,7 +259,10 @@ export function DashboardLayout({ title, subtitle, children, actions }: Dashboar
                   <GraduationCap className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <span className="block font-display font-semibold tracking-tight text-sm text-neutral-900 dark:text-neutral-50 truncate">
+                  <span
+                    className="block font-display font-semibold tracking-tight text-sm text-neutral-900 dark:text-neutral-50 truncate"
+                    title={schoolSettings.school_name || 'NexusCampus SIM'}
+                  >
                     {schoolSettings.school_name || 'NexusCampus SIM'}
                   </span>
                   <span className="block text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
@@ -291,7 +294,7 @@ export function DashboardLayout({ title, subtitle, children, actions }: Dashboar
             <div className="p-3.5 border-t border-border-subtle space-y-2.5">
               <ConnectionStatusBadge />
               <div className="text-xs">
-                <p className="font-semibold text-neutral-800 dark:text-neutral-100 truncate">
+                <p className="font-semibold text-neutral-800 dark:text-neutral-100 truncate" title={session.full_name}>
                   {session.full_name}
                 </p>
                 <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
@@ -392,7 +395,7 @@ export function DashboardLayout({ title, subtitle, children, actions }: Dashboar
                   <span className="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-2 py-1 hover:bg-surface-subtle transition-colors">
                     <Avatar name={session.full_name} size="sm" />
                     <span className="hidden lg:block text-left max-w-[130px]">
-                      <span className="block text-xs font-semibold text-neutral-800 dark:text-neutral-100 truncate">
+                      <span className="block text-xs font-semibold text-neutral-800 dark:text-neutral-100 truncate" title={session.full_name}>
                         {session.full_name}
                       </span>
                     </span>

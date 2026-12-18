@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
+import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
 import { Button, Card, CardBody, CardHeader, Input, Select, Modal, ConfirmDialog, Badge, Tabs, SearchInput, PageHeader, PageBody } from '../../components/ui';
 import { EmptyState } from '../../components/UiStates';
 import { Library, Plus, UserCheck, RotateCcw } from 'lucide-react';
@@ -137,6 +138,7 @@ export function PerpustakaanPage() {
       <PageHeader
         title="Perpustakaan Digital"
         description="Katalog buku perpustakaan sekolah, peminjaman fisik, dan perhitungan denda otomatis."
+        backTo={useRoleDashboardPath()}
         actions={
           isAdmin ? (
             <div className="flex gap-2">

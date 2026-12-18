@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
+import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
 import { Button, Card, CardBody, CardHeader, Input, Select, Modal, Badge, PageHeader, PageBody } from '../../components/ui';
 import { EmptyState } from '../../components/UiStates';
 import { Flag, Plus, Printer } from 'lucide-react';
@@ -55,6 +56,7 @@ export function DisiplinPage() {
       <PageHeader
         title="Disiplin & Prestasi Siswa"
         description="Pencatatan pelanggaran, prestasi, poin penalti, serta tingkat pembinaan BK."
+        backTo={useRoleDashboardPath()}
         actions={
           canManage ? (
             <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => setModalOpen(true)}>

@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Inbox,
 } from 'lucide-react';
+import { BackButton } from './BackButton';
 import { Button } from './Button';
 
 export interface TableColumn<T> {
@@ -340,24 +341,31 @@ export function PageHeader({
   title,
   description,
   actions,
+  backTo,
+  backLabel,
 }: {
   title: string;
   description?: string;
   actions?: React.ReactNode;
+  backTo?: string;
+  backLabel?: string;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0">
-        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-50 text-balance">
-          {title}
-        </h2>
-        {description && (
-          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400 max-w-2xl">
-            {description}
-          </p>
-        )}
+    <div className="mb-6 space-y-1">
+      {backTo && <BackButton to={backTo} label={backLabel} />}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-50 text-balance">
+            {title}
+          </h2>
+          {description && (
+            <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400 max-w-2xl">
+              {description}
+            </p>
+          )}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>
   );
 }

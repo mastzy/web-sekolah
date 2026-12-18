@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
+import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
 import { Button, Card, CardBody, CardHeader, Input, Select, Modal, ConfirmDialog, Badge, PageHeader, PageBody } from '../../components/ui';
 import { Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatDateWIB, getErrorMessage, getTodayWIBIso } from '../../lib/datetime';
@@ -88,6 +89,7 @@ export function KalenderPage() {
       <PageHeader
         title="Kalender Akademik Sekolah"
         description="Jadwal kegiatan sekolah, ujian semester, hari libur nasional, dan agenda penting."
+        backTo={useRoleDashboardPath()}
         actions={
           isAdmin ? (
             <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => { setEditEvent(null); setTitle(''); setDescription(''); setStartDate(getTodayWIBIso()); setEndDate(getTodayWIBIso()); setModalOpen(true); }}>

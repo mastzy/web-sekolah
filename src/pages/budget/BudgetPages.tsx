@@ -31,6 +31,7 @@ import {
   Textarea,
 } from '../../components/ui';
 import { useEduCore } from '../../context/EduCoreContext';
+import { apiFetch, ApiError } from '../../lib/apiFetch';
 import type {
   BudgetCategoryRecord,
   BudgetRecord,
@@ -172,8 +173,80 @@ function BudgetReceiptButton({
   );
 }
 
+const DEMO_BUDGET_OVERVIEW: BudgetOverviewData = {
+  fiscalYear: '2026/2027',
+  availableFiscalYears: ['2026/2027', '2025/2026'],
+  categories: [
+    { id: 'cat-1', name: 'Operasional Sekolah', parent_id: null, is_active: true, created_at: '2026-07-01T00:00:00.000Z' },
+    { id: 'cat-2', name: 'Ekstrakurikuler', parent_id: null, is_active: true, created_at: '2026-07-01T00:00:00.000Z' },
+    { id: 'cat-3', name: 'Perpustakaan & Literasi', parent_id: null, is_active: true, created_at: '2026-07-01T00:00:00.000Z' },
+    { id: 'cat-4', name: 'Laboratorium & TIK', parent_id: null, is_active: true, created_at: '2026-07-01T00:00:00.000Z' },
+  ],
+  budgets: [
+    { id: 'b-1', category_id: 'cat-1', category_name: 'Operasional Sekolah', fiscal_year: '2026/2027', period_month: null, planned_amount: 50000000, notes: 'Anggaran rutin tahun ajaran', created_by: 'demo-admin', created_at: '2026-07-01T00:00:00.000Z' },
+    { id: 'b-2', category_id: 'cat-2', category_name: 'Ekstrakurikuler', fiscal_year: '2026/2027', period_month: null, planned_amount: 20000000, notes: 'Pembinaan lomba & ekskul', created_by: 'demo-admin', created_at: '2026-07-01T00:00:00.000Z' },
+    { id: 'b-3', category_id: 'cat-3', category_name: 'Perpustakaan & Literasi', fiscal_year: '2026/2027', period_month: null, planned_amount: 15000000, notes: 'Pengadaan buku baru', created_by: 'demo-admin', created_at: '2026-07-01T00:00:00.000Z' },
+    { id: 'b-4', category_id: 'cat-4', category_name: 'Laboratorium & TIK', fiscal_year: '2026/2027', period_month: null, planned_amount: 30000000, notes: 'Pemeliharaan perangkat lab', created_by: 'demo-admin', created_at: '2026-07-01T00:00:00.000Z' },
+  ],
+  expenses: [
+    {
+      id: 'exp-1',
+      category_id: 'cat-1',
+      category_name: 'Operasional Sekolah',
+      fiscal_year: '2026/2027',
+      description: 'Pengadaan ATK Semester Ganjil',
+      amount: 12500000,
+      expense_date: '2026-08-10',
+      vendor: 'CV Pustaka Mandiri',
+      receipt_key: null,
+      status: 'paid',
+      created_by: 'demo-admin',
+      created_by_name: 'Admin Keuangan',
+      approved_by: 'demo-kepsek',
+      approved_by_name: 'Kepala Sekolah',
+      approved_at: '2026-08-11T08:00:00.000Z',
+      rejection_reason: null,
+      created_at: '2026-08-10T08:00:00.000Z',
+    },
+    {
+      id: 'exp-2',
+      category_id: 'cat-4',
+      category_name: 'Laboratorium & TIK',
+      fiscal_year: '2026/2027',
+      description: 'Perawatan Jaringan & Server CBT',
+      amount: 18000000,
+      expense_date: '2026-09-05',
+      vendor: 'PT Mitra EduTech',
+      receipt_key: null,
+      status: 'pending',
+      created_by: 'demo-admin',
+      created_by_name: 'Admin Sarpras',
+      approved_by: null,
+      approved_by_name: null,
+      approved_at: null,
+      rejection_reason: null,
+      created_at: '2026-09-05T08:00:00.000Z',
+    },
+  ],
+  summary: {
+    totalPlanned: 115000000,
+    totalRealized: 30500000,
+    totalPaid: 12500000,
+    totalPending: 18000000,
+    remainingBudget: 84500000,
+    pendingCount: 1,
+  },
+  categoryBreakdown: [
+    { category_id: 'cat-1', category_name: 'Operasional Sekolah', parent_id: null, planned: 50000000, realized: 12500000, pending: 0, remaining: 37500000 },
+    { category_id: 'cat-2', category_name: 'Ekstrakurikuler', parent_id: null, planned: 20000000, realized: 0, pending: 0, remaining: 20000000 },
+    { category_id: 'cat-3', category_name: 'Perpustakaan & Literasi', parent_id: null, planned: 15000000, realized: 0, pending: 0, remaining: 15000000 },
+    { category_id: 'cat-4', category_name: 'Laboratorium & TIK', parent_id: null, planned: 30000000, realized: 18000000, pending: 18000000, remaining: 12000000 },
+  ],
+  procurementCandidates: [],
+};
+
 function useBudgetOverview() {
-  const { getAuthHeaders, notify } = useEduCore();
+  const { getAuthHeaders } = useEduCore();
   const [fiscalYear, setFiscalYear] = useState('2026/2027');
   const [categoryId, setCategoryId] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -190,22 +263,24 @@ function useBudgetOverview() {
         category_id: categoryId,
         status: statusFilter,
       });
-      const resp = await fetch(`/api/budget/overview?${params.toString()}`, {
-        headers: getAuthHeaders(),
-      });
-      const json = await resp.json();
-      if (!resp.ok) {
-        throw new Error(json.error || 'Gagal memuat data anggaran.');
-      }
-      setData(json.data as BudgetOverviewData);
+      const json = await apiFetch<{ data: BudgetOverviewData }>(
+        `/api/budget/overview?${params.toString()}`,
+        {
+          headers: getAuthHeaders(),
+          demoFallback: () => ({ data: DEMO_BUDGET_OVERVIEW }),
+        }
+      );
+      setData(json.data);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal memuat data anggaran.';
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : 'Gagal memuat data anggaran.';
       setError(msg);
-      notify(msg, 'error');
     } finally {
       setLoading(false);
     }
-  }, [fiscalYear, categoryId, statusFilter, getAuthHeaders, notify]);
+  }, [fiscalYear, categoryId, statusFilter, getAuthHeaders]);
 
   useEffect(() => {
     void load();

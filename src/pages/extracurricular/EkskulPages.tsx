@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useEduCore } from '../../context/EduCoreContext';
+import { useRoleDashboardPath } from '../../hooks/useRoleDashboardPath';
 import { Button, Card, CardBody, CardHeader, Input, Select, Modal, ConfirmDialog, Badge, Tabs, PageHeader, PageBody } from '../../components/ui';
 import { EmptyState } from '../../components/UiStates';
 import { Trophy, Plus, UserCheck, Calendar, Clock } from 'lucide-react';
@@ -143,6 +144,7 @@ export function EkskulPage() {
       <PageHeader
         title="Ekstrakurikuler Sekolah"
         description="Kegiatan pembinaan bakat, pendaftaran siswa, dan presensi kehadiran pembina."
+        backTo={useRoleDashboardPath()}
         actions={
           isAdmin ? (
             <Button size="sm" iconLeft={<Plus className="h-4 w-4" />} onClick={() => { setEditEkskul(null); setName(''); setDescription(''); setScheduleDay(1); setScheduleTime('15:00'); setCoachId(''); setCapacity(30); setModalOpen(true); }}>
