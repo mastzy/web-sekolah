@@ -1,32 +1,36 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Profile } from '../../types/educore';
+import { resolveSupabaseUrl, sanitizeEnvValue } from './url';
 
 function isValidSupabaseUrl(value: string): boolean {
-  if (!value || /^MY_/i.test(value) || value.includes('placeholder')) return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
+  return resolveSupabaseUrl([{ name: 'url', raw: value }]).url !== null;
 }
 
 function isRealKey(value: string): boolean {
   return Boolean(value && !/^MY_/i.test(value) && !value.includes('placeholder'));
 }
 
+function firstValidKey(names: readonly string[]): string {
+  for (const name of names) {
+    const value = sanitizeEnvValue(process.env[name]);
+    if (isRealKey(value)) return value;
+  }
+  return '';
+}
+
 export function getSupabaseEnv() {
-  const url = (
-    process.env.VITE_SUPABASE_URL ||
-    process.env.SUPABASE_URL ||
-    ''
-  ).trim();
-  const anonKey = (
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    ''
-  ).trim();
-  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const url =
+    resolveSupabaseUrl(
+      ['SUPABASE_URL', 'VITE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL'].map(
+        (name) => ({ name, raw: process.env[name] })
+      )
+    ).url ?? '';
+  const anonKey = firstValidKey([
+    'SUPABASE_ANON_KEY',
+    'VITE_SUPABASE_ANON_KEY',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  ]);
+  const serviceRoleKey = firstValidKey(['SUPABASE_SERVICE_ROLE_KEY']);
   return { url, anonKey, serviceRoleKey };
 }
 

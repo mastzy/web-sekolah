@@ -1,3 +1,10 @@
+import {
+  resolveSupabaseUrl,
+  sanitizeEnvValue,
+  validateSupabaseUrl,
+  type SupabaseUrlResolution,
+} from './supabase/url';
+
 export type BuildEnvironment = 'development' | 'preview' | 'production';
 
 const rawShowStatusBadge = (import.meta.env.VITE_SHOW_STATUS_BADGE ?? '').trim().toLowerCase();
@@ -15,9 +22,21 @@ export function getBuildEnvironment(): BuildEnvironment {
   return import.meta.env.MODE === 'development' ? 'development' : 'production';
 }
 
+const supabaseUrlResolution: SupabaseUrlResolution = resolveSupabaseUrl([
+  { name: 'SUPABASE_URL', raw: import.meta.env.SUPABASE_URL },
+  { name: 'VITE_SUPABASE_URL', raw: import.meta.env.VITE_SUPABASE_URL },
+  {
+    name: 'NEXT_PUBLIC_SUPABASE_URL',
+    raw: import.meta.env.NEXT_PUBLIC_SUPABASE_URL,
+  },
+]);
+
+const supabaseUrl = supabaseUrlResolution.url ?? '';
+const supabaseAnonKey = sanitizeEnvValue(import.meta.env.VITE_SUPABASE_ANON_KEY);
+
 export const env = {
-  supabaseUrl: (import.meta.env.VITE_SUPABASE_URL ?? '').trim(),
-  supabaseAnonKey: (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim(),
+  supabaseUrl,
+  supabaseAnonKey,
   appUrl: (
     import.meta.env.VITE_APP_URL ??
     import.meta.env.VITE_PUBLIC_APP_URL ??
@@ -50,25 +69,27 @@ function isNonPlaceholder(value: string): boolean {
 }
 
 export function isSupabaseUrlValid(url: string = env.supabaseUrl): boolean {
-  return (
-    isNonPlaceholder(url) &&
-    url.startsWith('https://') &&
-    url.includes('.supabase.co')
-  );
+  return validateSupabaseUrl(url).url !== null;
 }
 
 export function isSupabaseAnonKeyValid(key: string = env.supabaseAnonKey): boolean {
-  return isNonPlaceholder(key) && key.length > 50;
+  if (!isNonPlaceholder(key)) return false;
+  if (key.startsWith('eyJ')) return key.length > 50;
+  if (key.startsWith('sb_publishable_')) return key.length > 20;
+  return false;
 }
 
 export const isSupabaseConfigured = (): boolean =>
-  isSupabaseUrlValid(env.supabaseUrl) && isSupabaseAnonKeyValid(env.supabaseAnonKey);
+  supabaseUrlResolution.url !== null && isSupabaseAnonKeyValid(env.supabaseAnonKey);
 
 export type EnvFieldStatus = 'ok' | 'empty' | 'invalid';
 
 export interface SupabaseEnvDiagnostics {
   configured: boolean;
   urlStatus: EnvFieldStatus;
+  urlSource: string | null;
+  urlReason: string | null;
+  urlCandidates: SupabaseUrlResolution['candidates'];
   anonKeyStatus: EnvFieldStatus;
   anonKeyLength: number;
   anonKeyStartsWithEyJ: boolean;
@@ -81,20 +102,26 @@ export interface SupabaseEnvDiagnostics {
 }
 
 export function getSupabaseConfigDiagnostics(): SupabaseEnvDiagnostics {
-  const urlEmpty = env.supabaseUrl.length === 0;
+  const rawUrlPresent = sanitizeEnvValue(
+    import.meta.env.VITE_SUPABASE_URL ??
+      import.meta.env.SUPABASE_URL ??
+      import.meta.env.NEXT_PUBLIC_SUPABASE_URL
+  ).length > 0;
   const keyEmpty = env.supabaseAnonKey.length === 0;
 
-  const urlStatus: EnvFieldStatus = urlEmpty
-    ? 'empty'
-    : isSupabaseUrlValid(env.supabaseUrl)
-      ? 'ok'
-      : 'invalid';
+  const urlStatus: EnvFieldStatus = supabaseUrlResolution.url
+    ? 'ok'
+    : rawUrlPresent
+      ? 'invalid'
+      : 'empty';
 
   const anonKeyStatus: EnvFieldStatus = keyEmpty
     ? 'empty'
     : isSupabaseAnonKeyValid(env.supabaseAnonKey)
       ? 'ok'
       : 'invalid';
+
+  const urlReason = supabaseUrlResolution.reason;
 
   let issueSummary = 'Semua variabel Supabase terisi dengan format valid.';
   if (urlStatus === 'empty' && anonKeyStatus === 'empty') {
@@ -104,18 +131,20 @@ export function getSupabaseConfigDiagnostics(): SupabaseEnvDiagnostics {
   } else if (anonKeyStatus === 'empty') {
     issueSummary = 'VITE_SUPABASE_ANON_KEY kosong.';
   } else if (urlStatus === 'invalid' && anonKeyStatus === 'invalid') {
-    issueSummary = 'Format VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY tidak valid.';
+    issueSummary = `Format VITE_SUPABASE_URL tidak valid (${urlReason ?? 'invalid'}) dan VITE_SUPABASE_ANON_KEY tidak valid.`;
   } else if (urlStatus === 'invalid') {
-    issueSummary =
-      'Format VITE_SUPABASE_URL tidak valid (harus diawali https:// dan mengandung .supabase.co).';
+    issueSummary = `Format URL Supabase tidak valid (${urlReason ?? 'invalid'}). Pastikan berupa URL https:// yang benar.`;
   } else if (anonKeyStatus === 'invalid') {
     issueSummary =
-      'Format VITE_SUPABASE_ANON_KEY tidak valid (panjang harus > 50 karakter dan bukan placeholder).';
+      'Format VITE_SUPABASE_ANON_KEY tidak valid (harus berupa JWT eyJ... atau publishable key dan bukan placeholder).';
   }
 
   return {
-    configured: urlStatus === 'ok' && anonKeyStatus === 'ok',
+    configured: isSupabaseConfigured(),
     urlStatus,
+    urlSource: supabaseUrlResolution.source,
+    urlReason,
+    urlCandidates: supabaseUrlResolution.candidates,
     anonKeyStatus,
     anonKeyLength: env.supabaseAnonKey.length,
     anonKeyStartsWithEyJ: env.supabaseAnonKey.startsWith('eyJ'),

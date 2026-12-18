@@ -11,6 +11,10 @@ export default defineConfig(() => {
   return {
     envPrefix: ['VITE_'],
     define: {
+      'import.meta.env.SUPABASE_URL': JSON.stringify(process.env.SUPABASE_URL || ''),
+      'import.meta.env.NEXT_PUBLIC_SUPABASE_URL': JSON.stringify(
+        process.env.NEXT_PUBLIC_SUPABASE_URL || ''
+      ),
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(
         process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || ''
       ),

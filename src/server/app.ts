@@ -16,6 +16,7 @@ import {
   getSupabaseEnvDiagnostics,
   getSupabaseServiceRoleKey,
   getSupabaseStatus,
+  getSupabaseUrl,
   getTurnstileStatus,
 } from './env';
 import {
@@ -1224,6 +1225,18 @@ export function createApiApp() {
   const app = express();
   app.set('trust proxy', true);
 
+  let supabaseConnectSrc = '';
+  const resolvedSupabaseUrl = getSupabaseUrl();
+  if (resolvedSupabaseUrl) {
+    try {
+      const parsed = new URL(resolvedSupabaseUrl);
+      const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+      supabaseConnectSrc = ` ${parsed.origin} ${wsProtocol}//${parsed.host}`;
+    } catch {
+      // Invalid resolved URL is reported by /api/health diagnostics.
+    }
+  }
+
   // Security Headers + Enforced CSP + Strict CORS Policy: localhost, *.my.id, Vercel, and APP_URL
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -1241,7 +1254,7 @@ export function createApiApp() {
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: blob: https:",
-        "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.r2.cloudflarestorage.com https://challenges.cloudflare.com",
+        `connect-src 'self' https://*.supabase.co wss://*.supabase.co${supabaseConnectSrc} https://*.r2.cloudflarestorage.com https://challenges.cloudflare.com`,
         "frame-src 'self' https://challenges.cloudflare.com",
         "frame-ancestors 'self'",
         "object-src 'none'",

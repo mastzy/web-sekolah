@@ -1,3 +1,9 @@
+import {
+  resolveSupabaseUrl,
+  sanitizeEnvValue,
+  type SupabaseUrlResolution,
+} from '../lib/supabase/url';
+
 export type EnvStatus = {
   ok: boolean;
   missing: string[];
@@ -10,45 +16,62 @@ export interface R2EnvConfig {
   bucketName: string;
 }
 
+const SUPABASE_URL_CANDIDATES = [
+  'SUPABASE_URL',
+  'VITE_SUPABASE_URL',
+  'NEXT_PUBLIC_SUPABASE_URL',
+] as const;
+
+const SUPABASE_ANON_KEY_CANDIDATES = [
+  'SUPABASE_ANON_KEY',
+  'VITE_SUPABASE_ANON_KEY',
+  'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+] as const;
+
 function readTrimmed(name: string): string | null {
-  const val = (process.env[name] || '').trim();
+  const val = sanitizeEnvValue(process.env[name]);
   if (!val || /^MY_/i.test(val) || val.includes('placeholder')) {
     return null;
   }
   return val;
 }
 
-export function getSupabaseUrl(): string | null {
-  const url =
-    readTrimmed('SUPABASE_URL') ??
-    readTrimmed('VITE_SUPABASE_URL') ??
-    readTrimmed('NEXT_PUBLIC_SUPABASE_URL');
-  if (!url) return null;
-  if (!url.startsWith('https://') || !url.includes('.supabase.co')) {
-    return null;
+function readSupabaseKey(name: string): string | null {
+  const key = sanitizeEnvValue(process.env[name]);
+  if (!key) return null;
+  if (key.startsWith('eyJ')) {
+    return key.length >= 40 ? key : null;
   }
-  return url;
+  if (key.startsWith('sb_publishable_') || key.startsWith('sb_secret_')) {
+    return key.length >= 20 ? key : null;
+  }
+  return null;
+}
+
+function firstValidKey(names: readonly string[]): string | null {
+  for (const name of names) {
+    const key = readSupabaseKey(name);
+    if (key) return key;
+  }
+  return null;
+}
+
+export function getSupabaseUrlResolution(): SupabaseUrlResolution {
+  return resolveSupabaseUrl(
+    SUPABASE_URL_CANDIDATES.map((name) => ({ name, raw: process.env[name] }))
+  );
+}
+
+export function getSupabaseUrl(): string | null {
+  return getSupabaseUrlResolution().url;
 }
 
 export function getSupabaseAnonKey(): string | null {
-  const key =
-    readTrimmed('SUPABASE_ANON_KEY') ??
-    readTrimmed('VITE_SUPABASE_ANON_KEY') ??
-    readTrimmed('NEXT_PUBLIC_SUPABASE_ANON_KEY');
-  if (!key) return null;
-  if (key.length < 40 || !key.startsWith('eyJ')) {
-    return null;
-  }
-  return key;
+  return firstValidKey(SUPABASE_ANON_KEY_CANDIDATES);
 }
 
 export function getSupabaseServiceRoleKey(): string | null {
-  const key = readTrimmed('SUPABASE_SERVICE_ROLE_KEY');
-  if (!key) return null;
-  if (key.length < 40 || !key.startsWith('eyJ')) {
-    return null;
-  }
-  return key;
+  return readSupabaseKey('SUPABASE_SERVICE_ROLE_KEY');
 }
 
 export function getGeminiApiKey(): string | null {
@@ -100,21 +123,34 @@ export function getSupabaseStatus(): EnvStatus {
 }
 
 export function getSupabaseEnvDiagnostics() {
+  const urlResolution = getSupabaseUrlResolution();
+
   return {
     url: {
-      SUPABASE_URL: Boolean(readTrimmed('SUPABASE_URL')),
-      VITE_SUPABASE_URL: Boolean(readTrimmed('VITE_SUPABASE_URL')),
-      NEXT_PUBLIC_SUPABASE_URL: Boolean(readTrimmed('NEXT_PUBLIC_SUPABASE_URL')),
-      resolved: Boolean(getSupabaseUrl()),
+      SUPABASE_URL: Boolean(sanitizeEnvValue(process.env.SUPABASE_URL)),
+      VITE_SUPABASE_URL: Boolean(sanitizeEnvValue(process.env.VITE_SUPABASE_URL)),
+      NEXT_PUBLIC_SUPABASE_URL: Boolean(
+        sanitizeEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL)
+      ),
+      resolved: Boolean(urlResolution.url),
+      source: urlResolution.source,
+      reason: urlResolution.reason,
+      candidates: urlResolution.candidates,
     },
     anonKey: {
-      SUPABASE_ANON_KEY: Boolean(readTrimmed('SUPABASE_ANON_KEY')),
-      VITE_SUPABASE_ANON_KEY: Boolean(readTrimmed('VITE_SUPABASE_ANON_KEY')),
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: Boolean(readTrimmed('NEXT_PUBLIC_SUPABASE_ANON_KEY')),
+      SUPABASE_ANON_KEY: Boolean(sanitizeEnvValue(process.env.SUPABASE_ANON_KEY)),
+      VITE_SUPABASE_ANON_KEY: Boolean(
+        sanitizeEnvValue(process.env.VITE_SUPABASE_ANON_KEY)
+      ),
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: Boolean(
+        sanitizeEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+      ),
       resolved: Boolean(getSupabaseAnonKey()),
     },
     serviceRole: {
-      SUPABASE_SERVICE_ROLE_KEY: Boolean(readTrimmed('SUPABASE_SERVICE_ROLE_KEY')),
+      SUPABASE_SERVICE_ROLE_KEY: Boolean(
+        sanitizeEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY)
+      ),
       resolved: Boolean(getSupabaseServiceRoleKey()),
     },
   };

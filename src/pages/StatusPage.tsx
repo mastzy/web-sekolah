@@ -84,8 +84,10 @@ export function StatusPage() {
       setHealth({
         loading: false,
         reachable: true,
-        supabaseConfigured: Boolean(json?.data?.supabaseConfigured),
-        geminiConfigured: Boolean(json?.data?.geminiConfigured),
+        supabaseConfigured: Boolean(
+          json?.supabaseConfigured ?? json?.data?.supabaseConfigured
+        ),
+        geminiConfigured: Boolean(json?.geminiConfigured ?? json?.data?.geminiConfigured),
       });
     } catch {
       setHealth({
@@ -103,10 +105,10 @@ export function StatusPage() {
 
   const urlDetail =
     diag.urlStatus === 'ok'
-      ? 'OK (format https://*.supabase.co valid)'
+      ? `OK${diag.urlSource ? ` (${diag.urlSource})` : ''}`
       : diag.urlStatus === 'empty'
         ? 'Kosong'
-        : 'Format tidak valid';
+        : `Format tidak valid${diag.urlReason ? ` (${diag.urlReason})` : ''}`;
 
   const keyDetail =
     diag.anonKeyStatus === 'ok'

@@ -9,37 +9,127 @@ import JSZip from "jszip";
 import { z as z3 } from "zod";
 import { nanoid } from "nanoid";
 
+// src/lib/supabase/url.ts
+var ZERO_WIDTH_RE = /[\u200B-\u200D\uFEFF]/g;
+var PROTOCOL_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
+var PLACEHOLDER_RE = /(placeholder|xxxxx\.supabase\.co|your-project|<)/i;
+function sanitizeEnvValue(raw) {
+  if (raw === null || raw === void 0) return "";
+  let value = String(raw).replace(/^\uFEFF/, "").replace(ZERO_WIDTH_RE, "").trim();
+  for (let i = 0; i < 2; i += 1) {
+    if (value.length < 2) break;
+    const first = value[0];
+    const last = value[value.length - 1];
+    const wrapped = first === '"' && last === '"' || first === "'" && last === "'" || first === "`" && last === "`";
+    if (!wrapped) break;
+    value = value.slice(1, -1).trim();
+  }
+  return value;
+}
+function sanitizeSupabaseUrl(raw) {
+  let value = sanitizeEnvValue(raw);
+  if (!value) return "";
+  value = value.replace(/\/+$/, "");
+  if (!PROTOCOL_RE.test(value)) {
+    value = `https://${value.replace(/^\/+/, "")}`;
+  }
+  return value;
+}
+function validateSupabaseUrl(raw) {
+  const value = sanitizeSupabaseUrl(raw);
+  if (!value) return { url: null, reason: "empty" };
+  if (PLACEHOLDER_RE.test(value)) return { url: null, reason: "placeholder" };
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return { url: null, reason: "invalid-format" };
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return { url: null, reason: "unsupported-protocol" };
+  }
+  if (!parsed.hostname) {
+    return { url: null, reason: "missing-host" };
+  }
+  const host = parsed.hostname.toLowerCase();
+  const isLocalHost = host === "localhost" || host === "127.0.0.1" || host === "::1";
+  if (!isLocalHost && !host.includes(".")) {
+    return { url: null, reason: "invalid-format" };
+  }
+  return { url: parsed.origin, reason: null };
+}
+function resolveSupabaseUrl(candidates) {
+  const diagnostics = [];
+  for (const candidate of candidates) {
+    const present = sanitizeEnvValue(candidate.raw).length > 0;
+    const { url, reason } = validateSupabaseUrl(candidate.raw);
+    diagnostics.push({
+      name: candidate.name,
+      present,
+      valid: Boolean(url),
+      reason: url ? null : present ? reason : "empty"
+    });
+    if (url) {
+      return { url, source: candidate.name, reason: null, candidates: diagnostics };
+    }
+  }
+  return {
+    url: null,
+    source: null,
+    reason: diagnostics.some((d) => d.present) ? "no-valid-candidate" : "empty",
+    candidates: diagnostics
+  };
+}
+
 // src/server/env.ts
+var SUPABASE_URL_CANDIDATES = [
+  "SUPABASE_URL",
+  "VITE_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_URL"
+];
+var SUPABASE_ANON_KEY_CANDIDATES = [
+  "SUPABASE_ANON_KEY",
+  "VITE_SUPABASE_ANON_KEY",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY"
+];
 function readTrimmed(name) {
-  const val = (process.env[name] || "").trim();
+  const val = sanitizeEnvValue(process.env[name]);
   if (!val || /^MY_/i.test(val) || val.includes("placeholder")) {
     return null;
   }
   return val;
 }
-function getSupabaseUrl() {
-  const url = readTrimmed("SUPABASE_URL") ?? readTrimmed("VITE_SUPABASE_URL") ?? readTrimmed("NEXT_PUBLIC_SUPABASE_URL");
-  if (!url) return null;
-  if (!url.startsWith("https://") || !url.includes(".supabase.co")) {
-    return null;
+function readSupabaseKey(name) {
+  const key = sanitizeEnvValue(process.env[name]);
+  if (!key) return null;
+  if (key.startsWith("eyJ")) {
+    return key.length >= 40 ? key : null;
   }
-  return url;
+  if (key.startsWith("sb_publishable_") || key.startsWith("sb_secret_")) {
+    return key.length >= 20 ? key : null;
+  }
+  return null;
+}
+function firstValidKey(names) {
+  for (const name of names) {
+    const key = readSupabaseKey(name);
+    if (key) return key;
+  }
+  return null;
+}
+function getSupabaseUrlResolution() {
+  return resolveSupabaseUrl(
+    SUPABASE_URL_CANDIDATES.map((name) => ({ name, raw: process.env[name] }))
+  );
+}
+function getSupabaseUrl() {
+  return getSupabaseUrlResolution().url;
 }
 function getSupabaseAnonKey() {
-  const key = readTrimmed("SUPABASE_ANON_KEY") ?? readTrimmed("VITE_SUPABASE_ANON_KEY") ?? readTrimmed("NEXT_PUBLIC_SUPABASE_ANON_KEY");
-  if (!key) return null;
-  if (key.length < 40 || !key.startsWith("eyJ")) {
-    return null;
-  }
-  return key;
+  return firstValidKey(SUPABASE_ANON_KEY_CANDIDATES);
 }
 function getSupabaseServiceRoleKey() {
-  const key = readTrimmed("SUPABASE_SERVICE_ROLE_KEY");
-  if (!key) return null;
-  if (key.length < 40 || !key.startsWith("eyJ")) {
-    return null;
-  }
-  return key;
+  return readSupabaseKey("SUPABASE_SERVICE_ROLE_KEY");
 }
 function getGeminiApiKey() {
   const key = readTrimmed("GEMINI_API_KEY");
@@ -70,21 +160,33 @@ function getSupabaseStatus() {
   return { ok: missing.length === 0, missing };
 }
 function getSupabaseEnvDiagnostics() {
+  const urlResolution = getSupabaseUrlResolution();
   return {
     url: {
-      SUPABASE_URL: Boolean(readTrimmed("SUPABASE_URL")),
-      VITE_SUPABASE_URL: Boolean(readTrimmed("VITE_SUPABASE_URL")),
-      NEXT_PUBLIC_SUPABASE_URL: Boolean(readTrimmed("NEXT_PUBLIC_SUPABASE_URL")),
-      resolved: Boolean(getSupabaseUrl())
+      SUPABASE_URL: Boolean(sanitizeEnvValue(process.env.SUPABASE_URL)),
+      VITE_SUPABASE_URL: Boolean(sanitizeEnvValue(process.env.VITE_SUPABASE_URL)),
+      NEXT_PUBLIC_SUPABASE_URL: Boolean(
+        sanitizeEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL)
+      ),
+      resolved: Boolean(urlResolution.url),
+      source: urlResolution.source,
+      reason: urlResolution.reason,
+      candidates: urlResolution.candidates
     },
     anonKey: {
-      SUPABASE_ANON_KEY: Boolean(readTrimmed("SUPABASE_ANON_KEY")),
-      VITE_SUPABASE_ANON_KEY: Boolean(readTrimmed("VITE_SUPABASE_ANON_KEY")),
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: Boolean(readTrimmed("NEXT_PUBLIC_SUPABASE_ANON_KEY")),
+      SUPABASE_ANON_KEY: Boolean(sanitizeEnvValue(process.env.SUPABASE_ANON_KEY)),
+      VITE_SUPABASE_ANON_KEY: Boolean(
+        sanitizeEnvValue(process.env.VITE_SUPABASE_ANON_KEY)
+      ),
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: Boolean(
+        sanitizeEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+      ),
       resolved: Boolean(getSupabaseAnonKey())
     },
     serviceRole: {
-      SUPABASE_SERVICE_ROLE_KEY: Boolean(readTrimmed("SUPABASE_SERVICE_ROLE_KEY")),
+      SUPABASE_SERVICE_ROLE_KEY: Boolean(
+        sanitizeEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY)
+      ),
       resolved: Boolean(getSupabaseServiceRoleKey())
     }
   };
@@ -125,21 +227,30 @@ function logEnvReportOnce() {
 // src/lib/supabase/server.ts
 import { createClient } from "@supabase/supabase-js";
 function isValidSupabaseUrl(value) {
-  if (!value || /^MY_/i.test(value) || value.includes("placeholder")) return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
+  return resolveSupabaseUrl([{ name: "url", raw: value }]).url !== null;
 }
 function isRealKey(value) {
   return Boolean(value && !/^MY_/i.test(value) && !value.includes("placeholder"));
 }
+function firstValidKey2(names) {
+  for (const name of names) {
+    const value = sanitizeEnvValue(process.env[name]);
+    if (isRealKey(value)) return value;
+  }
+  return "";
+}
 function getSupabaseEnv() {
-  const url = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "").trim();
-  const anonKey = (process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "").trim();
-  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  const url = resolveSupabaseUrl(
+    ["SUPABASE_URL", "VITE_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"].map(
+      (name) => ({ name, raw: process.env[name] })
+    )
+  ).url ?? "";
+  const anonKey = firstValidKey2([
+    "SUPABASE_ANON_KEY",
+    "VITE_SUPABASE_ANON_KEY",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY"
+  ]);
+  const serviceRoleKey = firstValidKey2(["SUPABASE_SERVICE_ROLE_KEY"]);
   return { url, anonKey, serviceRoleKey };
 }
 function isServerSupabaseConfigured() {
@@ -3950,6 +4061,16 @@ var AnnouncementUpsertSchema = z3.object({
 function createApiApp() {
   const app2 = express();
   app2.set("trust proxy", true);
+  let supabaseConnectSrc = "";
+  const resolvedSupabaseUrl = getSupabaseUrl();
+  if (resolvedSupabaseUrl) {
+    try {
+      const parsed = new URL(resolvedSupabaseUrl);
+      const wsProtocol = parsed.protocol === "https:" ? "wss:" : "ws:";
+      supabaseConnectSrc = ` ${parsed.origin} ${wsProtocol}//${parsed.host}`;
+    } catch {
+    }
+  }
   app2.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
@@ -3966,7 +4087,7 @@ function createApiApp() {
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: blob: https:",
-        "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.r2.cloudflarestorage.com https://challenges.cloudflare.com",
+        `connect-src 'self' https://*.supabase.co wss://*.supabase.co${supabaseConnectSrc} https://*.r2.cloudflarestorage.com https://challenges.cloudflare.com`,
         "frame-src 'self' https://challenges.cloudflare.com",
         "frame-ancestors 'self'",
         "object-src 'none'",
