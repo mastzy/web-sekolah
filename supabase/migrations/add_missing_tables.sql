@@ -199,6 +199,117 @@ grant execute on function public.get_wellbeing_aggregates(int, uuid) to authenti
 grant execute on function public.get_wellbeing_aggregates(int, uuid) to service_role;
 
 -- ----------------------------------------------------------------------------
+-- TBL: school_letters
+-- Catatan: Arsip & cetak surat otomatis untuk super_admin / TU.
+-- ----------------------------------------------------------------------------
+create table if not exists public.school_letters (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  type text not null check (type in ('surat_keterangan_siswa_aktif', 'surat_tugas_guru', 'surat_panggilan_ortu', 'lainnya')),
+  recipient_type text not null check (recipient_type in ('siswa', 'guru')),
+  recipient_id uuid not null,
+  issued_to uuid references public.profiles(id), -- kepala sekolah yang mengetahui
+  issue_date date not null default current_date,
+  verification_code text not null unique,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_letter_recipient
+  on public.school_letters(recipient_type, recipient_id);
+
+create index if not exists idx_letter_code
+  on public.school_letters(verification_code);
+
+alter table public.school_letters enable row level security;
+
+-- Policy: super_admin full access
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'school_letters'
+      and policyname = 'school_letter_super_admin_all'
+  ) then
+    create policy school_letter_super_admin_all on public.school_letters for all
+      using (exists (
+        select 1 from public.profiles p
+        where p.id = auth.uid() and p.role = 'super_admin'
+      ));
+  end if;
+end $$;
+
+-- Policy: kepala_sekolah dapat baca & review
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'school_letters'
+      and policyname = 'school_letter_kepsek_read'
+  ) then
+    create policy school_letter_kepsek_read on public.school_letters for select
+      using (exists (
+        select 1 from public.profiles p
+        where p.id = auth.uid() and p.role = 'kepala_sekolah'
+      ));
+  end if;
+end $$;
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- TBL: guardian_students
+-- Catatan: Daftar anak yang diawasi oleh wali murid (fallback ke relasi profiles.students).
+-- Digunakan oleh Switcher Multi-Anak di dashboard wali_murid.
+-- ----------------------------------------------------------------------------
+create table if not exists public.guardian_students (
+  id uuid primary key default gen_random_uuid(),
+  guardian_profile_id uuid not null references public.profiles(id) on delete cascade,
+  student_id uuid not null references public.students(id) on delete cascade,
+  relationship text not null default 'orang_taya' check (relationship in ('ayah', 'ibu', 'wali', 'bendahara')),
+  is_primary boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (guardian_profile_id, student_id)
+);
+
+create index if not exists idx_guardian_student
+  on public.guardian_students(guardian_profile_id);
+
+create index if not exists idx_guardian_stu_student
+  on public.guardian_students(student_id);
+
+alter table public.guardian_students enable row level security;
+
+-- Policy: wali murid dapat melihat anaknya
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'guardian_students'
+      and policyname = 'guardian_student_wali_read'
+  ) then
+    create policy guardian_student_wali_read on public.guardian_students for select
+      using (guardian_profile_id = auth.uid());
+  end if;
+end $$;
+
+-- Policy: super_admin & kepala_sekolah dapat melihat semua
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'guardian_students'
+      and policyname = 'guardian_student_admin_read'
+  ) then
+    create policy guardian_student_admin_read on public.guardian_students for select
+      using (
+        exists (
+          select 1 from public.profiles p
+          where p.id = auth.uid() and p.role in ('super_admin', 'kepala_sekolah')
+        )
+      );
+  end if;
+end $$;
+
+-- ----------------------------------------------------------------------------
 -- TBL: leave_requests
 -- Catatan: Tabel pengajuan izin/sakit untuk siswa dan wali murid.
 -- ----------------------------------------------------------------------------
