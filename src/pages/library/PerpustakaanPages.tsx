@@ -166,7 +166,7 @@ export function PerpustakaanPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-card p-4 rounded-xl border border-border-subtle shadow-soft">
             <SearchInput value={search} onChange={setSearch} placeholder="Cari judul, penulis, atau ISBN..." className="w-full sm:w-72" />
             <div className="flex items-center gap-2">
-              <span className="text-xs text-neutral-500">Kategori:</span>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">Kategori:</span>
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
@@ -203,7 +203,7 @@ export function PerpustakaanPage() {
                       <h4 className="font-semibold text-sm text-neutral-900 dark:text-neutral-100 line-clamp-2">{book.title}</h4>
                       <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">{book.author || 'Penulis Tidak Diketahui'}</p>
                     </div>
-                    <div className="flex items-center justify-between pt-2 border-t border-border-subtle text-[11px] text-neutral-500">
+                    <div className="flex items-center justify-between pt-2 border-t border-border-subtle text-[11px] text-neutral-500 dark:text-neutral-400">
                       <span className="bg-surface-muted px-2 py-0.5 rounded font-medium">{book.category || 'Umum'}</span>
                       <span className="font-mono">Total: {book.total_copies}</span>
                     </div>
@@ -213,7 +213,7 @@ export function PerpustakaanPage() {
                       <Button size="sm" variant="ghost" onClick={() => { setEditBook(book); setBookTitle(book.title); setBookAuthor(book.author || ''); setBookIsbn(book.isbn || ''); setBookCategory(book.category || 'Umum'); setBookCopies(book.total_copies); setBookModal(true); }}>
                         Edit
                       </Button>
-                      <Button size="sm" variant="ghost" className="text-danger-600" onClick={() => setDeleteTarget(book)}>
+                      <Button size="sm" variant="ghost" className="text-danger-600 dark:text-danger-400" onClick={() => setDeleteTarget(book)}>
                         Hapus
                       </Button>
                     </div>
@@ -238,7 +238,7 @@ export function PerpustakaanPage() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500">
+                  <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500 dark:text-neutral-400">
                     <tr>
                       <th className="px-4 py-3">Buku</th>
                       <th className="px-4 py-3">Peminjam (Siswa)</th>
@@ -261,8 +261,8 @@ export function PerpustakaanPage() {
                         <tr key={loan.id} className="hover:bg-surface-muted/40">
                           <td className="px-4 py-3 font-medium text-neutral-900 dark:text-neutral-100">{book?.title || 'Buku #'}</td>
                           <td className="px-4 py-3 text-neutral-700 dark:text-neutral-300">{prof ? `${prof.full_name} (${prof.nisn})` : 'Siswa #'}</td>
-                          <td className="px-4 py-3 font-mono text-neutral-600">{formatDateWIB(loan.borrowed_at)}</td>
-                          <td className="px-4 py-3 font-mono text-neutral-600">{formatDateWIB(loan.due_at)}</td>
+                          <td className="px-4 py-3 font-mono text-neutral-600 dark:text-neutral-300">{formatDateWIB(loan.borrowed_at)}</td>
+                          <td className="px-4 py-3 font-mono text-neutral-600 dark:text-neutral-300">{formatDateWIB(loan.due_at)}</td>
                           <td className="px-4 py-3">
                             {loan.returned_at ? (
                               <Badge variant="success">Dikembalikan ({formatDateWIB(loan.returned_at)})</Badge>

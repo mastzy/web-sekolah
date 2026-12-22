@@ -245,7 +245,7 @@ export function AdminBackupPage() {
           <Card>
             <CardBody className="space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-neutral-500">Tujuan Penyimpanan</span>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">Tujuan Penyimpanan</span>
                 <Badge variant={r2Configured ? 'success' : 'warning'}>
                   {r2Configured ? 'Cloudflare R2' : 'Local Preview Buffer'}
                 </Badge>
@@ -253,7 +253,7 @@ export function AdminBackupPage() {
               <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                 backups/YYYY-MM-DD/
               </p>
-              <p className="text-[11px] text-neutral-500">
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                 {r2Configured
                   ? 'R2 aktif: artefak CSV diunggah otomatis dan diunduh via Signed URL.'
                   : 'Mode lokal/preview: file CSV disimpan di memori server dan siap diunduh satu per satu.'}
@@ -264,16 +264,16 @@ export function AdminBackupPage() {
           <Card>
             <CardBody className="space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-neutral-500">Enkripsi AES-256-GCM</span>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">Enkripsi AES-256-GCM</span>
                 <Badge variant={encryptionEnabled ? 'success' : 'neutral'}>
                   {encryptionEnabled ? 'Aktif (ECBK1)' : 'Nonaktif (Plain CSV)'}
                 </Badge>
               </div>
               <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
-                <Lock className="h-3.5 w-3.5 text-primary-600" />
+                <Lock className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                 <span>BACKUP_ENCRYPTION_KEY</span>
               </p>
-              <p className="text-[11px] text-neutral-500">
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                 {encryptionEnabled
                   ? 'Semua berkas dienkripsi di server memakai crypto Node AES-256-GCM sebelum diunggah.'
                   : 'Setel env BACKUP_ENCRYPTION_KEY di server untuk mengaktifkan enkripsi AES-256-GCM otomatis.'}
@@ -284,14 +284,14 @@ export function AdminBackupPage() {
           <Card>
             <CardBody className="space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-neutral-500">Format &amp; Retensi</span>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">Format &amp; Retensi</span>
                 <Badge variant="primary">{schedule.retention_days} Hari</Badge>
               </div>
               <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
-                <FileArchive className="h-3.5 w-3.5 text-primary-600" />
+                <FileArchive className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                 <span>Bundle .zip + 16 CSV</span>
               </p>
-              <p className="text-[11px] text-neutral-500">
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                 Menghasilkan 1 file arsip .zip (16 CSV + manifest.json) sekaligus unduhan terpisah per tabel.
               </p>
             </CardBody>
@@ -312,7 +312,7 @@ export function AdminBackupPage() {
             />
             <CardBody className="space-y-3">
               {loading && backups.length === 0 ? (
-                <div className="py-8 text-center text-xs text-neutral-500">
+                <div className="py-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
                   Memuat daftar snapshot backup...
                 </div>
               ) : backups.length === 0 ? (
@@ -348,7 +348,7 @@ export function AdminBackupPage() {
                               {b.storage_mode === 'r2' ? 'R2' : 'Local Preview'}
                             </Badge>
                           </div>
-                          <p className="text-[11px] font-mono text-neutral-500 truncate max-w-xl">
+                          <p className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 truncate max-w-xl">
                             {b.filename}
                           </p>
                         </div>
@@ -363,7 +363,7 @@ export function AdminBackupPage() {
 
                       {isExpanded && (
                         <div className="border-t border-border-subtle bg-surface-card p-4 space-y-3">
-                          <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-neutral-500">
+                          <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-neutral-500 dark:text-neutral-400">
                             <div className="space-y-0.5 min-w-0">
                               <p className="font-mono break-all">
                                 SHA-256: <strong className="text-neutral-800 dark:text-neutral-200">{b.checksum}</strong>
@@ -392,7 +392,7 @@ export function AdminBackupPage() {
                                     <p className="text-xs font-mono font-medium text-neutral-900 dark:text-neutral-100 truncate">
                                       {t.filename}
                                     </p>
-                                    <p className="text-[11px] text-neutral-500 font-mono tabular-nums">
+                                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums">
                                       {t.row_count} baris · {formatBytes(t.size_bytes)}
                                     </p>
                                   </div>
@@ -427,7 +427,7 @@ export function AdminBackupPage() {
               <form onSubmit={handleSaveSchedule} className="space-y-4">
                 <div className="flex items-center justify-between rounded-xl border border-border-subtle bg-surface-subtle px-3 py-2.5">
                   <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-primary-600" />
+                    <Clock className="h-4 w-4 text-primary-600 dark:text-primary-400" />
                     <span className="text-xs font-medium text-neutral-800 dark:text-neutral-200">
                       Status Jadwal Otomatis
                     </span>
@@ -466,7 +466,7 @@ export function AdminBackupPage() {
 
                 <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3 text-xs space-y-1 text-neutral-600 dark:text-neutral-400">
                   <div className="flex items-center gap-1.5 font-medium text-neutral-800 dark:text-neutral-200">
-                    <ShieldCheck className="h-3.5 w-3.5 text-success-600" />
+                    <ShieldCheck className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                     <span>Backup Terakhir</span>
                   </div>
                   <p className="font-mono text-[11px]">

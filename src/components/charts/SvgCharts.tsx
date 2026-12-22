@@ -103,7 +103,7 @@ export function SvgLineChart({
 
   if (data.length === 0) {
     return (
-      <div className="h-44 flex items-center justify-center text-xs text-neutral-500">
+      <div className="h-44 flex items-center justify-center text-xs text-neutral-500 dark:text-neutral-400">
         Belum ada data grafik untuk ditampilkan.
       </div>
     );
@@ -278,7 +278,7 @@ export function SvgBarChart({
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   if (data.length === 0) {
     return (
-      <div className="h-40 flex items-center justify-center text-xs text-neutral-500">
+      <div className="h-40 flex items-center justify-center text-xs text-neutral-500 dark:text-neutral-400">
         Belum ada data grafik batang.
       </div>
     );

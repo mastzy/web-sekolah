@@ -301,7 +301,7 @@ function RoleGuard({ children }: { children: React.ReactNode }) {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500">
+      <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500 dark:text-neutral-400">
         Memuat sesi SakuSekolah...
       </div>
     );
@@ -322,7 +322,7 @@ function RootRedirect() {
   const { session, authReady } = useEduCore();
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500">
+      <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500 dark:text-neutral-400">
         Memuat SakuSekolah...
       </div>
     );
@@ -340,7 +340,7 @@ export default function App() {
             <BrowserRouter>
               <Suspense
                 fallback={
-                  <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500">
+                  <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500 dark:text-neutral-400">
                     Memuat halaman SakuSekolah...
                   </div>
                 }

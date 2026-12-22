@@ -167,7 +167,7 @@ function BudgetReceiptButton({
       {opening ? (
         <InlineSpinner className="h-3 w-3" />
       ) : (
-        <ExternalLink className="h-3 w-3 text-primary-600" />
+        <ExternalLink className="h-3 w-3 text-primary-600 dark:text-primary-400" />
       )}
       <span>{label}</span>
     </button>
@@ -885,7 +885,7 @@ export function AdminAnggaranPage() {
         {error && <ErrorBanner message={error} onRetry={reload} />}
 
         {loading && !data ? (
-          <Card className="p-8 flex items-center justify-center gap-2 text-sm text-neutral-500">
+          <Card className="p-8 flex items-center justify-center gap-2 text-sm text-neutral-500 dark:text-neutral-400">
             <InlineSpinner />
             <span>Memuat data anggaran dan realisasi...</span>
           </Card>
@@ -921,7 +921,7 @@ export function AdminAnggaranPage() {
                   <Card className="p-5 border-primary-200 dark:border-primary-800/60 bg-primary-50/40 dark:bg-primary-950/20 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <PackageCheck className="h-4 w-4 text-primary-600" />
+                        <PackageCheck className="h-4 w-4 text-primary-600 dark:text-primary-400" />
                         <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                           Pengadaan Diterima Siap Diajukan ke Anggaran
                         </h3>
@@ -996,7 +996,7 @@ export function AdminAnggaranPage() {
                               <p className="font-medium text-neutral-900 dark:text-neutral-100">
                                 {exp.description}
                               </p>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-neutral-500">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
                                 {exp.vendor && <span>Vendor: {exp.vendor}</span>}
                                 {exp.procurement_request_id && (
                                   <Badge variant="info">Dari Pengadaan</Badge>
@@ -1050,7 +1050,7 @@ export function AdminAnggaranPage() {
                                   <span>Tandai Dibayar</span>
                                 </Button>
                               ) : exp.status === 'pending' ? (
-                                <span className="text-[11px] text-neutral-500">
+                                <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                                   Menunggu Kepsek
                                 </span>
                               ) : (
@@ -1079,7 +1079,7 @@ export function AdminAnggaranPage() {
                 ) : (
                   <table className="w-full text-xs text-left">
                     <thead>
-                      <tr className="border-b border-border-subtle text-neutral-500">
+                      <tr className="border-b border-border-subtle text-neutral-500 dark:text-neutral-400">
                         <th className="py-2.5 pr-3 font-medium">Kategori</th>
                         <th className="py-2.5 px-3 font-medium">Tahun Fiskal</th>
                         <th className="py-2.5 px-3 font-medium">Periode</th>
@@ -1103,7 +1103,7 @@ export function AdminAnggaranPage() {
                           <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold">
                             {formatRupiah(b.planned_amount)}
                           </td>
-                          <td className="py-3 px-3 text-neutral-500">{b.notes || '-'}</td>
+                          <td className="py-3 px-3 text-neutral-500 dark:text-neutral-400">{b.notes || '-'}</td>
                           <td className="py-3 pl-3 text-right">
                             <button
                               type="button"
@@ -1125,7 +1125,7 @@ export function AdminAnggaranPage() {
             {activeTab === 'categories' && (
               <Card className="p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     Kelola kategori induk dan sub-kategori untuk pengelompokan laporan realisasi.
                   </p>
                   <Button size="sm" variant="secondary" onClick={() => setCatModalOpen(true)}>
@@ -1417,7 +1417,7 @@ export function AdminAnggaranPage() {
               <p className="font-semibold text-neutral-900 dark:text-neutral-100">
                 {procCandidate.item_name}
               </p>
-              <p className="text-neutral-500">
+              <p className="text-neutral-500 dark:text-neutral-400">
                 Vendor: {procCandidate.vendor || '-'} · Nominal:{' '}
                 <strong className="font-mono">{formatRupiah(procCandidate.total_amount)}</strong>
               </p>
@@ -1470,7 +1470,7 @@ export function AdminAnggaranPage() {
               <p className="font-semibold text-neutral-900 dark:text-neutral-100">
                 {payExpense.description}
               </p>
-              <p className="text-neutral-500">
+              <p className="text-neutral-500 dark:text-neutral-400">
                 Nominal:{' '}
                 <strong className="font-mono text-neutral-900 dark:text-neutral-100">
                   {formatRupiah(payExpense.amount)}
@@ -1638,7 +1638,7 @@ export function KepsekAnggaranPage() {
         {error && <ErrorBanner message={error} onRetry={reload} />}
 
         {loading && !data ? (
-          <Card className="p-8 flex items-center justify-center gap-2 text-sm text-neutral-500">
+          <Card className="p-8 flex items-center justify-center gap-2 text-sm text-neutral-500 dark:text-neutral-400">
             <InlineSpinner />
             <span>Memuat ringkasan anggaran sekolah...</span>
           </Card>
@@ -1674,7 +1674,7 @@ export function KepsekAnggaranPage() {
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant="primary">{exp.category_name}</Badge>
-                          <span className="text-[11px] font-mono text-neutral-500">
+                          <span className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                             {exp.expense_date}
                           </span>
                           {exp.procurement_request_id && (
@@ -1684,7 +1684,7 @@ export function KepsekAnggaranPage() {
                         <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                           {exp.description}
                         </p>
-                        <p className="text-xs text-neutral-500">
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400">
                           Vendor: {exp.vendor || '-'} · Diajukan oleh {exp.created_by_name}
                         </p>
                         <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -1736,7 +1736,7 @@ export function KepsekAnggaranPage() {
             {/* Riwayat Lengkap */}
             <Card className="p-5 overflow-x-auto space-y-3">
               <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-primary-600" />
+                <FileText className="h-4 w-4 text-primary-600 dark:text-primary-400" />
                 <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                   Seluruh Riwayat Pengeluaran
                 </h3>
@@ -1750,7 +1750,7 @@ export function KepsekAnggaranPage() {
               ) : (
                 <table className="w-full text-xs text-left">
                   <thead>
-                    <tr className="border-b border-border-subtle text-neutral-500">
+                    <tr className="border-b border-border-subtle text-neutral-500 dark:text-neutral-400">
                       <th className="py-2 pr-3 font-medium">Tanggal</th>
                       <th className="py-2 px-3 font-medium">Deskripsi</th>
                       <th className="py-2 px-3 font-medium">Kategori</th>
@@ -1770,7 +1770,7 @@ export function KepsekAnggaranPage() {
                             {exp.description}
                           </p>
                           {exp.rejection_reason && (
-                            <p className="text-[11px] text-danger-600">
+                            <p className="text-[11px] text-danger-600 dark:text-danger-400">
                               Catatan: {exp.rejection_reason}
                             </p>
                           )}

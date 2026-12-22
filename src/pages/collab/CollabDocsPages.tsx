@@ -864,7 +864,7 @@ export function CollabDocsPage() {
                           {doc.title}
                         </p>
                         {doc.is_readonly && (
-                          <Lock className="h-3.5 w-3.5 text-warning-600 shrink-0" />
+                          <Lock className="h-3.5 w-3.5 text-warning-600 dark:text-warning-400 shrink-0" />
                         )}
                       </div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -943,7 +943,7 @@ export function CollabDocsPage() {
                     )}
                     {(activeDocMeta.is_owner || session?.role === 'super_admin') && (
                       <Button size="sm" variant="ghost" onClick={handleDeleteDoc}>
-                        <Trash2 className="h-3.5 w-3.5 text-danger-600" />
+                        <Trash2 className="h-3.5 w-3.5 text-danger-600 dark:text-danger-400" />
                       </Button>
                     )}
                   </div>
@@ -1136,7 +1136,7 @@ export function CollabDocsPage() {
                             setShareCollaborators((prev) => prev.filter((id) => id !== u.id));
                           }
                         }}
-                        className="rounded border-border-strong text-primary-600"
+                        className="rounded border-border-strong text-primary-600 dark:text-primary-400"
                       />
                       <span className="font-medium text-neutral-900 dark:text-neutral-100">
                         {u.full_name}
@@ -1153,7 +1153,7 @@ export function CollabDocsPage() {
               type="checkbox"
               checked={shareReadonly}
               onChange={(e) => setShareReadonly(e.target.checked)}
-              className="rounded border-border-strong text-primary-600"
+              className="rounded border-border-strong text-primary-600 dark:text-primary-400"
             />
             <span>Kunci hanya-baca (kolaborator hanya dapat melihat, tidak dapat menyunting)</span>
           </label>

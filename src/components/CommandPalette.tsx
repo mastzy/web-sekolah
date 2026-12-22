@@ -308,7 +308,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
         <div className="max-h-[56vh] overflow-y-auto p-2">
           {items.length === 0 ? (
-            <div className="py-10 text-center text-xs text-neutral-500">
+            <div className="py-10 text-center text-xs text-neutral-500 dark:text-neutral-400">
               {debounced.length < 2
                 ? 'Ketik minimal 2 karakter untuk mencari di seluruh modul SakuSekolah.'
                 : `Tidak ditemukan hasil untuk "${debounced}".`}
@@ -359,7 +359,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           )}
         </div>
 
-        <div className="px-4 py-2.5 border-t border-border-subtle bg-surface-subtle flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+        <div className="px-4 py-2.5 border-t border-border-subtle bg-surface-subtle flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
           <span>Gunakan ↑ ↓ untuk navigasi, Enter buka, ESC tutup</span>
           {debounced.length >= 2 && (
             <button

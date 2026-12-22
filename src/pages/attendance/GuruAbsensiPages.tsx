@@ -44,25 +44,25 @@ export function GuruKehadiranPage() {
     >
       <div className="max-w-xl mx-auto space-y-6">
         <Card className="p-8 text-center space-y-5">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary-50 dark:bg-primary-950 text-primary-600">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary-50 dark:bg-primary-950 text-primary-600 dark:text-primary-400">
             <UserCheck className="h-8 w-8" />
           </div>
           <div>
             <h3 className="text-lg font-bold text-neutral-900 dark:text-neutral-50">Status Kehadiran Hari Ini</h3>
-            <p className="text-xs text-neutral-500 mt-1">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
               {formatDateWIB(new Date(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </p>
           </div>
 
           <div className="flex justify-center gap-4 py-3">
             <div className="p-4 rounded-xl bg-surface-muted/60 border border-border-subtle flex-1">
-              <p className="text-xs text-neutral-500 font-medium">Jam Masuk</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Jam Masuk</p>
               <p className="font-mono text-base font-bold text-neutral-900 dark:text-neutral-100 mt-1">
                 {myRecord?.check_in ? formatTimeWIB(myRecord.check_in) : '--:--'}
               </p>
             </div>
             <div className="p-4 rounded-xl bg-surface-muted/60 border border-border-subtle flex-1">
-              <p className="text-xs text-neutral-500 font-medium">Jam Pulang</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Jam Pulang</p>
               <p className="font-mono text-base font-bold text-neutral-900 dark:text-neutral-100 mt-1">
                 {myRecord?.check_out ? formatTimeWIB(myRecord.check_out) : '--:--'}
               </p>
@@ -91,7 +91,7 @@ export function GuruKehadiranPage() {
           <CardBody className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500">
+                <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500 dark:text-neutral-400">
                   <tr>
                     <th className="px-4 py-3">Tanggal</th>
                     <th className="px-4 py-3">Status</th>
@@ -168,7 +168,7 @@ export function AdminRekapGuruPage() {
           description="Pilih tanggal untuk melihat rekapitulasi kehadiran seluruh guru."
           action={
             <div className="flex items-center gap-2">
-              <span className="text-xs text-neutral-500">Tanggal:</span>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">Tanggal:</span>
               <Input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="w-40 py-1" />
             </div>
           }
@@ -176,7 +176,7 @@ export function AdminRekapGuruPage() {
         <CardBody className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500">
+              <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500 dark:text-neutral-400">
                 <tr>
                   <th className="px-4 py-3">Nama Guru & NIP</th>
                   <th className="px-4 py-3">Status Kehadiran</th>
@@ -192,7 +192,7 @@ export function AdminRekapGuruPage() {
                     <tr key={t.id} className="hover:bg-surface-muted/40">
                       <td className="px-4 py-3">
                         <div className="font-semibold text-neutral-900 dark:text-neutral-100">{t.full_name}</div>
-                        <div className="font-mono text-[11px] text-neutral-500">{t.nip || 'NIP Tidak Tercatat'}</div>
+                        <div className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400">{t.nip || 'NIP Tidak Tercatat'}</div>
                       </td>
                       <td className="px-4 py-3">
                         <Badge variant={record?.status === 'hadir' ? 'success' : record?.status === 'sakit' ? 'warning' : 'danger'}>
@@ -201,7 +201,7 @@ export function AdminRekapGuruPage() {
                       </td>
                       <td className="px-4 py-3 font-mono">{record?.check_in ? formatTimeWIB(record.check_in) : '-'}</td>
                       <td className="px-4 py-3 font-mono">{record?.check_out ? formatTimeWIB(record.check_out) : '-'}</td>
-                      <td className="px-4 py-3 text-neutral-600">{record?.note || '-'}</td>
+                      <td className="px-4 py-3 text-neutral-600 dark:text-neutral-300">{record?.note || '-'}</td>
                     </tr>
                   );
                 })}

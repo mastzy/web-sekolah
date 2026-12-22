@@ -132,25 +132,25 @@ export function LaporanTerpaduPage() {
               SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
             </p>
             <h2 className="text-xl font-bold uppercase">{schoolSettings.school_name || 'SakuSekolah'}</h2>
-            <p className="text-xs text-neutral-600">{schoolSettings.school_address} · Telp: {schoolSettings.school_phone}</p>
+            <p className="text-xs text-neutral-600 dark:text-neutral-300">{schoolSettings.school_address} · Telp: {schoolSettings.school_phone}</p>
             <h3 className="text-sm font-bold uppercase tracking-wider mt-3">LAPORAN TERPADU SEKOLAH ({reportType.toUpperCase()})</h3>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-4 rounded-xl bg-surface-muted/60 border border-border-subtle">
-              <p className="text-xs text-neutral-500 font-medium">Total Siswa Aktif</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Total Siswa Aktif</p>
               <h4 className="text-2xl font-bold font-mono mt-1">{students.length}</h4>
             </div>
             <div className="p-4 rounded-xl bg-surface-muted/60 border border-border-subtle">
-              <p className="text-xs text-neutral-500 font-medium">Pendapatan SPP Lunas</p>
-              <h4 className="text-xl font-bold font-mono text-success-600 mt-1">Rp {paidInvoices.toLocaleString('id-ID')}</h4>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Pendapatan SPP Lunas</p>
+              <h4 className="text-xl font-bold font-mono text-success-600 dark:text-success-400 mt-1">Rp {paidInvoices.toLocaleString('id-ID')}</h4>
             </div>
             <div className="p-4 rounded-xl bg-surface-muted/60 border border-border-subtle">
-              <p className="text-xs text-neutral-500 font-medium">Catatan Presensi (Filter)</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Catatan Presensi (Filter)</p>
               <h4 className="text-2xl font-bold font-mono mt-1">{filteredAttendances.length}</h4>
             </div>
             <div className="p-4 rounded-xl bg-surface-muted/60 border border-border-subtle">
-              <p className="text-xs text-neutral-500 font-medium">Tiket Layanan (Filter)</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Tiket Layanan (Filter)</p>
               <h4 className="text-2xl font-bold font-mono mt-1">{filteredTickets.length}</h4>
             </div>
           </div>
@@ -159,7 +159,7 @@ export function LaporanTerpaduPage() {
             <h4 className="font-semibold text-sm text-neutral-900 dark:text-neutral-100">Rincian Data Komprehensif</h4>
             <div className="border border-border-subtle rounded-xl overflow-hidden">
               <table className="w-full text-left text-xs">
-                <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500">
+                <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500 dark:text-neutral-400">
                   <tr>
                     <th className="px-4 py-3">Indikator / Entitas</th>
                     <th className="px-4 py-3">Jumlah / Nilai</th>
@@ -170,22 +170,22 @@ export function LaporanTerpaduPage() {
                   <tr className="hover:bg-surface-muted/40">
                     <td className="px-4 py-3 font-semibold">Total Kelas Terdaftar</td>
                     <td className="px-4 py-3 font-mono">{classes.length} Kelas</td>
-                    <td className="px-4 py-3 text-neutral-500">Tingkat X, XI, XII</td>
+                    <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">Tingkat X, XI, XII</td>
                   </tr>
                   <tr className="hover:bg-surface-muted/40">
                     <td className="px-4 py-3 font-semibold">Total Koleksi Buku Perpustakaan</td>
                     <td className="px-4 py-3 font-mono">{libraryBooks.length} Judul Buku</td>
-                    <td className="px-4 py-3 text-neutral-500">Tersedia sirkulasi digital</td>
+                    <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">Tersedia sirkulasi digital</td>
                   </tr>
                   <tr className="hover:bg-surface-muted/40">
                     <td className="px-4 py-3 font-semibold">Total Aset & Sarpras</td>
                     <td className="px-4 py-3 font-mono">{schoolAssets.length} Item Inventaris</td>
-                    <td className="px-4 py-3 text-neutral-500">Pemantauan kondisi sarana sekolah</td>
+                    <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">Pemantauan kondisi sarana sekolah</td>
                   </tr>
                   <tr className="hover:bg-surface-muted/40">
                     <td className="px-4 py-3 font-semibold">Total Tagihan SPP Periode</td>
                     <td className="px-4 py-3 font-mono">Rp {totalInvoices.toLocaleString('id-ID')}</td>
-                    <td className="px-4 py-3 text-neutral-500">Akumulasi seluruh siswa</td>
+                    <td className="px-4 py-3 text-neutral-500 dark:text-neutral-400">Akumulasi seluruh siswa</td>
                   </tr>
                 </tbody>
               </table>

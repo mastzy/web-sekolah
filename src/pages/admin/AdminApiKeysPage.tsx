@@ -298,7 +298,7 @@ export function AdminApiKeysPage() {
           />
           <CardBody className="p-0">
             {loading && keys.length === 0 ? (
-              <div className="p-8 text-center text-xs text-neutral-500">Memuat API keys...</div>
+              <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400">Memuat API keys...</div>
             ) : keys.length === 0 ? (
               <div className="p-6">
                 <EmptyState
@@ -322,7 +322,7 @@ export function AdminApiKeysPage() {
                         <p className="font-semibold text-xs text-neutral-900 dark:text-neutral-100">
                           {r.name}
                         </p>
-                        <p className="text-[11px] font-mono text-neutral-500">
+                        <p className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                           {r.key_prefix}••••••••
                         </p>
                       </div>
@@ -384,7 +384,7 @@ export function AdminApiKeysPage() {
                         size="sm"
                         variant="ghost"
                         onClick={() => setDeleteTarget(r)}
-                        iconLeft={<Trash2 className="h-3.5 w-3.5 text-danger-600" />}
+                        iconLeft={<Trash2 className="h-3.5 w-3.5 text-danger-600 dark:text-danger-400" />}
                       >
                         Cabut
                       </Button>
@@ -436,7 +436,7 @@ export function AdminApiKeysPage() {
                     key: 'time',
                     header: 'Waktu (WIB)',
                     render: (l) => (
-                      <span className="text-xs font-mono text-neutral-500">
+                      <span className="text-xs font-mono text-neutral-500 dark:text-neutral-400">
                         {formatDateTimeWIB(l.created_at)}
                       </span>
                     ),
@@ -527,7 +527,7 @@ export function AdminApiKeysPage() {
                     onChange={() => toggleScope(scope)}
                     label={scope}
                   />
-                  <span className="pl-6 text-[11px] text-neutral-500">{SCOPE_LABELS[scope]}</span>
+                  <span className="pl-6 text-[11px] text-neutral-500 dark:text-neutral-400">{SCOPE_LABELS[scope]}</span>
                 </div>
               ))}
             </div>

@@ -253,7 +253,7 @@ export function SiswaWellbeingPage() {
               <div className="flex items-center gap-2">
                 <ShieldCheck
                   className={`h-4 w-4 ${
-                    consentAccepted ? 'text-success-600' : 'text-warning-600'
+                    consentAccepted ? 'text-success-600 dark:text-success-400' : 'text-warning-600 dark:text-warning-400'
                   }`}
                 />
                 <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
@@ -519,7 +519,7 @@ export function SiswaWellbeingPage() {
                         r.is_private ? (
                           <Lock className="h-3 w-3" />
                         ) : (
-                          <Eye className="h-3 w-3 text-primary-600" />
+                          <Eye className="h-3 w-3 text-primary-600 dark:text-primary-400" />
                         )
                       }
                     >
@@ -827,7 +827,7 @@ export function BkWellbeingPage() {
                       <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                         {r.student_name}
                       </p>
-                      <p className="text-[11px] font-mono text-neutral-500">
+                      <p className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                         {r.class_name} · {formatDateWIB(r.checkin_date)}
                       </p>
                     </div>
@@ -919,25 +919,25 @@ export function KepsekWellbeingSummaryCard() {
       <CardBody>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3">
-            <p className="text-[11px] text-neutral-500">Rata-Rata Mood</p>
-            <p className="mt-1 text-lg font-bold font-mono tabular-nums text-success-600">
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Rata-Rata Mood</p>
+            <p className="mt-1 text-lg font-bold font-mono tabular-nums text-success-600 dark:text-success-400">
               {data.overall.totalCheckins ? `${data.overall.avgMood} / 5` : '-'}
             </p>
           </div>
           <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3">
-            <p className="text-[11px] text-neutral-500">Rata-Rata Stres</p>
-            <p className="mt-1 text-lg font-bold font-mono tabular-nums text-warning-600">
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Rata-Rata Stres</p>
+            <p className="mt-1 text-lg font-bold font-mono tabular-nums text-warning-600 dark:text-warning-400">
               {data.overall.totalCheckins ? `${data.overall.avgStress} / 5` : '-'}
             </p>
           </div>
           <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3">
-            <p className="text-[11px] text-neutral-500">Rata-Rata Tidur</p>
-            <p className="mt-1 text-lg font-bold font-mono tabular-nums text-primary-600">
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Rata-Rata Tidur</p>
+            <p className="mt-1 text-lg font-bold font-mono tabular-nums text-primary-600 dark:text-primary-400">
               {data.overall.totalCheckins ? `${data.overall.avgSleepHours} jam` : '-'}
             </p>
           </div>
           <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3">
-            <p className="text-[11px] text-neutral-500">Kelas Perlu Atensi BK</p>
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Kelas Perlu Atensi BK</p>
             <p className="mt-1 text-lg font-bold font-mono tabular-nums text-neutral-900 dark:text-neutral-100">
               {data.anomalyCount} kelas
             </p>

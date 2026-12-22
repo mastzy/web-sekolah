@@ -76,7 +76,7 @@ export function PrivacyPolicyPage() {
           </p>
           <div className="rounded-xl border border-border-subtle bg-surface-subtle p-4 space-y-1.5 text-xs">
             <p className="font-semibold flex items-center gap-1.5 text-neutral-900 dark:text-neutral-100">
-              <Lock className="h-3.5 w-3.5 text-primary-600" />
+              <Lock className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
               <span>Isolasi Data Sensitif (Wellbeing & Konseling Anonim)</span>
             </p>
             <p>
@@ -133,7 +133,7 @@ export function PrivacyPolicyPage() {
               PII diproses paling lambat 14 hari kerja oleh Tata Usaha & Petugas Perlindungan Data (DPO).
             </li>
           </ul>
-          <p className="text-xs text-neutral-500 pt-2 border-t border-border-subtle">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 pt-2 border-t border-border-subtle">
             Kontak Data Protection Officer (DPO):{' '}
             <span className="font-mono">dpo@sekolah.toikzakiyudin.my.id</span> ·{' '}
             <Link to="/syarat" className="text-primary-600 dark:text-primary-400 hover:underline">
@@ -178,21 +178,21 @@ export function TermsPage() {
         />
         <CardBody className="space-y-3 text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
           <div className="flex items-start gap-2.5">
-            <FileText className="h-4 w-4 text-primary-600 shrink-0 mt-1" />
+            <FileText className="h-4 w-4 text-primary-600 dark:text-primary-400 shrink-0 mt-1" />
             <p>
               Hasil generator soal CBT dan draft terjemahan multi-bahasa AI bersifat draf awal yang
               wajib ditinjau dan disetujui oleh Guru atau Admin sebelum dipublikasikan kepada siswa.
             </p>
           </div>
           <div className="flex items-start gap-2.5">
-            <ShieldCheck className="h-4 w-4 text-success-600 shrink-0 mt-1" />
+            <ShieldCheck className="h-4 w-4 text-success-600 dark:text-success-400 shrink-0 mt-1" />
             <p>
               <strong>Dokumen Kolaboratif Staf</strong> menggunakan mekanisme sinkronisasi{' '}
               <em>Last-Write-Wins (LWW)</em> dengan deteksi pembaruan bersamaan. Pengguna diimbau
               meninjau peringatan konflik sebelum menyimpan revisi dokumen penting.
             </p>
           </div>
-          <p className="text-xs text-neutral-500 pt-2 border-t border-border-subtle">
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 pt-2 border-t border-border-subtle">
             Lihat juga:{' '}
             <Link to="/privasi" className="text-primary-600 dark:text-primary-400 hover:underline">
               Kebijakan Privasi & Perlindungan Data →

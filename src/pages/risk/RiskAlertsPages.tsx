@@ -479,7 +479,7 @@ export function BkRiskAlertsPage() {
         />
 
         {loading ? (
-          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500">
+          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
             <InlineSpinner />
             <span>Memuat daftar peringatan risiko siswa...</span>
           </Card>
@@ -513,7 +513,7 @@ export function BkRiskAlertsPage() {
                           <div className="font-semibold text-neutral-900 dark:text-neutral-100">
                             {item.student_name}
                           </div>
-                          <div className="text-[11px] text-neutral-500 font-mono tabular-nums mt-0.5">
+                          <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums mt-0.5">
                             {item.class_name} · {item.student_nisn || '-'}
                           </div>
                         </td>
@@ -570,7 +570,7 @@ export function BkRiskAlertsPage() {
                                     'Peringatan ditugaskan kepada Anda.'
                                   )
                                 }
-                                className="text-[11px] font-medium text-primary-600 hover:underline disabled:opacity-50"
+                                className="text-[11px] font-medium text-primary-600 dark:text-primary-400 hover:underline disabled:opacity-50"
                               >
                                 Assign ke saya
                               </button>
@@ -580,7 +580,7 @@ export function BkRiskAlertsPage() {
                         <td className="py-3.5 px-4 space-y-1">
                           <div>{renderStatusBadge(item.status)}</div>
                           {item.resolution_notes && (
-                            <p className="text-[11px] text-neutral-500 max-w-[180px] line-clamp-2">
+                            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 max-w-[180px] line-clamp-2">
                               {item.resolution_notes}
                             </p>
                           )}
@@ -781,7 +781,7 @@ export function AdminRiskAlertsPage() {
         />
 
         {loading ? (
-          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500">
+          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
             <InlineSpinner />
             <span>Memuat ringkasan risiko...</span>
           </Card>
@@ -808,7 +808,7 @@ export function AdminRiskAlertsPage() {
                         <div className="font-semibold text-neutral-900 dark:text-neutral-100">
                           {item.student_name}
                         </div>
-                        <div className="text-[11px] text-neutral-500 font-mono tabular-nums">
+                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums">
                           {item.class_name}
                         </div>
                       </td>
@@ -970,7 +970,7 @@ export function KepsekRiskAlertsPage() {
             description="Diurutkan berdasarkan skor akumulasi keparahan aktif"
           />
           {top10.length === 0 ? (
-            <div className="p-8 text-center text-xs text-neutral-500">
+            <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
               Belum ada siswa dengan peringatan aktif.
             </div>
           ) : (
@@ -989,7 +989,7 @@ export function KepsekRiskAlertsPage() {
                 <tbody className="divide-y divide-border-subtle text-xs">
                   {top10.map((row, idx) => (
                     <tr key={row.student_id} className="hover:bg-surface-muted/40">
-                      <td className="py-3 px-4 font-mono tabular-nums text-neutral-500">
+                      <td className="py-3 px-4 font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
                         {idx + 1}
                       </td>
                       <td className="py-3 px-4 font-semibold text-neutral-900 dark:text-neutral-100">
@@ -1033,7 +1033,7 @@ export function KepsekRiskAlertsPage() {
         />
 
         {loading ? (
-          <Card className="p-6 flex items-center justify-center gap-2 text-xs text-neutral-500">
+          <Card className="p-6 flex items-center justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
             <InlineSpinner />
             <span>Memuat rincian peringatan...</span>
           </Card>
@@ -1059,7 +1059,7 @@ export function KepsekRiskAlertsPage() {
                         <div className="font-semibold text-neutral-900 dark:text-neutral-100">
                           {item.student_name}
                         </div>
-                        <div className="text-[11px] text-neutral-500 font-mono tabular-nums">
+                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums">
                           {item.class_name}
                         </div>
                       </td>
@@ -1107,7 +1107,7 @@ export function WaliRiskAlertsPage() {
         {error && <ErrorBanner message={error} onRetry={() => void reload()} />}
 
         {loading ? (
-          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500">
+          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
             <InlineSpinner />
             <span>Memuat informasi pendampingan anak...</span>
           </Card>
@@ -1126,7 +1126,7 @@ export function WaliRiskAlertsPage() {
                     <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                       {item.student_name}
                     </p>
-                    <p className="text-xs text-neutral-500 font-mono tabular-nums mt-0.5">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 font-mono tabular-nums mt-0.5">
                       {item.class_name} · {item.created_at.slice(0, 10)}
                     </p>
                   </div>
@@ -1138,7 +1138,7 @@ export function WaliRiskAlertsPage() {
                 <p className="mt-3 text-xs leading-relaxed text-neutral-700 dark:text-neutral-300">
                   {item.guidance_message}
                 </p>
-                <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between text-[11px] text-neutral-500">
+                <div className="mt-4 pt-3 border-t border-border-subtle flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400">
                   <span>Status Pendampingan</span>
                   {renderStatusBadge(item.status)}
                 </div>

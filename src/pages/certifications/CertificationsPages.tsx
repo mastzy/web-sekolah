@@ -171,7 +171,7 @@ function DocumentPreviewButton({
       {opening ? (
         <InlineSpinner className="h-3 w-3" />
       ) : (
-        <ExternalLink className="h-3 w-3 text-primary-600" />
+        <ExternalLink className="h-3 w-3 text-primary-600 dark:text-primary-400" />
       )}
       <span>{label}</span>
     </button>
@@ -559,7 +559,7 @@ export function AdminCertificationsPage() {
         />
 
         {loading && !data ? (
-          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500">
+          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
             <InlineSpinner />
             <span>Memuat matriks sertifikasi guru...</span>
           </Card>
@@ -590,7 +590,7 @@ export function AdminCertificationsPage() {
                           <div className="font-semibold text-neutral-900 dark:text-neutral-100">
                             {c.name}
                           </div>
-                          <div className="text-[11px] text-neutral-500 mt-0.5">{c.teacher_name}</div>
+                          <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">{c.teacher_name}</div>
                         </td>
                         <td className="py-3.5 px-4 text-neutral-700 dark:text-neutral-300">
                           {c.issuer}
@@ -663,7 +663,7 @@ export function AdminCertificationsPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              iconLeft={<Trash2 className="h-3.5 w-3.5 text-danger-600" />}
+                              iconLeft={<Trash2 className="h-3.5 w-3.5 text-danger-600 dark:text-danger-400" />}
                               onClick={() => void handleDeleteCert(c.id)}
                             >
                               Hapus
@@ -701,7 +701,7 @@ export function AdminCertificationsPage() {
                         <div className="font-semibold text-neutral-900 dark:text-neutral-100">
                           {row.teacher_name}
                         </div>
-                        <div className="text-[11px] text-neutral-500">{row.teacher_role}</div>
+                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400">{row.teacher_role}</div>
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono tabular-nums">
                         <Badge variant="success">{row.activeCount}</Badge>
@@ -756,7 +756,7 @@ export function AdminCertificationsPage() {
                           <div className="font-semibold text-neutral-900 dark:text-neutral-100">
                             {pd.title}
                           </div>
-                          <div className="text-[11px] text-neutral-500 mt-0.5">
+                          <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
                             {pd.teacher_name}
                           </div>
                         </td>
@@ -1163,7 +1163,7 @@ export function GuruPdPage() {
         )}
 
         {loading && !data ? (
-          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500">
+          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
             <InlineSpinner />
             <span>Memuat riwayat sertifikasi & PD Anda...</span>
           </Card>
@@ -1172,7 +1172,7 @@ export function GuruPdPage() {
             <Card className="overflow-hidden">
               <CardHeader title="Sertifikasi Pendidik Saya" />
               {certs.length === 0 ? (
-                <div className="p-8 text-center text-xs text-neutral-500">
+                <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
                   Belum ada data sertifikasi tercatat.
                 </div>
               ) : (
@@ -1231,7 +1231,7 @@ export function GuruPdPage() {
             <Card className="overflow-hidden">
               <CardHeader title="Riwayat Pengembangan Profesi (PD)" />
               {pdList.length === 0 ? (
-                <div className="p-8 text-center text-xs text-neutral-500">
+                <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
                   Belum ada catatan pelatihan atau workshop.
                 </div>
               ) : (
@@ -1255,7 +1255,7 @@ export function GuruPdPage() {
                               {pd.title}
                             </div>
                             {pd.notes && (
-                              <div className="text-[11px] text-neutral-500 mt-0.5">{pd.notes}</div>
+                              <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">{pd.notes}</div>
                             )}
                           </td>
                           <td className="py-3.5 px-4 text-neutral-600 dark:text-neutral-300">
@@ -1264,7 +1264,7 @@ export function GuruPdPage() {
                           <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold">
                             {pd.hours ?? 0} JP
                           </td>
-                          <td className="py-3.5 px-4 font-mono tabular-nums text-neutral-500">
+                          <td className="py-3.5 px-4 font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
                             {pd.completed_at || '-'}
                           </td>
                           <td className="py-3.5 px-4">{renderApprovalBadge(pd.approval_status)}</td>
@@ -1479,7 +1479,7 @@ export function KepsekTeacherDevPage() {
         </div>
 
         {loading && !data ? (
-          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500">
+          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
             <InlineSpinner />
             <span>Memuat ringkasan pengembangan pendidik...</span>
           </Card>
@@ -1499,7 +1499,7 @@ export function KepsekTeacherDevPage() {
               <Card className="overflow-hidden">
                 <CardHeader title="Sertifikasi Perlu Perhatian Segera" />
                 {attentionCerts.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-neutral-500">
+                  <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400">
                     Seluruh sertifikat pendidik masih aktif dan aman dari masa kedaluwarsa 30 hari.
                   </div>
                 ) : (
@@ -1571,7 +1571,7 @@ export function KepsekTeacherDevPage() {
                         <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold">
                           {row.totalPdHoursThisYear} JP
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono tabular-nums text-neutral-500">
+                        <td className="py-3.5 px-4 text-right font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
                           {row.totalPdHoursAllTime} JP
                         </td>
                       </tr>

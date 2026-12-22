@@ -332,7 +332,7 @@ export function AdminWebhooksPage() {
           />
           <CardBody className="p-0">
             {loading && webhooks.length === 0 ? (
-              <div className="p-8 text-center text-xs text-neutral-500">Memuat daftar webhook...</div>
+              <div className="p-8 text-center text-xs text-neutral-500 dark:text-neutral-400">Memuat daftar webhook...</div>
             ) : webhooks.length === 0 ? (
               <div className="p-6">
                 <EmptyState
@@ -356,7 +356,7 @@ export function AdminWebhooksPage() {
                         <p className="font-semibold text-xs text-neutral-900 dark:text-neutral-100">
                           {w.name}
                         </p>
-                        <p className="text-[11px] font-mono text-neutral-500 truncate">{w.url}</p>
+                        <p className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 truncate">{w.url}</p>
                         <p className="text-[11px] font-mono text-neutral-400">
                           Secret: {w.secret_masked}
                         </p>
@@ -414,7 +414,7 @@ export function AdminWebhooksPage() {
                           size="sm"
                           variant="ghost"
                           onClick={() => setDeleteTarget(w)}
-                          iconLeft={<Trash2 className="h-3.5 w-3.5 text-danger-600" />}
+                          iconLeft={<Trash2 className="h-3.5 w-3.5 text-danger-600 dark:text-danger-400" />}
                         >
                           Hapus
                         </Button>
@@ -485,7 +485,7 @@ const valid = crypto.timingSafeEqual(
                     key: 'time',
                     header: 'Waktu (WIB)',
                     render: (d) => (
-                      <span className="text-xs font-mono text-neutral-500">
+                      <span className="text-xs font-mono text-neutral-500 dark:text-neutral-400">
                         {formatDateTimeWIB(d.created_at)}
                       </span>
                     ),
@@ -524,7 +524,7 @@ const valid = crypto.timingSafeEqual(
                               ? 'Pending / Retry'
                               : `Gagal (${d.status_code ?? 'ERR'})`}
                         </Badge>
-                        <span className="text-[11px] font-mono text-neutral-500">
+                        <span className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                           {d.attempts}x
                         </span>
                       </div>
@@ -589,7 +589,7 @@ const valid = crypto.timingSafeEqual(
                     onChange={() => toggleEvent(ev)}
                     label={ev}
                   />
-                  <span className="pl-6 text-[11px] text-neutral-500">
+                  <span className="pl-6 text-[11px] text-neutral-500 dark:text-neutral-400">
                     {EVENT_DESCRIPTIONS[ev]}
                   </span>
                 </div>

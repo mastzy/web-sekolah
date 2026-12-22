@@ -176,7 +176,7 @@ export function AdminHealthPage() {
       <PageBody>
         {!data && loading ? (
           <Card>
-            <CardBody className="py-12 text-center text-xs text-neutral-500">
+            <CardBody className="py-12 text-center text-xs text-neutral-500 dark:text-neutral-400">
               Mengumpulkan metrik kesehatan server...
             </CardBody>
           </Card>
@@ -187,8 +187,8 @@ export function AdminHealthPage() {
               <Card>
                 <CardBody className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-neutral-500 flex items-center gap-1.5">
-                      <Server className="h-3.5 w-3.5 text-primary-600" />
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
+                      <Server className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                       <span>Uptime Layanan</span>
                     </span>
                     <Badge variant="success">Sehat (OK)</Badge>
@@ -196,7 +196,7 @@ export function AdminHealthPage() {
                   <p className="text-xl font-bold font-mono tabular-nums text-neutral-900 dark:text-neutral-100">
                     {formatDuration(data.uptime.uptimeSeconds)}
                   </p>
-                  <p className="text-[11px] text-neutral-500 font-mono">
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono">
                     Mulai: {formatDateTimeWIB(data.uptime.processStartedAt)}
                   </p>
                 </CardBody>
@@ -205,8 +205,8 @@ export function AdminHealthPage() {
               <Card>
                 <CardBody className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-neutral-500 flex items-center gap-1.5">
-                      <Database className="h-3.5 w-3.5 text-primary-600" />
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
+                      <Database className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                       <span>Database Supabase</span>
                     </span>
                     <Badge variant={data.health.supabaseConfigured ? 'success' : 'warning'}>
@@ -216,7 +216,7 @@ export function AdminHealthPage() {
                   <p className="text-xl font-bold font-mono tabular-nums text-neutral-900 dark:text-neutral-100">
                     {formatBytes(data.storage.supabaseDatabaseBytes)}
                   </p>
-                  <p className="text-[11px] text-neutral-500">
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                     {data.health.supabaseConfigured
                       ? 'Ukuran aktual pg_database_size'
                       : 'Estimasi dataset Mode Demo'}
@@ -227,8 +227,8 @@ export function AdminHealthPage() {
               <Card>
                 <CardBody className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-neutral-500 flex items-center gap-1.5">
-                      <HardDrive className="h-3.5 w-3.5 text-primary-600" />
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
+                      <HardDrive className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                       <span>Penyimpanan Objek / R2</span>
                     </span>
                     <Badge variant={data.storage.r2.configured ? 'success' : 'neutral'}>
@@ -240,7 +240,7 @@ export function AdminHealthPage() {
                       ? formatBytes(data.storage.r2.totalBytes)
                       : formatBytes(data.storage.r2.localPreviewBackupBytes)}
                   </p>
-                  <p className="text-[11px] text-neutral-500 font-mono tabular-nums">
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums">
                     {data.storage.r2.configured
                       ? `${data.storage.r2.totalObjects} objek · ${data.storage.r2.backupObjects} file backup`
                       : `${data.storage.r2.localPreviewBackupObjects} file backup di buffer lokal`}
@@ -251,8 +251,8 @@ export function AdminHealthPage() {
               <Card>
                 <CardBody className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-neutral-500 flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-primary-600" />
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                       <span>Kuota Gemini AI Hari Ini</span>
                     </span>
                     <Badge variant={data.health.geminiConfigured ? 'success' : 'warning'}>
@@ -262,7 +262,7 @@ export function AdminHealthPage() {
                   <p className="text-xl font-bold font-mono tabular-nums text-neutral-900 dark:text-neutral-100">
                     {data.geminiQuota.totalRequestsToday} req
                   </p>
-                  <p className="text-[11px] text-neutral-500 font-mono tabular-nums">
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums">
                     Soal Guru: {data.geminiQuota.activeTeacherQuestionRequestsToday} · Fallback:{' '}
                     {data.geminiQuota.totalFallbacksToday}
                   </p>
@@ -274,7 +274,7 @@ export function AdminHealthPage() {
             <Card>
               <CardBody className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs font-semibold text-neutral-800 dark:text-neutral-200">
-                  <ShieldCheck className="h-4 w-4 text-success-600" />
+                  <ShieldCheck className="h-4 w-4 text-success-600 dark:text-success-400" />
                   <span>Status Integrasi Subsistem ({data.health.dateWib} WIB)</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -317,7 +317,7 @@ export function AdminHealthPage() {
                             <p className="text-xs font-semibold uppercase tracking-wide text-neutral-900 dark:text-neutral-100">
                               {name}
                             </p>
-                            <p className="text-[11px] font-mono text-neutral-500">
+                            <p className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                               Failures: {cb.consecutiveFailures}
                               {cb.nextRetryAt ? ` · Probe: ${cb.nextRetryAt.slice(11, 19)}` : ''}
                             </p>
@@ -434,7 +434,7 @@ export function AdminHealthPage() {
                 />
                 <CardBody className="space-y-3">
                   {data.geminiQuota.byFeature.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-neutral-500 flex flex-col items-center gap-2">
+                    <div className="py-6 text-center text-xs text-neutral-500 dark:text-neutral-400 flex flex-col items-center gap-2">
                       <Cpu className="h-6 w-6 text-neutral-400" />
                       <span>Belum ada pemanggilan Gemini AI hari ini ({data.geminiQuota.dateWib}).</span>
                     </div>
@@ -448,7 +448,7 @@ export function AdminHealthPage() {
                           <p className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
                             {FEATURE_LABELS[row.feature] || row.feature}
                           </p>
-                          <p className="text-[11px] font-mono text-neutral-500">
+                          <p className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                             Fallback dipakai: {row.fallback_count}x
                           </p>
                         </div>

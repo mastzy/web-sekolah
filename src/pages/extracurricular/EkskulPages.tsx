@@ -194,15 +194,15 @@ export function EkskulPage() {
                     </div>
                     <div className="space-y-1.5 text-xs text-neutral-600 dark:text-neutral-300 bg-surface-muted/50 p-3 rounded-lg">
                       <div className="flex items-center gap-2">
-                        <Calendar className="h-3.5 w-3.5 text-primary-600" />
+                        <Calendar className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                         <span>Hari: {getScheduleDayLabel(ek.schedule_day)}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Clock className="h-3.5 w-3.5 text-primary-600" />
+                        <Clock className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                         <span>Jam: {ek.schedule_time || '15:00'} WIB</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <UserCheck className="h-3.5 w-3.5 text-primary-600" />
+                        <UserCheck className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                         <span>Pembina: {coach ? coach.full_name : 'Belum Ditentukan'}</span>
                       </div>
                     </div>
@@ -213,7 +213,7 @@ export function EkskulPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="text-danger-600"
+                          className="text-danger-600 dark:text-danger-400"
                           loading={membershipLoadingId === ek.id}
                           disabled={membershipLoadingId !== null}
                           onClick={() => handleToggleMembership(ek.id, true)}
@@ -235,12 +235,12 @@ export function EkskulPage() {
                         <Button size="sm" variant="ghost" onClick={() => { setEditEkskul(ek); setName(ek.name); setDescription(ek.description || ''); setScheduleDay(ek.schedule_day && ek.schedule_day >= 1 && ek.schedule_day <= 6 ? ek.schedule_day : 1); setScheduleTime(ek.schedule_time || '15:00'); setCoachId(ek.coach_id || ''); setCapacity(ek.capacity || 30); setModalOpen(true); }}>
                           Edit
                         </Button>
-                        <Button size="sm" variant="ghost" className="text-danger-600" onClick={() => setDeleteTarget(ek)}>
+                        <Button size="sm" variant="ghost" className="text-danger-600 dark:text-danger-400" onClick={() => setDeleteTarget(ek)}>
                           Hapus
                         </Button>
                       </div>
                     ) : (
-                      <span className="text-xs text-neutral-500">{members.length} Anggota Terdaftar</span>
+                      <span className="text-xs text-neutral-500 dark:text-neutral-400">{members.length} Anggota Terdaftar</span>
                     )}
                   </div>
                 </Card>
@@ -274,7 +274,7 @@ export function EkskulPage() {
                   <h4 className="font-semibold text-xs text-neutral-700 dark:text-neutral-300">Daftar Anggota</h4>
                   <div className="border border-border-subtle rounded-xl overflow-hidden">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500">
+                      <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500 dark:text-neutral-400">
                         <tr>
                           <th className="px-4 py-3">Nama Siswa</th>
                           <th className="px-4 py-3">NISN</th>
@@ -289,7 +289,7 @@ export function EkskulPage() {
                           return (
                             <tr key={m.id} className="hover:bg-surface-muted/40">
                               <td className="px-4 py-3 font-medium text-neutral-900 dark:text-neutral-100">{prof?.full_name || 'Siswa #'}</td>
-                              <td className="px-4 py-3 font-mono text-neutral-600">{prof?.nisn || '-'}</td>
+                              <td className="px-4 py-3 font-mono text-neutral-600 dark:text-neutral-300">{prof?.nisn || '-'}</td>
                               <td className="px-4 py-3">
                                 <div className="flex gap-2">
                                   {(['hadir', 'sakit', 'izin', 'alpha'] as AttendanceStatus[]).map((st) => (

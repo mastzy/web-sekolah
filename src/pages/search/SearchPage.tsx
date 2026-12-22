@@ -261,7 +261,7 @@ export function SearchPage() {
           />
         ) : loading && !result ? (
           <Card>
-            <CardBody className="py-12 text-center text-xs text-neutral-500">
+            <CardBody className="py-12 text-center text-xs text-neutral-500 dark:text-neutral-400">
               Menelusuri indeks pencarian SakuSekolah...
             </CardBody>
           </Card>

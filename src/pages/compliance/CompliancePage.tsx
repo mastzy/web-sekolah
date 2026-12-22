@@ -446,7 +446,7 @@ export function AdminCompliancePage() {
         />
 
         {loading && !data ? (
-          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500">
+          <Card className="p-8 flex items-center justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
             <InlineSpinner />
             <span>Memuat data tata kelola & kepatuhan...</span>
           </Card>
@@ -512,14 +512,14 @@ export function AdminCompliancePage() {
                     <tbody className="divide-y divide-border-subtle text-xs">
                       {auditLogs.map((log) => (
                         <tr key={log.id} className="hover:bg-surface-muted/40 align-top">
-                          <td className="py-3 px-4 font-mono tabular-nums text-[11px] text-neutral-500 whitespace-nowrap">
+                          <td className="py-3 px-4 font-mono tabular-nums text-[11px] text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
                             {log.created_at.replace('T', ' ').slice(0, 19)}
                           </td>
                           <td className="py-3 px-4">
                             <div className="font-medium text-neutral-900 dark:text-neutral-100">
                               {log.actor_name}
                             </div>
-                            <div className="text-[11px] text-neutral-500">{log.actor_role}</div>
+                            <div className="text-[11px] text-neutral-500 dark:text-neutral-400">{log.actor_role}</div>
                           </td>
                           <td className="py-3 px-4">
                             <Badge variant="neutral">{log.action}</Badge>
@@ -608,7 +608,7 @@ export function AdminCompliancePage() {
                             {pol.is_active ? 'Aktif' : 'Nonaktif'}
                           </Badge>
                         </td>
-                        <td className="py-3.5 px-4 font-mono tabular-nums text-neutral-500">
+                        <td className="py-3.5 px-4 font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
                           {pol.last_run_at ? pol.last_run_at.slice(0, 16).replace('T', ' ') : 'Belum pernah'}
                         </td>
                         <td className="py-3.5 px-4 text-right">
@@ -675,7 +675,7 @@ export function AdminCompliancePage() {
                             <div className="text-neutral-700 dark:text-neutral-200">
                               Pemohon: <span className="font-medium">{dr.requester_name}</span>
                             </div>
-                            <p className="text-neutral-500">{dr.reason || '-'}</p>
+                            <p className="text-neutral-500 dark:text-neutral-400">{dr.reason || '-'}</p>
                             <div className="text-[11px] font-mono tabular-nums text-neutral-400">
                               {dr.created_at.slice(0, 10)}
                             </div>
@@ -683,12 +683,12 @@ export function AdminCompliancePage() {
                           <td className="py-3.5 px-4 space-y-1">
                             <div>{renderRequestStatusBadge(dr.status)}</div>
                             {dr.response_notes && (
-                              <p className="text-[11px] text-neutral-500 max-w-[200px]">
+                              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 max-w-[200px]">
                                 {dr.response_notes}
                               </p>
                             )}
                             {dr.rejection_reason && (
-                              <p className="text-[11px] text-danger-600 max-w-[200px]">
+                              <p className="text-[11px] text-danger-600 dark:text-danger-400 max-w-[200px]">
                                 Ditolak: {dr.rejection_reason}
                               </p>
                             )}
@@ -698,7 +698,7 @@ export function AdminCompliancePage() {
                               <button
                                 type="button"
                                 onClick={() => void handleDownloadExport(dr.export_object_key!)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-card px-2.5 py-1.5 text-[11px] font-medium text-primary-600 hover:bg-surface-muted"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-card px-2.5 py-1.5 text-[11px] font-medium text-primary-600 dark:text-primary-400 hover:bg-surface-muted"
                               >
                                 <FileJson className="h-3.5 w-3.5" />
                                 <span>Unduh JSON</span>
@@ -805,7 +805,7 @@ export function AdminCompliancePage() {
                         <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold">
                           {row.count}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-neutral-500">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
                           {row.latest_at.slice(0, 10)}
                         </td>
                       </tr>

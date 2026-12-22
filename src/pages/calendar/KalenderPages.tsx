@@ -110,7 +110,7 @@ export function KalenderPage() {
             }
           />
           <CardBody>
-            <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-neutral-500 pb-3 border-b border-border-subtle">
+            <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-neutral-500 dark:text-neutral-400 pb-3 border-b border-border-subtle">
               <span>Min</span>
               <span>Sen</span>
               <span>Sel</span>
@@ -160,16 +160,16 @@ export function KalenderPage() {
                   <Badge variant={ev.event_type === 'libur' ? 'danger' : ev.event_type === 'ujian' ? 'warning' : 'primary'}>
                     {ev.event_type.toUpperCase()}
                   </Badge>
-                  <span className="text-[11px] font-mono text-neutral-500">{formatDateWIB(ev.start_date)}</span>
+                  <span className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">{formatDateWIB(ev.start_date)}</span>
                 </div>
                 <h4 className="font-semibold text-sm text-neutral-900 dark:text-neutral-100">{ev.title}</h4>
-                <p className="text-xs text-neutral-500 leading-relaxed">{ev.description || 'Tidak ada deskripsi.'}</p>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">{ev.description || 'Tidak ada deskripsi.'}</p>
                 {isAdmin && (
                   <div className="flex justify-end gap-2 pt-2 border-t border-border-subtle">
                     <Button size="sm" variant="ghost" onClick={() => { setEditEvent(ev); setTitle(ev.title); setDescription(ev.description || ''); setEventType(ev.event_type); setStartDate(ev.start_date); setEndDate(ev.end_date); setModalOpen(true); }}>
                       Edit
                     </Button>
-                    <Button size="sm" variant="ghost" className="text-danger-600" onClick={() => setDeleteTarget(ev)}>
+                    <Button size="sm" variant="ghost" className="text-danger-600 dark:text-danger-400" onClick={() => setDeleteTarget(ev)}>
                       Hapus
                     </Button>
                   </div>

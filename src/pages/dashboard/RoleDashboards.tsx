@@ -229,7 +229,7 @@ export function AdminDashboardOverview() {
                   <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                     Verifikasi Bukti Transfer SPP
                   </p>
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     {pendingInvoices.length} tagihan menunggu persetujuan TU
                   </p>
                 </div>
@@ -249,7 +249,7 @@ export function AdminDashboardOverview() {
                   <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                     Tiket Sarpras & Peminjaman Aktif
                   </p>
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     {tickets.filter((t) => t.ticket_type !== 'konseling' && t.status === 'open').length} tiket terbuka menunggu penugasan
                   </p>
                 </div>
@@ -269,7 +269,7 @@ export function AdminDashboardOverview() {
                   <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                     Pinjaman Buku Jatuh Tempo
                   </p>
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     {overdueLoans.length} pinjaman melewati tanggal kembali
                   </p>
                 </div>
@@ -289,7 +289,7 @@ export function AdminDashboardOverview() {
                   <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                     Agenda Kalender Akademik
                   </p>
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
                     {academicEvents.filter((e) => e.end_date >= today).length} agenda mendatang terjadwal
                   </p>
                 </div>
@@ -306,7 +306,7 @@ export function AdminDashboardOverview() {
           />
           <CardBody>
             {auditLogs.length === 0 ? (
-              <p className="text-xs text-neutral-500 py-6 text-center">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 py-6 text-center">
                 Belum ada riwayat aktivitas tercatat.
               </p>
             ) : (
@@ -317,7 +317,7 @@ export function AdminDashboardOverview() {
                       <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 font-mono">
                         {log.action}
                       </p>
-                      <p className="text-xs text-neutral-500 truncate">
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
                         Entitas: {log.entity}
                       </p>
                     </div>
@@ -446,7 +446,7 @@ export function GuruDashboardOverview() {
         ) : (
           <Link to="/dashboard/guru/kehadiran">
             <Button variant="secondary" size="sm">
-              <CheckCircle2 className="h-4 w-4 text-success-600" />
+              <CheckCircle2 className="h-4 w-4 text-success-600 dark:text-success-400" />
               <span>Sudah Check-In ({new Date(myTodayAttendance.check_in).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })})</span>
             </Button>
           </Link>
@@ -520,7 +520,7 @@ export function GuruDashboardOverview() {
           />
           <CardBody className="space-y-3">
             {todaySchedules.length === 0 ? (
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 Tidak ada jadwal slot mengajar tercatat untuk hari {DAY_NAMES[weekday]}.
               </p>
             ) : (
@@ -535,7 +535,7 @@ export function GuruDashboardOverview() {
                       <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                         {slot.subject}
                       </p>
-                      <p className="text-xs text-neutral-500">
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">
                         {cls?.name || '-'} · {slot.room || 'Ruang Reguler'}
                       </p>
                     </div>
@@ -576,7 +576,7 @@ export function GuruDashboardOverview() {
           />
           <CardBody>
             {assignments.length === 0 ? (
-              <p className="text-xs text-neutral-500">Belum ada tugas kelas aktif.</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">Belum ada tugas kelas aktif.</p>
             ) : (
               <ul className="divide-y divide-border-subtle">
                 {assignments.slice(0, 5).map((asg) => {
@@ -589,7 +589,7 @@ export function GuruDashboardOverview() {
                         <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
                           {asg.title}
                         </p>
-                        <p className="text-xs text-neutral-500">
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400">
                           {asg.subject} · {subCount} pengumpulan
                         </p>
                       </div>
@@ -772,7 +772,7 @@ export function BkDashboardOverview() {
           />
           <CardBody className="space-y-2.5">
             {openCounseling.length === 0 ? (
-              <p className="text-xs text-neutral-500">Semua tiket konseling telah diselesaikan.</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">Semua tiket konseling telah diselesaikan.</p>
             ) : (
               openCounseling.slice(0, 5).map((t) => (
                 <Link
@@ -784,7 +784,7 @@ export function BkDashboardOverview() {
                     <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
                       {t.title}
                     </p>
-                    <p className="text-xs text-neutral-500 truncate">
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
                       {t.is_anonymous ? 'Pengirim Anonim' : 'Siswa Teridentifikasi'}
                     </p>
                   </div>
@@ -821,7 +821,7 @@ export function BkDashboardOverview() {
                       <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
                         {rec.title}
                       </p>
-                      <p className="text-xs text-neutral-500">
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">
                         {p?.full_name || 'Siswa'} · {rec.occurred_at}
                       </p>
                     </div>
@@ -1001,7 +1001,7 @@ export function SiswaDashboardOverview() {
           />
           <CardBody className="space-y-2.5">
             {todaySchedules.length === 0 ? (
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
                 Tidak ada jadwal kelas tercatat untuk hari {DAY_NAMES[weekday]}.
               </p>
             ) : (
@@ -1014,7 +1014,7 @@ export function SiswaDashboardOverview() {
                     <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                       {slot.subject}
                     </p>
-                    <p className="text-xs text-neutral-500">{slot.room || 'Ruang Kelas'}</p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">{slot.room || 'Ruang Kelas'}</p>
                   </div>
                   <Badge tone="primary" className="font-mono tabular-nums">
                     {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}
@@ -1040,7 +1040,7 @@ export function SiswaDashboardOverview() {
                   <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
                     {asg.title}
                   </p>
-                  <p className="text-xs text-neutral-500">{asg.subject}</p>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">{asg.subject}</p>
                 </div>
                 <Badge tone="warning">Tugas</Badge>
               </Link>
@@ -1055,13 +1055,13 @@ export function SiswaDashboardOverview() {
                   <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
                     {ex.title}
                   </p>
-                  <p className="text-xs text-neutral-500">Durasi {ex.duration_minutes} menit</p>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">Durasi {ex.duration_minutes} menit</p>
                 </div>
                 <Badge tone="primary">CBT</Badge>
               </Link>
             ))}
             {pendingAssignments.length === 0 && availableExams.length === 0 && (
-              <p className="text-xs text-neutral-500">Semua tugas dan ujian CBT sudah selesai.</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">Semua tugas dan ujian CBT sudah selesai.</p>
             )}
           </CardBody>
         </Card>
@@ -1076,7 +1076,7 @@ export function SiswaDashboardOverview() {
                     <p className="text-xs font-mono tabular-nums font-medium text-neutral-900 dark:text-neutral-100">
                       {att.date}
                     </p>
-                    {att.note && <p className="text-xs text-neutral-500">{att.note}</p>}
+                    {att.note && <p className="text-xs text-neutral-500 dark:text-neutral-400">{att.note}</p>}
                   </div>
                   <Badge
                     tone={
@@ -1263,7 +1263,7 @@ export function WaliDashboardOverview() {
                   <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                     SPP {MONTH_SHORT[inv.period_month - 1]} {inv.period_year}
                   </p>
-                  <p className="text-xs font-mono tabular-nums text-neutral-500">
+                  <p className="text-xs font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
                     Rp{inv.amount.toLocaleString('id-ID')}
                   </p>
                 </div>
@@ -1283,7 +1283,7 @@ export function WaliDashboardOverview() {
                   <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
                     {ev.title}
                   </p>
-                  <p className="text-xs font-mono text-neutral-500">
+                  <p className="text-xs font-mono text-neutral-500 dark:text-neutral-400">
                     {ev.start_date} s.d. {ev.end_date}
                   </p>
                 </div>

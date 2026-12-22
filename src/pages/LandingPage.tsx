@@ -160,11 +160,11 @@ export function LandingPage() {
 
             <div className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-neutral-500 dark:text-neutral-400">
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-success-600" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400" />
                 Mode Demo 1-Klik tanpa registrasi
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-primary-600" />
+                <ShieldCheck className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                 Isolasi data RLS per peran
               </span>
             </div>
@@ -250,7 +250,7 @@ export function LandingPage() {
               </div>
 
               <div className="rounded-2xl border border-border-subtle bg-surface-bg p-6 space-y-3">
-                <div className="h-10 w-10 rounded-xl bg-success-50 dark:bg-success-700/20 text-success-600 flex items-center justify-center">
+                <div className="h-10 w-10 rounded-xl bg-success-50 dark:bg-success-700/20 text-success-600 dark:text-success-400 flex items-center justify-center">
                   <Wallet className="h-5 w-5" />
                 </div>
                 <h3 className="text-base font-semibold text-neutral-900 dark:text-white">
@@ -263,7 +263,7 @@ export function LandingPage() {
               </div>
 
               <div className="rounded-2xl border border-border-subtle bg-surface-bg p-6 space-y-3">
-                <div className="h-10 w-10 rounded-xl bg-warning-50 dark:bg-warning-700/20 text-warning-600 flex items-center justify-center">
+                <div className="h-10 w-10 rounded-xl bg-warning-50 dark:bg-warning-700/20 text-warning-600 dark:text-warning-400 flex items-center justify-center">
                   <BookOpen className="h-5 w-5" />
                 </div>
                 <h3 className="text-base font-semibold text-neutral-900 dark:text-white">
@@ -276,7 +276,7 @@ export function LandingPage() {
               </div>
 
               <div className="rounded-2xl border border-border-subtle bg-surface-bg p-6 space-y-3">
-                <div className="h-10 w-10 rounded-xl bg-info-50 dark:bg-info-700/20 text-info-600 flex items-center justify-center">
+                <div className="h-10 w-10 rounded-xl bg-info-50 dark:bg-info-700/20 text-info-600 dark:text-info-400 flex items-center justify-center">
                   <Sparkles className="h-5 w-5" />
                 </div>
                 <h3 className="text-base font-semibold text-neutral-900 dark:text-white">
@@ -360,7 +360,7 @@ export function LandingPage() {
 
             <div className="pt-3 border-t border-border-subtle flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
               <span className="inline-flex items-center gap-1.5">
-                <Award className="h-3.5 w-3.5 text-primary-600" />
+                <Award className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
                 Data pribadi siswa tetap terlindungi
               </span>
               <span className="inline-flex items-center gap-1.5">

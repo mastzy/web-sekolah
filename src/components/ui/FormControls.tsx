@@ -145,7 +145,7 @@ export function Checkbox({
       <input
         id={fieldId}
         type="checkbox"
-        className="h-4 w-4 rounded border-border-strong text-primary-600 focus:ring-ring-focus bg-surface-card"
+        className="h-4 w-4 rounded border-border-strong text-primary-600 dark:text-primary-400 focus:ring-ring-focus bg-surface-card"
         {...rest}
       />
       {label && <span>{label}</span>}
@@ -168,7 +168,7 @@ export function Radio({
       <input
         id={fieldId}
         type="radio"
-        className="h-4 w-4 border-border-strong text-primary-600 focus:ring-ring-focus bg-surface-card"
+        className="h-4 w-4 border-border-strong text-primary-600 dark:text-primary-400 focus:ring-ring-focus bg-surface-card"
         {...rest}
       />
       {label && <span>{label}</span>}

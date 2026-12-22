@@ -334,7 +334,7 @@ export function DashboardLayout({
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-2 rounded-lg text-neutral-500 hover:bg-surface-subtle hover:text-neutral-900 dark:hover:text-neutral-100"
+                  className="p-2 rounded-lg text-neutral-500 dark:text-neutral-400 hover:bg-surface-subtle hover:text-neutral-900 dark:hover:text-neutral-100"
                   aria-label="Tutup menu"
                 >
                   <X className="h-5 w-5" />
@@ -423,7 +423,7 @@ export function DashboardLayout({
                 <button
                   type="button"
                   onClick={() => refreshLiveData()}
-                  className="px-3 py-1 rounded-lg bg-surface-card border border-danger-200 font-medium text-danger-700 dark:text-danger-300 hover:bg-danger-100 whitespace-nowrap"
+                  className="px-3 py-1 rounded-lg bg-surface-card border border-danger-200 dark:border-danger-700/50 font-medium text-danger-700 dark:text-danger-300 hover:bg-danger-100 whitespace-nowrap"
                 >
                   Muat Ulang
                 </button>
@@ -480,25 +480,25 @@ export function DashboardLayout({
           </div>
           <dl className="rounded-xl border border-border-subtle bg-surface-subtle p-3.5 space-y-2 text-xs">
             <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Mode Sesi</dt>
+              <dt className="text-neutral-500 dark:text-neutral-400">Mode Sesi</dt>
               <dd className="font-semibold text-neutral-900 dark:text-neutral-100">
                 {session.isDemo ? 'Mode Demo 1-Klik' : 'Live Supabase Auth'}
               </dd>
             </div>
             {session.nisn && (
               <div className="flex justify-between gap-4">
-                <dt className="text-neutral-500">NISN</dt>
+                <dt className="text-neutral-500 dark:text-neutral-400">NISN</dt>
                 <dd className="font-mono tabular-nums">{session.nisn}</dd>
               </div>
             )}
             {session.nip && (
               <div className="flex justify-between gap-4">
-                <dt className="text-neutral-500">NIP</dt>
+                <dt className="text-neutral-500 dark:text-neutral-400">NIP</dt>
                 <dd className="font-mono tabular-nums">{session.nip}</dd>
               </div>
             )}
             <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Sekolah</dt>
+              <dt className="text-neutral-500 dark:text-neutral-400">Sekolah</dt>
               <dd className="font-medium text-right">{schoolSettings.school_name || 'SakuSekolah'}</dd>
             </div>
           </dl>

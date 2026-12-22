@@ -185,14 +185,14 @@ export function DevelopersPage() {
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-10 space-y-6">
         {loading ? (
           <Card>
-            <CardBody className="py-12 text-center text-xs text-neutral-500">
+            <CardBody className="py-12 text-center text-xs text-neutral-500 dark:text-neutral-400">
               Memeriksa status publikasi dokumentasi API...
             </CardBody>
           </Card>
         ) : !published ? (
           <Card className="max-w-xl mx-auto">
             <CardBody className="py-10 text-center space-y-4">
-              <div className="mx-auto h-12 w-12 rounded-2xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500">
+              <div className="mx-auto h-12 w-12 rounded-2xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500 dark:text-neutral-400">
                 <Lock className="h-6 w-6" />
               </div>
               <div className="space-y-1.5">
@@ -294,12 +294,12 @@ export function DevelopersPage() {
                       </Button>
                     </div>
                     <p className="text-xs text-neutral-600 dark:text-neutral-300">{ep.summary}</p>
-                    <p className="text-[11px] font-mono text-neutral-500">
+                    <p className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                       Query params: {ep.queryParams}
                     </p>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
                           <Terminal className="h-3 w-3" /> Contoh Request
                         </span>
                         <pre className="rounded-xl bg-neutral-950 text-neutral-100 p-3 text-[11px] font-mono overflow-x-auto">
@@ -308,7 +308,7 @@ export function DevelopersPage() {
                         </pre>
                       </div>
                       <div className="space-y-1">
-                        <span className="text-[11px] font-medium text-neutral-500">
+                        <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
                           Contoh Response 200 OK
                         </span>
                         <pre className="rounded-xl bg-neutral-950 text-neutral-100 p-3 text-[11px] font-mono overflow-x-auto">

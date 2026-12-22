@@ -145,37 +145,37 @@ export function AdminAsetPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-5 flex items-center justify-between">
           <div>
-            <p className="text-xs text-neutral-500 font-medium">Total Unit Aset</p>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Total Unit Aset</p>
             <h3 className="text-2xl font-bold font-mono text-neutral-900 dark:text-neutral-50 mt-1">{totalCount}</h3>
           </div>
-          <span className="p-3 rounded-xl bg-primary-50 dark:bg-primary-950 text-primary-600">
+          <span className="p-3 rounded-xl bg-primary-50 dark:bg-primary-950 text-primary-600 dark:text-primary-400">
             <Package className="h-6 w-6" />
           </span>
         </Card>
         <Card className="p-5 flex items-center justify-between">
           <div>
-            <p className="text-xs text-neutral-500 font-medium">Kondisi Baik</p>
-            <h3 className="text-2xl font-bold font-mono text-success-600 mt-1">{baikCount}</h3>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Kondisi Baik</p>
+            <h3 className="text-2xl font-bold font-mono text-success-600 dark:text-success-400 mt-1">{baikCount}</h3>
           </div>
-          <span className="p-3 rounded-xl bg-success-50 dark:bg-success-950 text-success-600">
+          <span className="p-3 rounded-xl bg-success-50 dark:bg-success-950 text-success-600 dark:text-success-400">
             <CheckCircle2 className="h-6 w-6" />
           </span>
         </Card>
         <Card className="p-5 flex items-center justify-between">
           <div>
-            <p className="text-xs text-neutral-500 font-medium">Rusak Ringan</p>
-            <h3 className="text-2xl font-bold font-mono text-warning-600 mt-1">{ringanCount}</h3>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Rusak Ringan</p>
+            <h3 className="text-2xl font-bold font-mono text-warning-600 dark:text-warning-400 mt-1">{ringanCount}</h3>
           </div>
-          <span className="p-3 rounded-xl bg-warning-50 dark:bg-warning-950 text-warning-600">
+          <span className="p-3 rounded-xl bg-warning-50 dark:bg-warning-950 text-warning-600 dark:text-warning-400">
             <AlertTriangle className="h-6 w-6" />
           </span>
         </Card>
         <Card className="p-5 flex items-center justify-between">
           <div>
-            <p className="text-xs text-neutral-500 font-medium">Rusak Berat</p>
-            <h3 className="text-2xl font-bold font-mono text-danger-600 mt-1">{beratCount}</h3>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">Rusak Berat</p>
+            <h3 className="text-2xl font-bold font-mono text-danger-600 dark:text-danger-400 mt-1">{beratCount}</h3>
           </div>
-          <span className="p-3 rounded-xl bg-danger-50 dark:bg-danger-950 text-danger-600">
+          <span className="p-3 rounded-xl bg-danger-50 dark:bg-danger-950 text-danger-600 dark:text-danger-400">
             <AlertTriangle className="h-6 w-6" />
           </span>
         </Card>
@@ -223,7 +223,7 @@ export function AdminAsetPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500">
+                <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500 dark:text-neutral-400">
                   <tr>
                     <th className="px-4 py-3">Nama Aset & Kode</th>
                     <th className="px-4 py-3">Kategori</th>
@@ -239,7 +239,7 @@ export function AdminAsetPage() {
                     <tr key={asset.id} className="hover:bg-surface-muted/40">
                       <td className="px-4 py-3">
                         <div className="font-semibold text-neutral-900 dark:text-neutral-100">{asset.name}</div>
-                        <div className="text-[11px] font-mono text-neutral-500">{asset.code || 'Tanpa Kode'}</div>
+                        <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">{asset.code || 'Tanpa Kode'}</div>
                       </td>
                       <td className="px-4 py-3 text-neutral-700 dark:text-neutral-300">
                         <span className="bg-surface-muted px-2 py-0.5 rounded font-medium">{asset.category || 'Umum'}</span>
@@ -251,7 +251,7 @@ export function AdminAsetPage() {
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-right font-mono font-semibold">{asset.quantity}</td>
-                      <td className="px-4 py-3 text-right font-mono text-neutral-600">
+                      <td className="px-4 py-3 text-right font-mono text-neutral-600 dark:text-neutral-300">
                         {asset.purchase_price ? `Rp ${asset.purchase_price.toLocaleString('id-ID')}` : '-'}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -259,7 +259,7 @@ export function AdminAsetPage() {
                           <Button size="sm" variant="ghost" onClick={() => { setEditAsset(asset); setName(asset.name); setCategory(asset.category || 'Elektronik'); setCode(asset.code || ''); setLocation(asset.location || ''); setCondition(asset.condition); setQuantity(asset.quantity); setPurchasePrice(asset.purchase_price || 0); setNotes(asset.notes || ''); setPhotoFile(null); setModalOpen(true); }}>
                             Edit
                           </Button>
-                          <Button size="sm" variant="ghost" className="text-danger-600" onClick={() => setDeleteTarget(asset)}>
+                          <Button size="sm" variant="ghost" className="text-danger-600 dark:text-danger-400" onClick={() => setDeleteTarget(asset)}>
                             Hapus
                           </Button>
                         </div>

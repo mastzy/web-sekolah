@@ -196,7 +196,7 @@ function StudentGamificationView({
 
       {loading && !data ? (
         <Card>
-          <CardBody className="py-12 text-center text-xs text-neutral-500">
+          <CardBody className="py-12 text-center text-xs text-neutral-500 dark:text-neutral-400">
             Memuat profil gamifikasi, badge, dan quest...
           </CardBody>
         </Card>
@@ -241,7 +241,7 @@ function StudentGamificationView({
             />
             <CardBody>
               {activeBadges.length === 0 ? (
-                <p className="text-xs text-neutral-500 text-center py-6">
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 text-center py-6">
                   Belum ada definisi badge aktif.
                 </p>
               ) : (
@@ -262,7 +262,7 @@ function StudentGamificationView({
                             className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
                               earned
                                 ? 'bg-amber-500 text-white shadow'
-                                : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-500'
+                                : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400'
                             }`}
                           >
                             {earned ? (
@@ -281,13 +281,13 @@ function StudentGamificationView({
                               {badge.name}
                             </p>
                             {earned && (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-success-600 shrink-0" />
+                              <CheckCircle2 className="h-3.5 w-3.5 text-success-600 dark:text-success-400 shrink-0" />
                             )}
                           </div>
                           <p className="text-xs text-neutral-600 dark:text-neutral-400">
                             {badge.description || formatCriteriaLabel(badge.criteria)}
                           </p>
-                          <p className="text-[11px] font-mono text-neutral-500 pt-1">
+                          <p className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 pt-1">
                             {earned
                               ? `Diraih: ${formatDateTimeWIB(earned.awarded_at)}`
                               : `Syarat: ${formatCriteriaLabel(badge.criteria)}`}
@@ -310,7 +310,7 @@ function StudentGamificationView({
               />
               <CardBody className="space-y-3">
                 {activeQuests.length === 0 ? (
-                  <p className="text-xs text-neutral-500 text-center py-6">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 text-center py-6">
                     Belum ada quest aktif saat ini.
                   </p>
                 ) : (
@@ -375,7 +375,7 @@ function StudentGamificationView({
                           <p className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
                             {r.reason}
                           </p>
-                          <p className="text-[11px] font-mono text-neutral-500">
+                          <p className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                             {formatDateTimeWIB(r.created_at)}
                           </p>
                         </div>
@@ -437,7 +437,7 @@ function StudentGamificationView({
                     key: 'class',
                     header: 'Kelas',
                     render: (r) => (
-                      <span className="text-xs font-mono text-neutral-500">{r.class_name}</span>
+                      <span className="text-xs font-mono text-neutral-500 dark:text-neutral-400">{r.class_name}</span>
                     ),
                   },
                   {
@@ -867,7 +867,7 @@ export function AdminGamifikasiPage() {
                           <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                             {b.name}
                           </p>
-                          <p className="text-[11px] text-neutral-500">{b.description || '-'}</p>
+                          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{b.description || '-'}</p>
                         </div>
                       </div>
                     ),
@@ -902,7 +902,7 @@ export function AdminGamifikasiPage() {
                           onClick={() => setDeleteBadgeTarget(b)}
                           aria-label={`Hapus ${b.name}`}
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-danger-600" />
+                          <Trash2 className="h-3.5 w-3.5 text-danger-600 dark:text-danger-400" />
                         </Button>
                       </div>
                     ),
@@ -944,7 +944,7 @@ export function AdminGamifikasiPage() {
                         <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                           {q.name}
                         </p>
-                        <p className="text-[11px] text-neutral-500">{q.description || '-'}</p>
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{q.description || '-'}</p>
                       </div>
                     ),
                   },
@@ -978,7 +978,7 @@ export function AdminGamifikasiPage() {
                           onClick={() => setDeleteQuestTarget(q)}
                           aria-label={`Hapus ${q.name}`}
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-danger-600" />
+                          <Trash2 className="h-3.5 w-3.5 text-danger-600 dark:text-danger-400" />
                         </Button>
                       </div>
                     ),
