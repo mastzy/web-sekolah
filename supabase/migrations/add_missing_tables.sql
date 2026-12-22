@@ -474,3 +474,80 @@ begin
       with check (teacher_id = auth.uid());
   end if;
 end $$;
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- TBL: audit_logs
+-- Catatan: Log aktivitas untuk audit trail super_admin & kepala_sekolah.
+-- File ini aman (additive) dan akan menampilkan empty state jika schema cache error.
+-- ----------------------------------------------------------------------------
+create table if not exists public.audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid not null references public.profiles(id) on delete set null,
+  actor_role text not null check (actor_role in ('super_admin', 'kepala_sekolah', 'guru', 'siswa', 'wali_murid')),
+  action text not null check (action in ('create', 'update', 'delete', 'approve', 'reject', 'login', 'logout', 'export', 'import', 'kenaikan_kelas', 'surat_baru', 'izin_disetujui', 'izin_ditolak', 'spp_dibayar', 'spp_dibatal')),
+  entity text not null check (entity in ('siswa', 'guru', 'spp', 'izin', 'jurnal', 'surat', 'kelas', 'keuangan', 'user')),
+  entity_id uuid,
+  details jsonb not null default '{}'::jsonb,
+  ip_address inet,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_audit_actor
+  on public.audit_logs(actor_id, created_at desc);
+
+create index if not exists idx_audit_action
+  on public.audit_logs(action, created_at desc);
+
+create index if not exists idx_audit_entity
+  on public.audit_logs(entity, entity_id);
+
+alter table public.audit_logs enable row level security;
+
+-- Policy: super_admin full access
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'audit_logs'
+      and policyname = 'audit_logs_super_admin_all'
+  ) then
+    create policy audit_logs_super_admin_all on public.audit_logs for all
+      using (exists (
+        select 1 from public.profiles p
+        where p.id = auth.uid() and p.role = 'super_admin'
+      ));
+  end if;
+end $$;
+
+-- Policy: kepala_sekolah baca semua
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'audit_logs'
+      and policyname = 'audit_logs_kepsek_read'
+  ) then
+    create policy audit_logs_kepsek_read on public.audit_logs for select
+      using (exists (
+        select 1 from public.profiles p
+        where p.id = auth.uid() and p.role = 'kepala_sekolah'
+      ));
+  end if;
+end $$;
+
+-- Policy: siswa & wali baca log sendiri
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'audit_logs'
+      and policyname = 'audit_logs_user_read'
+  ) then
+    create policy audit_logs_user_read on public.audit_logs for select
+      using (
+        actor_role in ('siswa', 'wali_murid')
+        and actor_id = auth.uid()
+      );
+  end if;
+end $$;
