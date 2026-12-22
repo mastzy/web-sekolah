@@ -197,3 +197,169 @@ $$;
 
 grant execute on function public.get_wellbeing_aggregates(int, uuid) to authenticated;
 grant execute on function public.get_wellbeing_aggregates(int, uuid) to service_role;
+
+-- ----------------------------------------------------------------------------
+-- TBL: leave_requests
+-- Catatan: Tabel pengajuan izin/sakit untuk siswa dan wali murid.
+-- ----------------------------------------------------------------------------
+create table if not exists public.leave_requests (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students(id) on delete cascade,
+  wali_id uuid references public.profiles(id) on delete set null,
+  type text not null check (type in ('izin', 'sakit')),
+  start_date date not null,
+  end_date date not null,
+  reason text,
+  proof_surat text, -- URL atau path bukti surat dokter
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  reviewed_by uuid references public.profiles(id) on delete set null,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (student_id, start_date, end_date, type)
+);
+
+create index if not exists idx_leave_student
+  on public.leave_requests(student_id, start_date desc);
+
+alter table public.leave_requests enable row level security;
+
+-- Policy: siswa dapat membuat permintaan izin/sakit sendiri
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'leave_requests'
+      and policyname = 'leave_siswa_insert'
+  ) then
+    create policy leave_siswa_insert on public.leave_requests for insert
+      using (auth.uid() = student_id);
+  end if;
+end $$;
+
+-- Policy: wali dapat melihat permintaan anaknya
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'leave_requests'
+      and policyname = 'leave_wali_read'
+  ) then
+    create policy leave_wali_read on public.leave_requests for select
+      using (wali_id = auth.uid());
+  end if;
+end $$;
+
+-- Policy: guru & admin dapat review
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'leave_requests'
+      and policyname = 'leave_guru_admin_review'
+  ) then
+    create policy leave_guru_admin_review on public.leave_requests for all
+      using (
+        exists (
+          select 1 from public.profiles p
+          where p.id = auth.uid() and p.role in ('guru', 'super_admin', 'kepala_sekolah')
+        )
+      );
+  end if;
+end $$;
+
+-- Policy: admin dapat update status
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'leave_requests'
+      and policyname = 'leave_admin_update_status'
+  ) then
+    create policy leave_admin_update_status on public.leave_requests for update
+      using (
+        exists (
+          select 1 from public.profiles p
+          where p.id = auth.uid() and p.role in ('super_admin', 'kepala_sekolah')
+        )
+      )
+      with check (
+        exists (
+          select 1 from public.profiles p
+          where p.id = auth.uid() and p.role in ('super_admin', 'kepala_sekolah')
+        )
+      );
+  end if;
+end $$;
+end $$;
+
+-- ----------------------------------------------------------------------------
+-- TBL: teacher_journals
+-- Catatan: Jurnal mengajar harian untuk guru.
+-- ----------------------------------------------------------------------------
+create table if not exists public.teacher_journals (
+  id uuid primary key default gen_random_uuid(),
+  teacher_id uuid not null references public.profiles(id) on delete cascade,
+  class_id uuid references public.classes(id) on delete set null,
+  subject text not null,
+  date date not null,
+  period int not null check (period >= 1 and period <= 8),
+  topic text,
+  absent_summary text,
+  notes text,
+  created_at timestamptz not null default now(),
+  unique (teacher_id, date, period)
+);
+
+create index if not exists idx_journal_teacher
+  on public.teacher_journals(teacher_id, date desc);
+
+create index if not exists idx_journal_class
+  on public.teacher_journals(class_id, date desc);
+
+alter table public.teacher_journals enable row level security;
+
+-- Policy: super_admin full access
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'teacher_journals'
+      and policyname = 'teacher_journal_super_admin_all'
+  ) then
+    create policy teacher_journal_super_admin_all on public.teacher_journals for all
+      using (exists (
+        select 1 from public.profiles p
+        where p.id = auth.uid() and p.role = 'super_admin'
+      ));
+  end if;
+end $$;
+
+-- Policy: kepala_sekolah baca semua
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'teacher_journals'
+      and policyname = 'teacher_journal_kepsek_read'
+  ) then
+    create policy teacher_journal_kepsek_read on public.teacher_journals for select
+      using (exists (
+        select 1 from public.profiles p
+        where p.id = auth.uid() and p.role = 'kepala_sekolah'
+      ));
+  end if;
+end $$;
+
+-- Policy: guru own journals
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'teacher_journals'
+      and policyname = 'teacher_journal_guru_own'
+  ) then
+    create policy teacher_journal_guru_own on public.teacher_journals for all
+      using (teacher_id = auth.uid())
+      with check (teacher_id = auth.uid());
+  end if;
+end $$;
