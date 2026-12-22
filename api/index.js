@@ -2243,7 +2243,7 @@ var INITIAL_ACADEMIC_EVENTS = [
     event_type: "kegiatan",
     start_date: `${currentMonthPrefix}-18`,
     end_date: `${currentMonthPrefix}-19`,
-    target_roles: ["super_admin", "guru", "siswa", "wali_murid", "kepala_sekolah"],
+    target_roles: ["super_admin", "guru", "guru_bk", "siswa", "wali_murid", "kepala_sekolah"],
     created_by: DEMO_USERS.super_admin.id,
     created_at: "2026-11-26T08:00:00Z"
   },
@@ -2257,6 +2257,28 @@ var INITIAL_ACADEMIC_EVENTS = [
     target_roles: ["super_admin", "guru", "guru_bk", "siswa", "wali_murid", "kepala_sekolah"],
     created_by: DEMO_USERS.kepala_sekolah.id,
     created_at: "2026-11-27T08:00:00Z"
+  },
+  {
+    id: "ev001111-1111-4111-8111-111111111104",
+    title: "Batas Akhir Pembayaran SPP Bulan Ini",
+    description: "Pastikan wali murid mengunggah bukti transfer SPP sebelum jatuh tempo melalui portal SakuSekolah untuk memperoleh kuitansi digital ber-QR.",
+    event_type: "kegiatan",
+    start_date: `${currentMonthPrefix}-20`,
+    end_date: `${currentMonthPrefix}-20`,
+    target_roles: ["super_admin", "guru", "guru_bk", "siswa", "wali_murid", "kepala_sekolah"],
+    created_by: DEMO_USERS.super_admin.id,
+    created_at: "2026-11-28T08:00:00Z"
+  },
+  {
+    id: "ev001111-1111-4111-8111-111111111105",
+    title: "Jadwal Ujian CBT Online Gelombang 1",
+    description: "Sesi CBT online terjadwal untuk siswa kelas X\u2013XII. Guru dapat memantau attempt dan mereset percobaan melalui modul CBT Online.",
+    event_type: "ujian",
+    start_date: `${currentMonthPrefix}-10`,
+    end_date: `${currentMonthPrefix}-12`,
+    target_roles: ["super_admin", "guru", "guru_bk", "siswa", "wali_murid", "kepala_sekolah"],
+    created_by: DEMO_USERS.kepala_sekolah.id,
+    created_at: "2026-11-28T09:00:00Z"
   }
 ];
 var INITIAL_SCHOOL_SETTINGS = {
@@ -7916,7 +7938,11 @@ function createApiApp() {
         if (userClient) {
           const { data, error } = await userClient.from("library_books").select("*").order("created_at", { ascending: false });
           if (error) {
-            res.status(400).json({ error: error.message });
+            if (error.message && (error.message.includes("PGRST205") || error.message.includes("schema cache"))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -8062,7 +8088,11 @@ function createApiApp() {
         if (userClient) {
           const { data, error } = await userClient.from("library_loans").select("*").order("created_at", { ascending: false });
           if (error) {
-            res.status(400).json({ error: error.message });
+            if (error.message && (error.message.includes("PGRST205") || error.message.includes("schema cache"))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -8522,7 +8552,11 @@ function createApiApp() {
         if (userClient) {
           const { data, error } = await userClient.from("assets").select("*").order("created_at", { ascending: false });
           if (error) {
-            res.status(400).json({ error: error.message });
+            if (error.message && (error.message.includes("PGRST205") || error.message.includes("schema cache"))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -8657,7 +8691,11 @@ function createApiApp() {
         if (userClient) {
           const { data, error } = await userClient.from("student_records").select("*").order("occurred_at", { ascending: false });
           if (error) {
-            res.status(400).json({ error: error.message });
+            if (error.message && (error.message.includes("PGRST205") || error.message.includes("schema cache"))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -8771,7 +8809,11 @@ function createApiApp() {
         if (userClient) {
           const { data, error } = await userClient.from("academic_events").select("*").order("start_date", { ascending: true });
           if (error) {
-            res.status(400).json({ error: error.message });
+            if (error.message && (error.message.includes("PGRST205") || error.message.includes("schema cache"))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -8960,7 +9002,11 @@ function createApiApp() {
         if (userClient) {
           const { data, error } = await userClient.from("teacher_attendances").select("*").order("date", { ascending: false });
           if (error) {
-            res.status(400).json({ error: error.message });
+            if (error.message && (error.message.includes("PGRST205") || error.message.includes("schema cache"))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -12879,8 +12925,12 @@ function createApiApp() {
         studentId = stu.id;
         const { data, error } = await userClient.from("wellbeing_checkins").select("*").eq("student_id", studentId).order("checkin_date", { ascending: false }).limit(60);
         if (error) {
-          res.status(500).json({ error: error.message });
-          return;
+          if (error.message && (error.message.includes("PGRST205") || error.message.includes("schema cache"))) {
+            checkins = [];
+          } else {
+            res.status(500).json({ error: error.message });
+            return;
+          }
         }
         checkins = data || [];
       }

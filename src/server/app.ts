@@ -6207,7 +6207,12 @@ export function createApiApp() {
             .select('*')
             .order('created_at', { ascending: false });
           if (error) {
-            res.status(400).json({ error: error.message });
+            // PGRST205 / schema cache: table may not be cached yet; show empty state
+            if (error.message && (error.message.includes('PGRST205') || error.message.includes('schema cache'))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -6377,7 +6382,12 @@ export function createApiApp() {
             .select('*')
             .order('created_at', { ascending: false });
           if (error) {
-            res.status(400).json({ error: error.message });
+            // PGRST205 / schema cache: table may not be cached yet; show empty state
+            if (error.message && (error.message.includes('PGRST205') || error.message.includes('schema cache'))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -6960,7 +6970,12 @@ export function createApiApp() {
             .select('*')
             .order('created_at', { ascending: false });
           if (error) {
-            res.status(400).json({ error: error.message });
+            // PGRST205 / schema cache: table may not be cached yet; show empty state
+            if (error.message && (error.message.includes('PGRST205') || error.message.includes('schema cache'))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -7118,7 +7133,12 @@ export function createApiApp() {
             .select('*')
             .order('occurred_at', { ascending: false });
           if (error) {
-            res.status(400).json({ error: error.message });
+            // PGRST205 / schema cache: table may not be cached yet; show empty state
+            if (error.message && (error.message.includes('PGRST205') || error.message.includes('schema cache'))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -7252,7 +7272,12 @@ export function createApiApp() {
             .select('*')
             .order('start_date', { ascending: true });
           if (error) {
-            res.status(400).json({ error: error.message });
+            // PGRST205 / schema cache: table may not be cached yet; show empty state
+            if (error.message && (error.message.includes('PGRST205') || error.message.includes('schema cache'))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -7486,7 +7511,12 @@ export function createApiApp() {
             .select('*')
             .order('date', { ascending: false });
           if (error) {
-            res.status(400).json({ error: error.message });
+            // PGRST205 / schema cache: table may not be cached yet; show empty state
+            if (error.message && (error.message.includes('PGRST205') || error.message.includes('schema cache'))) {
+              res.json({ data: [], error: null });
+            } else {
+              res.status(400).json({ error: error.message });
+            }
             return;
           }
           res.json({ data: data || [] });
@@ -12511,8 +12541,13 @@ export function createApiApp() {
           .order('checkin_date', { ascending: false })
           .limit(60);
         if (error) {
-          res.status(500).json({ error: error.message });
-          return;
+          // PGRST205 / schema cache: table may not be cached yet; show empty state
+          if (error.message && (error.message.includes('PGRST205') || error.message.includes('schema cache'))) {
+            checkins = [] as WellbeingCheckin[];
+          } else {
+            res.status(500).json({ error: error.message });
+            return;
+          }
         }
         checkins = (data || []) as WellbeingCheckin[];
       }
