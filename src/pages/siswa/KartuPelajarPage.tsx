@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useEduCore } from '../../context/EduCoreContext';
 import { QrCodeSvg } from '../../components/QrCodeSvg';
@@ -22,12 +22,13 @@ export function KartuPelajarPage() {
   const [loading, setLoading] = useState(true);
   const [qrCode, setQrCode] = useState<string | null>(null);
   const { siswa_id } = useParams();
+  const printRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
 
     const loadSiswa = async () => {
-      // Gunakan data demo untuk memastikan tidak ada error type client
+      // Gunakan data demo untuk menghindari error type client
       if (session?.isDemo) {
         setSiswa({
           id: 'demo-siswa-001',
@@ -59,71 +60,12 @@ export function KartuPelajarPage() {
     loadSiswa();
   }, [session?.isDemo]);
 
+  // Fungsionalitas print menggunakan window.print() dengan CSS @media print
   function handlePrint() {
     if (!siswa) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
 
-    const kartuHTML = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
-        <title>Kartu Pelajar SakuSekolah</title>
-        <style>
-          @media print {
-            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .kartu { width: 210mm; min-height: 297mm; margin: 0; padding: 20mm; box-sizing: border-box; }
-          }
-          body { font-family: system-ui, sans-serif; background: white; margin: 0; }
-          .kartu-page { width: 210mm; min-height: 297mm; padding: 20mm; box-sizing: border-box; }
-          .header { text-align: center; margin-bottom: 30px; }
-          .name { font-size: 24px; font-weight: bold; text-align: center; margin: 20px 0; }
-          .id { text-align: center; margin: 10px 0; font-size: 14px; color: #666; }
-          .qr { text-align: center; margin: 30px 0; }
-          .footer { text-align: center; font-size: 12px; color: #666; margin-top: 40px; }
-        </style>
-      </head>
-      <body>
-        <div class="kartu-page kartu">
-          <div class="header">
-            <div class="name">{siswa.nama_lengkap || 'SakuSekolah'}</div>
-            <div class="id">NISN: {siswa.nisn || '—'} | Kelas: {siswa.kelas || '—'} | TA: {siswa.thn_ajaran || '—'}</div>
-          </div>
-
-          {siswa.foto_url && (
-            <div style="text-align: center; margin: 20px 0;">
-              <img src={siswa.foto_url} alt={siswa.nama_lengkap} style={{ width: 80, height: 80, borderRadius: 8, objectFit: 'cover' }} />
-            </div>
-          )}
-
-          {siswa.inisial && (
-            <div style="text-align: center; font-size: 48px; font-weight: bold; color: #1e293b;">
-              {siswa.inisial}
-            </div>
-          )}
-
-          <div class="qr">
-            <h3>QR Code Identitas</h3>
-            {qrCode ? (
-              <img src={qrCode} alt="QR Code Kartu Pelajar" style={{ width: 120, height: 120 }} />
-            ) : (
-              <div style={{ width: 120, height: 120, border: 2dashed #d1d5db, display: 'flex', alignItems: 'center', justifyContent: 'center', color: #6b7280 }}>QR</div>
-            )}
-          </div>
-
-          <div class="footer">
-            <p>SakuSekolah — Kartu Pelajar Digital</p>
-            <p>Nomor: {siswa.id || '—'}</p>
-          </div>
-        </div>
-      </body>
-      </html>
-    `;
-
-    printWindow.document.write(kartuHTML);
-    printWindow.document.close();
-    printWindow.print();
+    // Gunakan window.print() langsung, CSS @media print akan menyembunyikan sidebar/header
+    window.print();
   }
 
   if (loading) {
