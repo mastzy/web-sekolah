@@ -1,4 +1,4 @@
-# Laporan Audit & Polish UI/UX Fase 2 — NexusCampus SIM
+# Laporan Audit & Polish UI/UX Fase 2 — SakuSekolah
 
 ## 1. Audit Fase 0 (Baseline)
 | ID | Kategori | File | Severity | Fix Plan |
@@ -13,10 +13,10 @@
 | A8 | BROKEN_IMG | 7 `<img>` di `src/` | Low | Sebagian sudah memiliki `onError` di baris berikutnya; sisanya dapat memakai `SafeImage` |
 
 ## 2. Daftar Bug Fixed & Polish Diterapkan
-- **Bug #1 (FOUC Dark Mode)**: Menambahkan inline script deteksi `localStorage.getItem('theme')` & `prefers-color-scheme` di [index.html](file:///home/toik-zakiyudin/educore-sim/index.html).
-- **Bug #2 (Mobile Viewport & iOS Zoom)**: Menambahkan `viewport-fit=cover` di [index.html](file:///home/toik-zakiyudin/educore-sim/index.html) dan `font-size: 16px` untuk `input, select, textarea` pada `@media (max-width: 768px)` di [src/styles/theme.css](file:///home/toik-zakiyudin/educore-sim/src/styles/theme.css).
-- **Polish (Z-Index, Motion, A11y, Print)**: Menambahkan skala `--z-*`, `--ease-out-expo`, `--ease-spring`, `--duration-*`, `.animate-page-enter`, global `*:focus-visible`, dan `@media print` di [src/styles/theme.css](file:///home/toik-zakiyudin/educore-sim/src/styles/theme.css).
-- **Empty State Variations**: Menambahkan [src/lib/emptyStateConfig.ts](file:///home/toik-zakiyudin/educore-sim/src/lib/emptyStateConfig.ts) dengan 10 konteks (`invoices`, `tickets`, `cbt`, `students`, `materials`, `news`, `gallery`, `courses`, `risk`, `generic`).
+- **Bug #1 (FOUC Dark Mode)**: Menambahkan inline script deteksi `localStorage.getItem('theme')` & `prefers-color-scheme` di [index.html](file:///home/toik-zakiyudin/sakusekolah-sim/index.html).
+- **Bug #2 (Mobile Viewport & iOS Zoom)**: Menambahkan `viewport-fit=cover` di [index.html](file:///home/toik-zakiyudin/sakusekolah-sim/index.html) dan `font-size: 16px` untuk `input, select, textarea` pada `@media (max-width: 768px)` di [src/styles/theme.css](file:///home/toik-zakiyudin/sakusekolah-sim/src/styles/theme.css).
+- **Polish (Z-Index, Motion, A11y, Print)**: Menambahkan skala `--z-*`, `--ease-out-expo`, `--ease-spring`, `--duration-*`, `.animate-page-enter`, global `*:focus-visible`, dan `@media print` di [src/styles/theme.css](file:///home/toik-zakiyudin/sakusekolah-sim/src/styles/theme.css).
+- **Empty State Variations**: Menambahkan [src/lib/emptyStateConfig.ts](file:///home/toik-zakiyudin/sakusekolah-sim/src/lib/emptyStateConfig.ts) dengan 10 konteks (`invoices`, `tickets`, `cbt`, `students`, `materials`, `news`, `gallery`, `courses`, `risk`, `generic`).
 
 ## 3. TODO Tersisa (Sesi Berikutnya)
 - Migrasi bertahap 41 `<table>` mentah di `src/pages/**` ke `<Table>` responsif (`DataDisplay.tsx`) dengan `data-label`.

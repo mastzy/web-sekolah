@@ -1,6 +1,6 @@
-# Developer API v1 & Webhooks — NexusCampus SIM
+# Developer API v1 & Webhooks — SakuSekolah
 
-Dokumentasi integrasi eksternal resmi untuk **NexusCampus SIM** (juga dipublikasikan secara interaktif di rute `/developers` bila diaktifkan di Pengaturan Admin).
+Dokumentasi integrasi eksternal resmi untuk **SakuSekolah** (juga dipublikasikan secara interaktif di rute `/developers` bila diaktifkan di Pengaturan Admin).
 
 ---
 
@@ -28,12 +28,12 @@ Dokumentasi integrasi eksternal resmi untuk **NexusCampus SIM** (juga dipublikas
 
 ## 3. Verifikasi Signature Webhook
 
-Setiap pengiriman webhook mengirim header `X-EduCore-Signature` berformat `sha256=<hex_hmac>`.
+Setiap pengiriman webhook mengirim header `X-SakuSekolah-Signature` berformat `sha256=<hex_hmac>`.
 
 ```js
 import crypto from 'node:crypto';
 
-export function verifyEduCoreWebhook(rawBody, signatureHeader, secret) {
+export function verifySakuSekolahWebhook(rawBody, signatureHeader, secret) {
   const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(rawBody, 'utf8').digest('hex');
   const a = Buffer.from(expected, 'utf8');
   const b = Buffer.from(String(signatureHeader || '').trim(), 'utf8');

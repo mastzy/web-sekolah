@@ -517,8 +517,11 @@ export function KepsekBriefingPrintPage() {
                 <GraduationCap className="h-6 w-6" />
               </div>
               <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-700 print:text-slate-700">
+                  SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
+                </p>
                 <h1 className="text-lg font-bold tracking-tight text-slate-900">
-                  {schoolSettings.school_name} · Ringkasan Eksekutif Mingguan
+                  {schoolSettings.school_name || 'SakuSekolah'} · Ringkasan Eksekutif Mingguan
                 </h1>
                 <p className="text-xs text-slate-600">
                   {schoolSettings.school_address || 'Laporan Agregat Operasional Sekolah (Tanpa Data Pribadi Siswa)'}

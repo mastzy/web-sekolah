@@ -267,7 +267,7 @@ export function SiswaWellbeingPage() {
                 Saya memahami bahwa data check-in mood, stres, dan jam tidur disimpan secara privat dan
                 hanya digunakan untuk refleksi pribadi serta agregat anonim sekolah, sesuai{' '}
                 <Link to="/privasi" className="text-primary-600 dark:text-primary-400 underline">
-                  Kebijakan Privasi NexusCampus SIM
+                  Kebijakan Privasi SakuSekolah
                 </Link>
                 .
                 {consentCheckedAt ? ` (Tercatat: ${formatDateWIB(consentCheckedAt.slice(0, 10))})` : ''}

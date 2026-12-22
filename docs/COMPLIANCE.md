@@ -1,6 +1,6 @@
-# Tata Kelola Kepatuhan & Privasi Data — NexusCampus SIM
+# Tata Kelola Kepatuhan & Privasi Data — SakuSekolah
 
-Dokumen ini menjelaskan kebijakan retensi data, pemenuhan hak subjek data (*GDPR-lite / UU PDP*), dan prosedur audit di lingkungan **NexusCampus SIM**.
+Dokumen ini menjelaskan kebijakan retensi data, pemenuhan hak subjek data (*GDPR-lite / UU PDP*), dan prosedur audit di lingkungan **SakuSekolah**.
 
 ## 1. Kebijakan Retensi Data Otomatis
 
@@ -20,7 +20,7 @@ Siswa, Wali Murid, Guru, Guru BK, dan Staf dapat mengajukan permintaan data mela
 
 1. **Akses Data (`access`) & Portabilitas (`portability`)**:
    - Subjek data atau wali murid yang sah berhak meminta salinan data terstruktur yang tersimpan pada sistem.
-   - Saat dipenuhi oleh Super Admin, sistem mengekspor bundel `.json` (`educore.compliance.subject_export.v1`) berisi data profil, akademik, presensi, tagihan SPP, sertifikasi, dan log audit terkait ke penyimpanan terenkripsi R2 / local preview store dengan tautan unduhan bertanda tangan (`signed-get`).
+   - Saat dipenuhi oleh Super Admin, sistem mengekspor bundel `.json` (`sakusekolah.compliance.subject_export.v1`) berisi data profil, akademik, presensi, tagihan SPP, sertifikasi, dan log audit terkait ke penyimpanan terenkripsi R2 / local preview store dengan tautan unduhan bertanda tangan (`signed-get`).
 2. **Perbaikan Data (`rectify`)**:
    - Permohonan pembaruan identitas atau catatan yang kurang akurat; diverifikasi oleh Tata Usaha sebelum status ditandai `fulfilled`.
 3. **Penghapusan / Anonimisasi (`delete`)**:

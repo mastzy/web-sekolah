@@ -34,6 +34,7 @@ import {
   INITIAL_TICKETS,
 } from '../lib/demoData';
 import { createBrowserClient, isSupabaseConfigured } from '../lib/supabase/client';
+import { normalizeLegacyBrandText, normalizeLegacySchoolName } from '../lib/brand';
 import { getTodayWIBIso } from '../lib/datetime';
 import { useToast } from './ToastContext';
 import type {
@@ -836,7 +837,16 @@ export function EduCoreProvider({ children }: { children: React.ReactNode }) {
       if (assetRes.data) setSchoolAssets(assetRes.data as SchoolAsset[]);
       if (recRes.data) setStudentRecords(recRes.data as StudentRecord[]);
       if (evRes.data) setAcademicEvents(evRes.data as AcademicEvent[]);
-      if (setRes.data) setSchoolSettings(setRes.data as SchoolSettings);
+      if (setRes.data) {
+        const loadedSettings = setRes.data as SchoolSettings;
+        setSchoolSettings({
+          ...loadedSettings,
+          school_name: normalizeLegacySchoolName(loadedSettings.school_name),
+          motto: loadedSettings.motto
+            ? normalizeLegacyBrandText(loadedSettings.motto)
+            : loadedSettings.motto,
+        });
+      }
       if (tAttRes.data) setTeacherAttendances(tAttRes.data as TeacherAttendance[]);
       try {
         const transRes = await client.from('content_translations').select('*');

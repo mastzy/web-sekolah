@@ -262,7 +262,7 @@ export function SearchPage() {
         ) : loading && !result ? (
           <Card>
             <CardBody className="py-12 text-center text-xs text-neutral-500">
-              Menelusuri indeks pencarian NexusCampus SIM...
+              Menelusuri indeks pencarian SakuSekolah...
             </CardBody>
           </Card>
         ) : !result || result.items.length === 0 ? (

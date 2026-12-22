@@ -31,7 +31,7 @@ async function startServer() {
   }
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[NexusCampus SIM] Server listening on http://0.0.0.0:${PORT}`);
+    console.log(`[SakuSekolah] Server listening on http://0.0.0.0:${PORT}`);
     logEnvReportOnce();
   });
 
@@ -39,10 +39,10 @@ async function startServer() {
   const gracefulShutdown = async (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log(`[EduCore SIM] Menerima sinyal ${signal}, memulai graceful shutdown...`);
+    console.log(`[SakuSekolah] Menerima sinyal ${signal}, memulai graceful shutdown...`);
 
     const forceTimer = setTimeout(() => {
-      console.warn('[EduCore SIM] Timeout graceful shutdown (10s), keluar paksa.');
+      console.warn('[SakuSekolah] Timeout graceful shutdown (10s), keluar paksa.');
       process.exit(1);
     }, 10_000);
     forceTimer.unref();
@@ -54,10 +54,10 @@ async function startServer() {
         viteServer ? viteServer.close() : Promise.resolve(),
       ]);
       clearTimeout(forceTimer);
-      console.log('[EduCore SIM] Shutdown selesai dengan bersih.');
+      console.log('[SakuSekolah] Shutdown selesai dengan bersih.');
       process.exit(0);
     } catch (err) {
-      console.error('[EduCore SIM] Error saat shutdown:', err);
+      console.error('[SakuSekolah] Error saat shutdown:', err);
       clearTimeout(forceTimer);
       process.exit(1);
     }
@@ -68,6 +68,6 @@ async function startServer() {
 }
 
 startServer().catch((err) => {
-  console.error('[EduCore SIM] Fatal startup error:', err);
+  console.error('[SakuSekolah] Fatal startup error:', err);
   process.exit(1);
 });

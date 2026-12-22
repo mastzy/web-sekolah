@@ -1,4 +1,4 @@
-# Panduan Deployment Produksi — NexusCampus SIM (Vercel + Supabase)
+# Panduan Deployment Produksi — SakuSekolah (Vercel + Supabase)
 
 ## 1. Matriks Environment Variable
 
@@ -12,7 +12,7 @@
 | `R2_ACCOUNT_ID` | Server (runtime) | Production + Preview + Development | Opsional (upload) | |
 | `R2_ACCESS_KEY_ID` | Server (runtime) | Production + Preview + Development | Opsional (upload) | |
 | `R2_SECRET_ACCESS_KEY` | Server (runtime) | Production + Preview + Development | Opsional (upload) | |
-| `R2_BUCKET_NAME` | Server (runtime) | Production + Preview + Development | Opsional (upload) | Default: `educore-uploads` |
+| `R2_BUCKET_NAME` | Server (runtime) | Production + Preview + Development | Opsional (upload) | Default: `sakusekolah-uploads` |
 | `TURNSTILE_SECRET_KEY` | Server (runtime) | Production + Preview + Development | Opsional | |
 | `VITE_TURNSTILE_SITE_KEY` | Client (build-time) | Production + Preview + Development | Opsional | |
 | `BACKUP_ENCRYPTION_KEY` | Server (runtime) | Production + Preview + Development | Opsional | 64 hex chars (AES-256) |

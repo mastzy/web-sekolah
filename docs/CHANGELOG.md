@@ -1,4 +1,4 @@
-# Changelog — NexusCampus SIM
+# Changelog — SakuSekolah
 
 ## [Chunk Load Error Fix] — 2026-12-18
 - `lazyWithRetry`: retry + auto-reload sekali saat chunk load error (anti-loop via sessionStorage).

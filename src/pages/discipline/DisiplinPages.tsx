@@ -194,7 +194,10 @@ export function DisiplinPrintPage() {
   return (
     <div className="min-h-screen bg-white text-neutral-900 p-8 max-w-3xl mx-auto space-y-6 print:p-0">
       <div className="text-center border-b-2 border-neutral-900 pb-4 space-y-1">
-        <h2 className="text-xl font-bold uppercase">{schoolSettings.school_name}</h2>
+        <p className="text-xs font-semibold uppercase tracking-wider">
+          SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
+        </p>
+        <h2 className="text-xl font-bold uppercase">{schoolSettings.school_name || 'SakuSekolah'}</h2>
         <p className="text-xs text-neutral-600">{schoolSettings.school_address} · Telp: {schoolSettings.school_phone}</p>
         <h3 className="text-sm font-bold uppercase tracking-wider mt-3">SURAT KETERANGAN / LAPORAN DISIPLIN SISWA</h3>
       </div>

@@ -449,7 +449,7 @@ export function AdminMasterDataPage() {
   const handleExportCurrentTab = () => {
     if (tab === 'students') {
       downloadCsv(
-        'educore_data_siswa.csv',
+        'sakusekolah_data_siswa.csv',
         ['NISN', 'Nama Siswa', 'Kelas', 'Wali Murid', 'Angkatan', 'Status'],
         enrichedStudents.map((s) => [
           s.nisn,
@@ -462,7 +462,7 @@ export function AdminMasterDataPage() {
       );
     } else if (tab === 'teachers') {
       downloadCsv(
-        'educore_profil_pengguna.csv',
+        'sakusekolah_profil_pengguna.csv',
         ['Nama Lengkap', 'Peran', 'NIP', 'NISN', 'Telepon'],
         filteredProfiles.map((p) => [
           p.full_name,
@@ -474,7 +474,7 @@ export function AdminMasterDataPage() {
       );
     } else if (tab === 'classes') {
       downloadCsv(
-        'educore_daftar_kelas.csv',
+        'sakusekolah_daftar_kelas.csv',
         ['Nama Kelas', 'Tingkat', 'Wali Kelas', 'Jumlah Siswa'],
         filteredClasses.map((cls) => {
           const teacher = profiles.find((p) => p.id === cls.homeroom_teacher_id);
@@ -489,7 +489,7 @@ export function AdminMasterDataPage() {
       );
     } else {
       downloadCsv(
-        'educore_audit_logs.csv',
+        'sakusekolah_audit_logs.csv',
         ['Waktu', 'Aktor', 'Aksi', 'Entitas', 'ID Entitas', 'Payload'],
         filteredAuditLogs.map((log) => {
           const actor = profiles.find((p) => p.id === log.actor_id);

@@ -319,9 +319,9 @@ export function AdminWebhooksPage() {
           <Alert variant="info" title="Worker Retry In-Process (setTimeout, Maks 3x)">
             Pengiriman webhook berjalan asinkron di dalam proses Express dengan exponential backoff (percobaan ke-2 +1 detik, percobaan ke-3 +4 detik). Batasan: antrean retry di memori akan hilang apabila server restart sebelum percobaan ulang selesai.
           </Alert>
-          <Alert variant="success" title="Proteksi SSRF & Verifikasi X-EduCore-Signature">
+          <Alert variant="success" title="Proteksi SSRF & Verifikasi X-SakuSekolah-Signature">
             Setiap URL divalidasi terhadap SSRF (menolak localhost, IP privat RFC1918, dan link-local metadata 169.254.169.254). Payload ditandatangani dengan header{' '}
-            <code className="font-mono text-[11px]">X-EduCore-Signature: sha256=HMAC(body, secret)</code>.
+            <code className="font-mono text-[11px]">X-SakuSekolah-Signature: sha256=HMAC(body, secret)</code>.
           </Alert>
         </div>
 
@@ -439,7 +439,7 @@ export function AdminWebhooksPage() {
                 <span>Gunakan timingSafeEqual saat memeriksa header</span>
               </div>
               <pre className="rounded-xl bg-neutral-950 text-neutral-100 p-4 text-[11px] font-mono overflow-x-auto leading-relaxed">
-{`const sig = req.headers['x-educore-signature'];
+{`const sig = req.headers['x-sakusekolah-signature'];
 const expected = 'sha256=' + crypto
   .createHmac('sha256', WEBHOOK_SECRET)
   .update(rawBody)
@@ -563,7 +563,7 @@ const valid = crypto.timingSafeEqual(
           <Input
             label="Target URL"
             type="url"
-            placeholder="https://hooks.domainanda.id/educore"
+            placeholder="https://hooks.domainanda.id/sakusekolah"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             required

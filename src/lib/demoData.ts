@@ -879,7 +879,7 @@ export const INITIAL_ANNOUNCEMENTS: Announcement[] = [
     id: '99991111-1111-4111-8111-111111111102',
     title: 'Batas Akhir Pembayaran SPP Bulan Desember',
     content:
-      'Wali murid dapat mengunggah bukti transfer SPP melalui portal EduCore untuk mendapatkan kuitansi digital ber-QR otomatis setelah verifikasi Tata Usaha.',
+      'Wali murid dapat mengunggah bukti transfer SPP melalui portal SakuSekolah untuk mendapatkan kuitansi digital ber-QR otomatis setelah verifikasi Tata Usaha.',
     target_roles: ['super_admin', 'wali_murid', 'kepala_sekolah'],
     is_active: true,
     published_by: DEMO_USERS.super_admin.id,
@@ -1167,7 +1167,7 @@ export const INITIAL_ACADEMIC_EVENTS: AcademicEvent[] = [
 
 export const INITIAL_SCHOOL_SETTINGS: SchoolSettings = {
   id: 1,
-  school_name: 'SMA Negeri EduCore Nusantara',
+  school_name: 'SMA Negeri SakuSekolah Nusantara',
   school_address: 'Jl. Pendidikan Terpadu No. 45, Kota Bandung, Jawa Barat',
   school_phone: '(022) 720-4588',
   school_email: 'tatausaha@sekolah.toikzakiyudin.my.id',
@@ -1725,7 +1725,7 @@ export const INITIAL_COLLAB_DOCUMENTS: CollabDocumentRecord[] = [
   {
     id: 'cd001111-1111-4111-8111-111111111102',
     title: 'Draft Surat Edaran Pemberitahuan Jadwal Pembagian Rapor',
-    content_markdown: `# Surat Edaran Resmi Sekolah\n\n**Nomor:** 421.3/108/SMA-EDUCORE/2026\n**Perihal:** Pemberitahuan Pengambilan Rapor Semester Ganjil\n\nKepada Yth. Bapak/Ibu Wali Murid SMA EduCore,\n\nDengan hormat, kami menginformasikan bahwa pembagian rapor hasil belajar semester ganjil akan dilaksanakan pada hari Sabtu mendatang pukul 08.00–11.30 WIB.\n\n- Wali murid dimohon memeriksa ringkasan rapor sementara di portal **NexusCampus SIM**.\n- Konsultasi akademik tersedia bersama wali kelas dan Guru BK.`,
+    content_markdown: `# Surat Edaran Resmi Sekolah\n\n**Nomor:** 421.3/108/SMA-SAKUSEKOLAH/2026\n**Perihal:** Pemberitahuan Pengambilan Rapor Semester Ganjil\n\nKepada Yth. Bapak/Ibu Wali Murid SMA SakuSekolah,\n\nDengan hormat, kami menginformasikan bahwa pembagian rapor hasil belajar semester ganjil akan dilaksanakan pada hari Sabtu mendatang pukul 08.00–11.30 WIB.\n\n- Wali murid dimohon memeriksa ringkasan rapor sementara di portal **SakuSekolah**.\n- Konsultasi akademik tersedia bersama wali kelas dan Guru BK.`,
     doc_type: 'letter_draft',
     collaborators: [DEMO_USERS.super_admin.id, DEMO_USERS.kepala_sekolah.id],
     is_readonly: false,
@@ -1992,7 +1992,7 @@ export const INITIAL_CONTENT_TRANSLATIONS: ContentTranslationRecord[] = [
     locale: 'en',
     title: 'December Tuition (SPP) Payment Deadline',
     content:
-      'Parents and guardians can upload tuition transfer receipts through the EduCore portal to automatically receive a QR-verified digital receipt after Finance Office verification.',
+      'Parents and guardians can upload tuition transfer receipts through the SakuSekolah portal to automatically receive a QR-verified digital receipt after Finance Office verification.',
     status: 'published',
     translated_by: DEMO_USERS.super_admin.id,
     created_at: '2026-12-06T09:00:00Z',

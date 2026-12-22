@@ -270,12 +270,12 @@ export function DashboardLayout({
                 <div className="min-w-0">
                   <span
                     className="block font-display font-semibold tracking-tight text-sm text-neutral-900 dark:text-neutral-50 truncate"
-                    title={schoolSettings.school_name || 'NexusCampus SIM'}
+                    title={`${schoolSettings.school_name || 'SakuSekolah'} — Satu Pintu Informasi & Layanan Sekolah`}
                   >
-                    {schoolSettings.school_name || 'NexusCampus SIM'}
+                    {schoolSettings.school_name || 'SakuSekolah'}
                   </span>
                   <span className="block text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
-                    TA {schoolSettings.active_academic_year || '2026/2027'}
+                    SakuSekolah · TA {schoolSettings.active_academic_year || '2026/2027'}
                   </span>
                 </div>
               </Link>
@@ -328,7 +328,7 @@ export function DashboardLayout({
                     <GraduationCap className="h-4 w-4" />
                   </div>
                   <span className="font-display font-semibold text-sm text-neutral-900 dark:text-neutral-50 truncate">
-                    {schoolSettings.school_name || 'NexusCampus SIM'}
+                    {schoolSettings.school_name || 'SakuSekolah'}
                   </span>
                 </div>
                 <button
@@ -462,7 +462,7 @@ export function DashboardLayout({
       <Modal
         open={profileOpen}
         onClose={() => setProfileOpen(false)}
-        title="Profil Akun NexusCampus SIM"
+        title="Profil Akun SakuSekolah"
         description="Informasi akun aktif dan status lingkungan sesi saat ini."
         maxWidthClass="max-w-md"
       >
@@ -499,7 +499,7 @@ export function DashboardLayout({
             )}
             <div className="flex justify-between gap-4">
               <dt className="text-neutral-500">Sekolah</dt>
-              <dd className="font-medium text-right">{schoolSettings.school_name}</dd>
+              <dd className="font-medium text-right">{schoolSettings.school_name || 'SakuSekolah'}</dd>
             </div>
           </dl>
         </div>

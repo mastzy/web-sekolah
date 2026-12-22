@@ -37,7 +37,7 @@ export function LaporanTerpaduPage() {
 
   const exportCsv = () => {
     let dataToExport: Array<Record<string, string | number>> = [];
-    let filename = 'laporan_educore.csv';
+    let filename = 'laporan_sakusekolah.csv';
 
     if (reportType === 'keuangan') {
       dataToExport = invoices.map((inv) => ({
@@ -128,7 +128,10 @@ export function LaporanTerpaduPage() {
         <CardBody className="space-y-6">
           {/* Print Kop Surat Header */}
           <div className="hidden print:block text-center border-b-2 border-neutral-900 pb-4 space-y-1">
-            <h2 className="text-xl font-bold uppercase">{schoolSettings.school_name}</h2>
+            <p className="text-xs font-semibold uppercase tracking-wider">
+              SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
+            </p>
+            <h2 className="text-xl font-bold uppercase">{schoolSettings.school_name || 'SakuSekolah'}</h2>
             <p className="text-xs text-neutral-600">{schoolSettings.school_address} · Telp: {schoolSettings.school_phone}</p>
             <h3 className="text-sm font-bold uppercase tracking-wider mt-3">LAPORAN TERPADU SEKOLAH ({reportType.toUpperCase()})</h3>
           </div>
@@ -199,7 +202,7 @@ export function LaporanTerpaduPage() {
             <div className="text-center">
               <p>Administrator / TU</p>
               <div className="h-16"></div>
-              <p className="font-semibold border-b border-neutral-900 inline-block px-8">Tim Administrasi EduCore</p>
+              <p className="font-semibold border-b border-neutral-900 inline-block px-8">Tim Administrasi SakuSekolah</p>
             </div>
           </div>
         </CardBody>

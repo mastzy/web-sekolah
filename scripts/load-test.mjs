@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * EduCore SIM — Native Node.js Load Test Script (Zero External Dependencies)
+ * SakuSekolah — Native Node.js Load Test Script (Zero External Dependencies)
  *
  * Target: Mengukur baseline latensi (p50, p95, p99) & error rate pada endpoint ringan:
  *   1) GET /api/health

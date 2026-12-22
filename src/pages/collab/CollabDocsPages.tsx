@@ -304,7 +304,7 @@ export function CollabDocsPage() {
   >(null);
   const [exportClassId, setExportClassId] = useState('');
   const [exportSubject, setExportSubject] = useState('Umum');
-  const [exportLetterNumber, setExportLetterNumber] = useState('421.3/112/EDUCORE/2026');
+  const [exportLetterNumber, setExportLetterNumber] = useState('421.3/112/SAKUSEKOLAH/2026');
   const [exportRecipient, setExportRecipient] = useState('Bapak/Ibu Wali Murid');
   const [exportMeetingDate, setExportMeetingDate] = useState(() =>
     new Date().toISOString().slice(0, 10)
@@ -1257,8 +1257,11 @@ export function CollabDocsPage() {
           <div className="space-y-4">
             <div className="rounded-xl border border-border-subtle bg-white text-neutral-900 p-6 space-y-3 print:border-0">
               <div className="border-b-2 border-neutral-900 pb-3 text-center">
+                <p className="text-[11px] font-semibold uppercase tracking-wider">
+                  SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
+                </p>
                 <p className="text-xs font-bold uppercase tracking-wider">
-                  {schoolSettings.school_name}
+                  {schoolSettings.school_name || 'SakuSekolah'}
                 </p>
                 <p className="text-[11px] text-neutral-600">{schoolSettings.school_address}</p>
               </div>

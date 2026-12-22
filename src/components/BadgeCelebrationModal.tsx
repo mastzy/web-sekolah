@@ -69,7 +69,7 @@ export function BadgeCelebrationModal({
           <span>Selamat! Badge Baru Diraih</span>
         </span>
       }
-      description="Pencapaian Anda tercatat otomatis dari aktivitas belajar & kedisiplinan di EduCore."
+      description="Pencapaian Anda tercatat otomatis dari aktivitas belajar & kedisiplinan di SakuSekolah."
     >
       <div className="relative overflow-hidden rounded-xl border border-amber-200 dark:border-amber-800/60 bg-gradient-to-br from-amber-50 via-white to-primary-50 dark:from-amber-950/30 dark:via-surface-card dark:to-primary-950/30 p-5 text-center space-y-4">
         {/* Decorative Confetti Sparks */}

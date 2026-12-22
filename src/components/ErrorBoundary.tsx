@@ -26,7 +26,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error) {
-    console.error('[EduCore ErrorBoundary]', error);
+    console.error('[SakuSekolah ErrorBoundary]', error);
     try {
       void fetch('/api/telemetry/client-error', {
         method: 'POST',

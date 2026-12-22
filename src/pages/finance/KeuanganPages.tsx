@@ -24,7 +24,6 @@ import { EmptyState } from '../../components/UiStates';
 import { QrCodeSvg } from '../../components/QrCodeSvg';
 import { useEduCore } from '../../context/EduCoreContext';
 import { getTodayWIBIso } from '../../lib/datetime';
-import { env } from '../../lib/env';
 import { maskStudentName } from '../../lib/demoData';
 import type { InvoiceStatus } from '../../types/educore';
 
@@ -1395,8 +1394,10 @@ export function WaliKuitansiPage() {
     );
   }
 
-  const baseUrl =
-    env.appUrl || (typeof window !== 'undefined' ? window.location.origin : '');
+  const baseUrl = (
+    (import.meta.env.VITE_PUBLIC_APP_URL ?? '').trim() ||
+    (typeof window !== 'undefined' ? window.location.origin : '')
+  ).replace(/\/+$/, '');
   const verifyUrl = `${baseUrl}/verify/${invoice.receipt_code}`;
 
   return (
@@ -1427,11 +1428,14 @@ export function WaliKuitansiPage() {
         <div className="flex items-start justify-between gap-4 pb-6 border-b border-slate-200">
           <div>
             <p className="text-xs font-medium text-indigo-600">
-              {schoolSettings?.school_name || 'NexusCampus SIM'} · Kuitansi SPP
+              SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
             </p>
             <h2 className="mt-1 text-xl font-bold text-slate-900">
               Tanda Terima Pembayaran Sah
             </h2>
+            <p className="mt-1 text-xs font-semibold text-slate-700">
+              {schoolSettings?.school_name || 'SakuSekolah'} · Kuitansi SPP
+            </p>
             {schoolSettings?.school_address && (
               <p className="text-[11px] text-slate-500 mt-0.5">{schoolSettings.school_address}</p>
             )}
@@ -1570,7 +1574,12 @@ export function PublicVerifyPage() {
         <div className="flex items-center justify-between pb-4 border-b border-slate-200">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-indigo-600" />
-            <span className="font-semibold text-slate-900">Verifikasi Kuitansi SPP</span>
+            <div>
+              <span className="block font-semibold text-slate-900">Verifikasi Kuitansi SPP</span>
+              <span className="block text-[10px] text-slate-500">
+                SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
+              </span>
+            </div>
           </div>
           <Link to="/login" className="text-xs font-medium text-indigo-600 hover:underline">
             Portal Login

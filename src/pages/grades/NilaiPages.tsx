@@ -647,7 +647,7 @@ export function RaporSementaraPage({ mode }: { mode: 'siswa' | 'wali' }) {
           <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
-                Laporan Hasil Belajar Sementara — NexusCampus SIM
+                Laporan Hasil Belajar Sementara — SakuSekolah
               </h2>
               {activeStudent && (
                 <p className="text-xs text-slate-600 mt-0.5">
@@ -758,10 +758,10 @@ export function RaporPrintPage({ mode }: { mode: 'siswa' | 'wali' }) {
         <div className="border-b-2 border-slate-900 pb-4 mb-6 flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
-              Sistem Informasi Manajemen Akademik Terpadu
+              SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
             </p>
             <h1 className="mt-1 text-2xl font-bold text-slate-900">
-              {schoolSettings?.school_name || 'SMA NEGERI / EDUCORE SIM'}
+              {schoolSettings?.school_name || 'SMA Negeri / SakuSekolah'}
             </h1>
             <p className="text-xs text-slate-600 mt-0.5">
               {schoolSettings?.school_address || 'Laporan Hasil Belajar Sementara (Mid-Term / Semester Academic Transcript)'}

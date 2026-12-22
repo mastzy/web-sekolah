@@ -1,4 +1,4 @@
-# NexusCampus SIM — Manual E2E Verification Checklist (`manual`)
+# SakuSekolah — Manual E2E Verification Checklist (`manual`)
 
 > **Status Otomasi (Modul 6A):** `manual` (Sesuai keputusan arsitektur, `@playwright/test` tidak diinstal di container; seluruh pengujian E2E terdokumentasi di checklist ini hingga Production Freeze).
 
@@ -40,7 +40,7 @@ Checklist ini memverifikasi seluruh alur kritis end-to-end baik pada **Mode Demo
 - [ ] **Developer API**: `/dashboard/admin/api-keys` -> buat key (`ec_...`) -> panggil `GET /api/v1/students` dengan `Authorization: Bearer ec_...` -> `HTTP 200` dengan header `X-RateLimit-*` dan tercatat di log.
 - [ ] **Webhooks + Proteksi SSRF (Vercel Serverless Retry)**: `/dashboard/admin/webhooks`:
   - [ ] Percobaan mendaftarkan `http://localhost:3000/hook` atau `http://169.254.169.254/latest/meta-data` ditolak `HTTP 400`.
-  - [ ] Webhook URL publik tersimpan, secret ditampilkan satu kali, klik **Test** menghasilkan baris di `Riwayat Pengiriman` beserta signature `X-EduCore-Signature: sha256=...` (retry backoff in-process tanpa BullMQ/Redis agar kompatibel dengan Vercel serverless).
+  - [ ] Webhook URL publik tersimpan, secret ditampilkan satu kali, klik **Test** menghasilkan baris di `Riwayat Pengiriman` beserta signature `X-SakuSekolah-Signature: sha256=...` (retry backoff in-process tanpa BullMQ/Redis agar kompatibel dengan Vercel serverless).
 - [ ] **Backup `.zip` Bundling & Disaster Recovery**: `/dashboard/admin/backup` -> klik **Buat Backup Sekarang** -> snapshot baru dengan 16 file CSV + 1 arsip `.zip` & checksum SHA-256 muncul:
   - [ ] Klik **Unduh Semua (.zip)** (`GET /api/admin/backup/:id/download-url`) mengunduh file arsip valid berisi 16 `.csv` + `manifest.json` (atau `.zip.enc` bila `BACKUP_ENCRYPTION_KEY` aktif).
   - [ ] Klik **Unduh** pada salah satu tabel tetap mengunduh CSV tabel spesifik.

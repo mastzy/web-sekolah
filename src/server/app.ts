@@ -40,6 +40,7 @@ import {
   verifyLocalPreviewSignature,
 } from '../lib/r2/client';
 import { addDaysWIBIso, getTodayWIBIso } from '../lib/datetime';
+import { normalizeLegacySchoolName } from '../lib/brand';
 import { verifyTurnstileToken } from '../lib/turnstile';
 import {
   GeminiSchemaError,
@@ -1457,7 +1458,7 @@ export function createApiApp() {
 
       const payload = {
         ok: true,
-        service: 'nexuscampus-sim',
+        service: 'sakusekolah',
         status: 'ok',
         dateWib: getTodayWIBIso(),
         supabaseConfigured,
@@ -2247,7 +2248,7 @@ export function createApiApp() {
         }
 
         const safeEmail =
-          row.email || `${cleanNisn.replace(/[^a-zA-Z0-9]/g, '')}@siswa.educore.local`;
+          row.email || `${cleanNisn.replace(/[^a-zA-Z0-9]/g, '')}@siswa.sakusekolah.local`;
         const safePassword =
           row.password || `${crypto.randomBytes(9).toString('base64url')}A1!`;
 
@@ -9058,7 +9059,9 @@ export function createApiApp() {
           res.json({
             data: {
               published: Boolean((data as { developers_portal_published?: boolean }).developers_portal_published),
-              school_name: (data as { school_name?: string }).school_name || INITIAL_SCHOOL_SETTINGS.school_name,
+              school_name: normalizeLegacySchoolName(
+                (data as { school_name?: string }).school_name || INITIAL_SCHOOL_SETTINGS.school_name
+              ),
             },
           });
           return;
@@ -9883,10 +9886,10 @@ export function createApiApp() {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'User-Agent': 'EduCore-Webhook/1.0',
-              'X-EduCore-Event': params.event,
-              'X-EduCore-Delivery': String(params.deliveryId),
-              'X-EduCore-Signature': signature,
+              'User-Agent': 'SakuSekolah-Webhook/1.0',
+              'X-SakuSekolah-Event': params.event,
+              'X-SakuSekolah-Delivery': String(params.deliveryId),
+              'X-SakuSekolah-Signature': signature,
             },
             body: bodyJson,
             redirect: 'error',
@@ -10701,7 +10704,7 @@ export function createApiApp() {
       });
       const { buffer: finalZipBuffer, encrypted: zipEncrypted } =
         encryptBackupBufferIfConfigured(plainZipBuffer);
-      const zipFilename = `educore-backup-${dateFolder}.zip${zipEncrypted ? '.enc' : ''}`;
+      const zipFilename = `sakusekolah-backup-${dateFolder}.zip${zipEncrypted ? '.enc' : ''}`;
       const zipObjectKey = `backups/${dateFolder}/${backupId}/${zipFilename}`;
       const zipContentType = zipEncrypted ? 'application/octet-stream' : 'application/zip';
 
@@ -10862,7 +10865,7 @@ export function createApiApp() {
         if (parts.length >= 3 && parts[0] === 'backups') {
           const dateFolder = parts[1];
           const bId = parts[2];
-          zipObjectKey = `backups/${dateFolder}/${bId}/educore-backup-${dateFolder}.zip${backup.encrypted ? '.enc' : ''}`;
+          zipObjectKey = `backups/${dateFolder}/${bId}/sakusekolah-backup-${dateFolder}.zip${backup.encrypted ? '.enc' : ''}`;
         }
       }
 
@@ -10876,7 +10879,7 @@ export function createApiApp() {
         return;
       }
 
-      const filename = zipObjectKey.split('/').pop() || 'educore-backup.zip';
+      const filename = zipObjectKey.split('/').pop() || 'sakusekolah-backup.zip';
       const signed = await createPresignedGetUrl(zipObjectKey);
       res.json({
         data: {
@@ -14642,7 +14645,7 @@ export function createApiApp() {
             .from('letters')
             .insert({
               subject: doc.title,
-              letter_number: letter_number || `421.3/${Date.now().toString().slice(-4)}/EDUCORE`,
+              letter_number: letter_number || `421.3/${Date.now().toString().slice(-4)}/SAKUSEKOLAH`,
               recipient: recipient || 'Wali Murid / Umum',
               body: doc.content_markdown,
               created_by: identity.userId,
@@ -14699,7 +14702,7 @@ export function createApiApp() {
               : null,
           formattedMeta: {
             title: doc.title,
-            letter_number: letter_number || '421.3/DRAFT/EDUCORE',
+            letter_number: letter_number || '421.3/DRAFT/SAKUSEKOLAH',
             recipient: recipient || 'Pihak Terkait',
             meeting_date: meeting_date || getTodayWIBIso(),
             author: identity.fullName,
@@ -16170,7 +16173,7 @@ export function createApiApp() {
             );
             bundlePayload = {
               exported_at: nowIso,
-              schema: 'educore.compliance.subject_export.v1',
+              schema: 'sakusekolah.compliance.subject_export.v1',
               subject: {
                 subject_id: targetReq.subject_id,
                 subject_type: targetReq.subject_type,
@@ -16244,7 +16247,7 @@ export function createApiApp() {
 
             bundlePayload = {
               exported_at: nowIso,
-              schema: 'educore.compliance.subject_export.v1',
+              schema: 'sakusekolah.compliance.subject_export.v1',
               subject: {
                 subject_id: targetReq.subject_id,
                 subject_type: targetReq.subject_type,
@@ -17410,7 +17413,7 @@ export function createApiApp() {
   app.use(
     (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
       serverErrorTimestamps.push(Date.now());
-      console.error('[EduCore API Error]', err);
+      console.error('[SakuSekolah API Error]', err);
       const message =
         err instanceof Error
           ? err.message

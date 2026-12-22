@@ -1,4 +1,4 @@
-# Runbook Operasional & Pemulihan Bencana — NexusCampus SIM
+# Runbook Operasional & Pemulihan Bencana — SakuSekolah
 
 Panduan singkat tim DevOps / Tata Usaha untuk operasional harian, pemantauan, rotasi secret, dan pemulihan insiden.
 

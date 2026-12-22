@@ -1,6 +1,6 @@
-# Keamanan Sistem — NexusCampus SIM
+# Keamanan Sistem — SakuSekolah
 
-Dokumen ini merangkum kontrol keamanan berlapis (*defense-in-depth*) pada **NexusCampus SIM**.
+Dokumen ini merangkum kontrol keamanan berlapis (*defense-in-depth*) pada **SakuSekolah**.
 
 ---
 
@@ -14,7 +14,7 @@ Semua respons API dan server Express menerapkan header berikut:
 
 ## 2. Kriptografi, API Keys & Webhook HMAC
 - **API Keys (`/api/v1/*`)**: Key berformat `ec_...` tidak pernah disimpan plaintext; hanya hash SHA-256 yang disimpan dan diverifikasi dengan perbandingan constant-time (`verifySha256ConstantTime` via `crypto.timingSafeEqual`).
-- **Webhooks**: Payload ditandatangani HMAC SHA-256 (`X-EduCore-Signature: sha256=...`) dan seluruh target URL divalidasi anti-SSRF (menolak `localhost`, loopback, IP privat RFC1918, IPv6 lokal, serta link-local metadata `169.254.169.254` termasuk hasil resolusi DNS).
+- **Webhooks**: Payload ditandatangani HMAC SHA-256 (`X-SakuSekolah-Signature: sha256=...`) dan seluruh target URL divalidasi anti-SSRF (menolak `localhost`, loopback, IP privat RFC1918, IPv6 lokal, serta link-local metadata `169.254.169.254` termasuk hasil resolusi DNS).
 - **Backup Terenkripsi**: Jika `BACKUP_ENCRYPTION_KEY` diisi, seluruh CSV dan arsip `.zip` dienkripsi `AES-256-GCM` (format header `ECBK1` + IV 12 byte + AuthTag 16 byte + ciphertext) sebelum dikirim ke R2.
 - **PIN Wali Murid**: Di-hash menggunakan `crypto.scrypt` dengan salt acak per pengguna.
 

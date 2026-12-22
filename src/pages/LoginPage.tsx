@@ -143,7 +143,12 @@ export function LoginPage() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600 text-white">
               <GraduationCap className="h-4 w-4" />
             </span>
-            <span>NexusCampus SIM</span>
+            <span className="flex flex-col leading-tight">
+              <span>SakuSekolah</span>
+              <span className="text-[10px] font-medium text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
+                Satu Pintu Informasi &amp; Layanan Sekolah
+              </span>
+            </span>
           </Link>
 
           <div className="flex items-center gap-3 shrink-0">
@@ -166,8 +171,8 @@ export function LoginPage() {
           <div className="relative h-56 sm:h-64 lg:h-72 overflow-hidden bg-neutral-900">
             {!heroImgError ? (
               <img
-                src="/src/assets/images/educore_campus_hero_1796744251858.jpg"
-                alt="Gedung sekolah modern NexusCampus SIM"
+                src="/src/assets/images/sakusekolah_campus_hero_1796744251858.jpg"
+                alt="Gedung sekolah modern SakuSekolah"
                 referrerPolicy="no-referrer"
                 onError={() => setHeroImgError(true)}
                 className="w-full h-full object-cover"
@@ -180,7 +185,7 @@ export function LoginPage() {
             <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/90 via-neutral-950/35 to-transparent" />
             <div className="absolute bottom-5 left-6 right-6 text-white">
               <p className="text-xs text-neutral-300">
-                Sistem Informasi Manajemen Sekolah Terpadu
+                SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
               </p>
               <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight leading-tight text-balance">
                 Satu portal terpadu untuk seluruh warga sekolah.

@@ -1,4 +1,6 @@
-# NexusCampus SIM
+# SakuSekolah
+
+> **Satu Pintu Informasi & Layanan Sekolah**
 
 Sistem Informasi Manajemen Sekolah terpadu berbasis **React + Vite + TypeScript + Tailwind CSS + Express + Supabase PostgreSQL** dengan dukungan 6 role (`super_admin`, `guru`, `guru_bk`, `siswa`, `wali_murid`, `kepala_sekolah`), verifikasi kuitansi SPP publik ber-QR (`/verify/:receipt_code`), ujian CBT anti-cheat ber-timer server + **AI Question Generator**, penilaian rapor bobot server + cetak PDF, tiket layanan & konseling anonim dengan triase **Gemini AI** & thread balasan, penyimpanan bukti terproteksi **Cloudflare R2**, proteksi bot **Cloudflare Turnstile**, serta **Mode Demo 1-Klik** untuk pengujian instan.
 
@@ -28,7 +30,7 @@ Sistem Informasi Manajemen Sekolah terpadu berbasis **React + Vite + TypeScript 
   - **AI Question Generator** berbasis Gemini 2.5 Flash (`POST /api/ai/generate-questions`, 3–10 soal) dengan pratinjau/edit soal sebelum disimpan (*human-in-the-loop*), fallback draf di Mode Demo, serta **rate limit server 3 request/guru/hari**.
 - **Modul 3 — Keuangan SPP, Ekspor CSV & Kuitansi QR**:
   - Ringkasan pemasukan/tunggakan (`GET /api/invoices/summary`), filter kelas/periode/status, pencarian, paginasi, tombol **Ekspor CSV** (`papaparse`), serta modal **Pratinjau → Konfirmasi** tagihan massal (`POST /api/invoices/bulk-generate`).
-  - Pratinjau gambar & validasi format/ukuran (`≤ 2 MB`) di browser sebelum upload ke R2 (`/dashboard/wali/tagihan`), penolakan dengan alasan wajib, dan cetak kuitansi QR dinamis (`env.appUrl` + `/verify/:receipt_code`).
+  - Pratinjau gambar & validasi format/ukuran (`≤ 2 MB`) di browser sebelum upload ke R2 (`/dashboard/wali/tagihan`), penolakan dengan alasan wajib, dan cetak kuitansi QR dinamis (`VITE_PUBLIC_APP_URL || window.location.origin` + `/verify/:receipt_code`).
 - **Modul 4 — Layanan Terpadu, Konseling BK, Pengumuman Sekolah & Kepsek AI Suite**:
   - Filter status & pencarian tiket, timeline status, serta thread balasan (`service_ticket_replies`) yang memisahkan balasan publik dan catatan internal privat petugas.
   - **Pengumuman Sekolah** (`/dashboard/kepsek/pengumuman`, `/dashboard/admin/pengumuman`, banner otomatis per role di dashboard, serta arsip lengkap `/pengumuman`).
@@ -144,7 +146,7 @@ Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint te
 | `R2_ACCOUNT_ID` | **Server-Only** | Account ID Cloudflare R2 |
 | `R2_ACCESS_KEY_ID` | **Server-Only** | Access Key ID token S3 Cloudflare R2 |
 | `R2_SECRET_ACCESS_KEY` | **Server-Only** | Secret Access Key Cloudflare R2 |
-| `R2_BUCKET_NAME` | **Server-Only** | Nama bucket R2 (default: `educore-uploads`) |
+| `R2_BUCKET_NAME` | **Server-Only** | Nama bucket R2 (contoh: `sakusekolah-uploads`) |
 | `TURNSTILE_SECRET_KEY` | **Server-Only** | Secret key Cloudflare Turnstile untuk verifikasi server |
 | `APP_URL` | **Server-Only** | Domain produksi untuk CORS & tautan server (`https://sekolah.toikzakiyudin.my.id`) |
 | `BACKUP_ENCRYPTION_KEY` | **Server-Only (Disarankan)** | Kunci enkripsi AES-256-GCM untuk file backup `.zip`/CSV sebelum upload R2 |
@@ -163,7 +165,7 @@ Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint te
 ## 7. Konfigurasi Cloudflare R2, Turnstile & Domain `.my.id`
 
 ### A. Cloudflare R2 (Upload Bukti SPP, Soal CBT & Lampiran Tiket)
-1. Buat bucket bernama `educore-uploads` di **Cloudflare Dashboard → R2**.
+1. Buat bucket bernama `sakusekolah-uploads` di **Cloudflare Dashboard → R2**.
 2. Pada tab **Settings → CORS Policy** bucket tersebut, izinkan `PUT` dan `GET` dari domain aplikasi Anda:
 ```json
 [
@@ -175,7 +177,7 @@ Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint te
   }
 ]
 ```
-3. Buat **API Token** dengan izin *Object Read & Write* khusus bucket `educore-uploads`, lalu salin ke `R2_ACCESS_KEY_ID` & `R2_SECRET_ACCESS_KEY`.
+3. Buat **API Token** dengan izin *Object Read & Write* khusus bucket `sakusekolah-uploads`, lalu salin ke `R2_ACCESS_KEY_ID` & `R2_SECRET_ACCESS_KEY`.
 
 ### B. Cloudflare Turnstile
 1. Buka **Cloudflare Dashboard → Turnstile → Add Site**.
@@ -186,9 +188,9 @@ Proyek ini sudah dikonfigurasi dengan `vercel.json` dan serverless entrypoint te
 - **Deploy di Vercel**: Arahkan record DNS di Cloudflare (mis. `CNAME` `sekolah` → `cname.vercel-dns.com` dengan mode *DNS only* atau *Proxied SSL Full Strict*), lalu tambahkan domain tersebut di **Vercel → Settings → Domains**.
 - **Self-Hosting Lokal via Cloudflare Tunnel (Opsional)**:
   ```bash
-  cloudflared tunnel create educore-sim
-  cloudflared tunnel route dns educore-sim sekolah.toikzakiyudin.my.id
-  cloudflared tunnel run --url http://localhost:3000 educore-sim
+  cloudflared tunnel create sakusekolah-sim
+  cloudflared tunnel route dns sakusekolah-sim sekolah.toikzakiyudin.my.id
+  cloudflared tunnel run --url http://localhost:3000 sakusekolah-sim
   ```
 - Pastikan `APP_URL` dan `VITE_PUBLIC_APP_URL` diisi dengan URL lengkap `https://sekolah.toikzakiyudin.my.id` agar CORS dan QR Code verifikasi kuitansi menggunakan domain resmi sekolah.
 
@@ -208,11 +210,11 @@ Jalankan tiga migrasi additive tambahan berikut di **Supabase SQL Editor** secar
 
 ### B. Webhooks & Batasan Serverless (`/dashboard/admin/webhooks`)
 - Event didukung: `invoice.paid`, `student.created`, `ticket.created`, `ppdb.accepted`, dan `result.published`.
-- Setiap URL divalidasi terhadap serangan **SSRF** (menolak `localhost`, IP loopback, RFC1918, dan link-local metadata `169.254.169.254` termasuk hasil resolusi DNS) serta ditandatangani dengan header `X-EduCore-Signature: sha256=HMAC(body, secret)`.
+- Setiap URL divalidasi terhadap serangan **SSRF** (menolak `localhost`, IP loopback, RFC1918, dan link-local metadata `169.254.169.254` termasuk hasil resolusi DNS) serta ditandatangani dengan header `X-SakuSekolah-Signature: sha256=HMAC(body, secret)`.
 - **Tanpa BullMQ/Redis (Kompatibel Vercel Serverless)**: Sesuai arsitektur deployment Vercel serverless, pengiriman & retry webhook (exponential backoff 1 detik → 4 detik, maksimal 3 percobaan) tetap dijalankan in-process menggunakan `setTimeout` tanpa membutuhkan broker antrean Redis eksternal. *Catatan operasional*: antrean retry yang masih tertunda akan hilang apabila serverless instance/server restart.
 
 ### C. Backup `.zip` Bundling & Disaster Recovery (`/dashboard/admin/backup`)
-- Klik **Buat Backup Sekarang** (`POST /api/admin/backup/create`) untuk mengekspor 16 tabel inti ke 16 file CSV sekaligus membundel seluruh CSV + `manifest.json` ke **1 arsip `.zip`** (`educore-backup-YYYY-MM-DD.zip`, atau `.zip.enc` jika `BACKUP_ENCRYPTION_KEY` diisi) di Cloudflare R2 atau buffer preview lokal.
+- Klik **Buat Backup Sekarang** (`POST /api/admin/backup/create`) untuk mengekspor 16 tabel inti ke 16 file CSV sekaligus membundel seluruh CSV + `manifest.json` ke **1 arsip `.zip`** (`sakusekolah-backup-YYYY-MM-DD.zip`, atau `.zip.enc` jika `BACKUP_ENCRYPTION_KEY` diisi) di Cloudflare R2 atau buffer preview lokal.
 - Pengunduhan mendukung **1-Klik Unduh Semua (`.zip`)** melalui `GET /api/admin/backup/:id/download-url` maupun unduhan per tabel CSV (`GET /api/admin/backup/:id/files/:table/download-url`).
 - **Jadwal Otomatis (Vercel Cron / GitHub Actions / Crontab)**:
   ```bash
@@ -233,19 +235,19 @@ Jalankan tiga migrasi additive tambahan berikut di **Supabase SQL Editor** secar
     const dec = crypto.createDecipheriv("aes-256-gcm", key, iv);
     dec.setAuthTag(tag);
     fs.writeFileSync(process.argv[1].replace(/\.enc$/, ""), Buffer.concat([dec.update(enc), dec.final()]));
-  ' educore-backup-2026-12-10.zip.enc
+  ' sakusekolah-backup-2026-12-10.zip.enc
   ```
 - **Restore Penuh Database via `pg_dump` / `psql` (Disarankan untuk DR Skala Penuh)**:
   1. Unduh Connection String PostgreSQL dari **Supabase Dashboard → Project Settings → Database**.
   2. Buat snapshot penuh skema & data:
      ```bash
-     pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner --no-acl -f educore_full.dump
+     pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner --no-acl -f sakusekolah_full.dump
      ```
   3. Untuk pemulihan darurat ke instance baru:
      ```bash
-     pg_restore --clean --if-exists --no-owner --no-acl -d "$NEW_SUPABASE_DB_URL" educore_full.dump
+     pg_restore --clean --if-exists --no-owner --no-acl -d "$NEW_SUPABASE_DB_URL" sakusekolah_full.dump
      ```
-  4. Untuk pemulihan per tabel dari ekspor CSV EduCore, ekstrak arsip `.zip` lalu gunakan fitur **Import CSV** di Supabase Table Editor atau `psql "\copy public.<table> from '<table>.csv' with (format csv, header true)"`.
+  4. Untuk pemulihan per tabel dari ekspor CSV SakuSekolah, ekstrak arsip `.zip` lalu gunakan fitur **Import CSV** di Supabase Table Editor atau `psql "\copy public.<table> from '<table>.csv' with (format csv, header true)"`.
 
 ### D. Observability & Checklist E2E Manual
 - Buka `/dashboard/admin/health` (`super_admin`) untuk memantau status layanan `/api/health`, uptime proses, trafik endpoint 24 jam, tren error server/klien 7 hari, kapasitas PostgreSQL (`get_database_size_bytes()`), penggunaan R2, dan kuota Gemini AI harian (termasuk `semantic_search` & `wellbeing_insight`).

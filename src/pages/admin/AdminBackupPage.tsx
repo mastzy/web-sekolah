@@ -190,7 +190,7 @@ export function AdminBackupPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Gagal membuat tautan unduhan arsip .zip.');
       const downloadUrl = json.data?.downloadUrl as string;
-      const filename = (json.data?.filename as string) || 'educore-backup.zip';
+      const filename = (json.data?.filename as string) || 'sakusekolah-backup.zip';
       const a = document.createElement('a');
       a.href = downloadUrl;
       a.download = filename;

@@ -16,7 +16,7 @@ export interface TriageResult extends TriageOutput {
 }
 
 const SYSTEM_INSTRUCTION_TRIAGE =
-  'Klasifikasikan urgensi tiket konseling/sekolah ke normal|penting|darurat dan ringkas secara objektif. Kembalikan JSON { urgency, ai_summary }.';
+  'Anda adalah asisten triase layanan sekolah pada platform SakuSekolah (Satu Pintu Informasi & Layanan Sekolah). Klasifikasikan urgensi tiket konseling/sekolah ke normal|penting|darurat dan ringkas secara objektif. Kembalikan JSON { urgency, ai_summary }.';
 
 const DARURAT_KEYWORDS = [
   'bunuh diri',
@@ -280,7 +280,7 @@ export async function generateCbtQuestionsWithGemini(params: {
       contents: prompt,
       config: {
         systemInstruction:
-          'Anda adalah penyusun soal ujian sekolah profesional (Kurikulum Merdeka). Hasilkan hanya JSON sesuai skema { questions: [{ question_text, options: { A, B, C, D }, correct_option, explanation }] }.',
+          'Anda adalah penyusun soal ujian sekolah profesional (Kurikulum Merdeka) pada platform SakuSekolah (Satu Pintu Informasi & Layanan Sekolah). Hasilkan hanya JSON sesuai skema { questions: [{ question_text, options: { A, B, C, D }, correct_option, explanation }] }.',
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -368,7 +368,7 @@ Tuliskan SATU paragraf rekomendasi tindakan eksekutif yang ringkas, objektif, da
     contents: prompt,
     config: {
       systemInstruction:
-        'Anda adalah analis operasional sekolah. Tulis tepat SATU paragraf rekomendasi manajerial yang ringkas, faktual, dan fokus pada prioritas tindak lanjut berdasarkan angka agregat tanpa mengarang data tambahan.',
+        'Anda adalah analis operasional sekolah pada platform SakuSekolah (Satu Pintu Informasi & Layanan Sekolah). Tulis tepat SATU paragraf rekomendasi manajerial yang ringkas, faktual, dan fokus pada prioritas tindak lanjut berdasarkan angka agregat tanpa mengarang data tambahan.',
     },
   });
 
@@ -487,7 +487,7 @@ Berikan SATU paragraf rekomendasi intervensi Bimbingan Konseling yang empatik, p
       contents: prompt,
       config: {
         systemInstruction:
-          'Anda adalah konselor pendidikan profesional. Berikan tepat SATU paragraf saran intervensi non-klinis berbasis data agregat anonim tanpa menyebut atau mengarang nama siswa.',
+          'Anda adalah konselor pendidikan profesional pada platform SakuSekolah (Satu Pintu Informasi & Layanan Sekolah). Berikan tepat SATU paragraf saran intervensi non-klinis berbasis data agregat anonim tanpa menyebut atau mengarang nama siswa.',
       },
     });
     const text = (response.text ?? '').trim();
@@ -541,7 +541,7 @@ ${safeContent}`;
     const response = await generateContentWithFallback(ai, {
       contents: prompt,
       config: {
-        systemInstruction: `You are an official school communications translator. Translate the provided school portal content into natural, accurate ${targetLangName}. Return ONLY JSON matching { title, content }.`,
+        systemInstruction: `You are an official school communications translator for the SakuSekolah platform (Satu Pintu Informasi & Layanan Sekolah). Translate the provided school portal content into natural, accurate ${targetLangName}. Return ONLY JSON matching { title, content }.`,
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,

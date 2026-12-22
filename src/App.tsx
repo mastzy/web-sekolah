@@ -302,7 +302,7 @@ function RoleGuard({ children }: { children: React.ReactNode }) {
   if (!authReady) {
     return (
       <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500">
-        Memuat sesi NexusCampus SIM...
+        Memuat sesi SakuSekolah...
       </div>
     );
   }
@@ -323,7 +323,7 @@ function RootRedirect() {
   if (!authReady) {
     return (
       <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500">
-        Memuat NexusCampus SIM...
+        Memuat SakuSekolah...
       </div>
     );
   }
@@ -341,7 +341,7 @@ export default function App() {
               <Suspense
                 fallback={
                   <div className="min-h-screen bg-surface-bg flex items-center justify-center text-sm text-neutral-500">
-                    Memuat halaman NexusCampus SIM...
+                    Memuat halaman SakuSekolah...
                   </div>
                 }
               >

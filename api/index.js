@@ -713,6 +713,24 @@ function addDaysWIBIso(baseIso, days) {
   return new Date(baseMs + days * 864e5).toISOString().slice(0, 10);
 }
 
+// src/lib/brand.ts
+var SAKUSEKOLAH_NAME = "SakuSekolah";
+var LEGACY_BRAND_PATTERNS = [
+  /nexus\s*campus(?:\s+sim)?/gi,
+  /edu\s*core(?:\s+sim)?/gi
+];
+function normalizeLegacyBrandText(value) {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return "";
+  return LEGACY_BRAND_PATTERNS.reduce(
+    (result, pattern) => result.replace(pattern, SAKUSEKOLAH_NAME),
+    trimmed
+  );
+}
+function normalizeLegacySchoolName(value) {
+  return normalizeLegacyBrandText(value) || SAKUSEKOLAH_NAME;
+}
+
 // src/lib/turnstile.ts
 async function verifyTurnstileToken(params) {
   const rawSecret = (process.env.TURNSTILE_SECRET_KEY || "").trim();
@@ -801,7 +819,7 @@ var TriageOutputSchema = z.object({
   urgency: z.enum(["normal", "penting", "darurat"]),
   ai_summary: z.string().min(5).max(600)
 });
-var SYSTEM_INSTRUCTION_TRIAGE = "Klasifikasikan urgensi tiket konseling/sekolah ke normal|penting|darurat dan ringkas secara objektif. Kembalikan JSON { urgency, ai_summary }.";
+var SYSTEM_INSTRUCTION_TRIAGE = "Anda adalah asisten triase layanan sekolah pada platform SakuSekolah (Satu Pintu Informasi & Layanan Sekolah). Klasifikasikan urgensi tiket konseling/sekolah ke normal|penting|darurat dan ringkas secara objektif. Kembalikan JSON { urgency, ai_summary }.";
 var DARURAT_KEYWORDS = [
   "bunuh diri",
   "mengakhiri hidup",
@@ -995,7 +1013,7 @@ ${safeMaterial}` : "",
     const response = await generateContentWithFallback(ai, {
       contents: prompt,
       config: {
-        systemInstruction: "Anda adalah penyusun soal ujian sekolah profesional (Kurikulum Merdeka). Hasilkan hanya JSON sesuai skema { questions: [{ question_text, options: { A, B, C, D }, correct_option, explanation }] }.",
+        systemInstruction: "Anda adalah penyusun soal ujian sekolah profesional (Kurikulum Merdeka) pada platform SakuSekolah (Satu Pintu Informasi & Layanan Sekolah). Hasilkan hanya JSON sesuai skema { questions: [{ question_text, options: { A, B, C, D }, correct_option, explanation }] }.",
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
@@ -1068,7 +1086,7 @@ Tuliskan SATU paragraf rekomendasi tindakan eksekutif yang ringkas, objektif, da
   const response = await generateContentWithFallback(ai, {
     contents: prompt,
     config: {
-      systemInstruction: "Anda adalah analis operasional sekolah. Tulis tepat SATU paragraf rekomendasi manajerial yang ringkas, faktual, dan fokus pada prioritas tindak lanjut berdasarkan angka agregat tanpa mengarang data tambahan."
+      systemInstruction: "Anda adalah analis operasional sekolah pada platform SakuSekolah (Satu Pintu Informasi & Layanan Sekolah). Tulis tepat SATU paragraf rekomendasi manajerial yang ringkas, faktual, dan fokus pada prioritas tindak lanjut berdasarkan angka agregat tanpa mengarang data tambahan."
     }
   });
   const text = (response.text ?? "").trim();
@@ -1147,7 +1165,7 @@ Berikan SATU paragraf rekomendasi intervensi Bimbingan Konseling yang empatik, p
     const response = await generateContentWithFallback(ai, {
       contents: prompt,
       config: {
-        systemInstruction: "Anda adalah konselor pendidikan profesional. Berikan tepat SATU paragraf saran intervensi non-klinis berbasis data agregat anonim tanpa menyebut atau mengarang nama siswa."
+        systemInstruction: "Anda adalah konselor pendidikan profesional pada platform SakuSekolah (Satu Pintu Informasi & Layanan Sekolah). Berikan tepat SATU paragraf saran intervensi non-klinis berbasis data agregat anonim tanpa menyebut atau mengarang nama siswa."
       }
     });
     const text = (response.text ?? "").trim();
@@ -1191,7 +1209,7 @@ ${safeContent}`;
     const response = await generateContentWithFallback(ai, {
       contents: prompt,
       config: {
-        systemInstruction: `You are an official school communications translator. Translate the provided school portal content into natural, accurate ${targetLangName}. Return ONLY JSON matching { title, content }.`,
+        systemInstruction: `You are an official school communications translator for the SakuSekolah platform (Satu Pintu Informasi & Layanan Sekolah). Translate the provided school portal content into natural, accurate ${targetLangName}. Return ONLY JSON matching { title, content }.`,
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
@@ -1969,7 +1987,7 @@ var INITIAL_ANNOUNCEMENTS = [
   {
     id: "99991111-1111-4111-8111-111111111102",
     title: "Batas Akhir Pembayaran SPP Bulan Desember",
-    content: "Wali murid dapat mengunggah bukti transfer SPP melalui portal EduCore untuk mendapatkan kuitansi digital ber-QR otomatis setelah verifikasi Tata Usaha.",
+    content: "Wali murid dapat mengunggah bukti transfer SPP melalui portal SakuSekolah untuk mendapatkan kuitansi digital ber-QR otomatis setelah verifikasi Tata Usaha.",
     target_roles: ["super_admin", "wali_murid", "kepala_sekolah"],
     is_active: true,
     published_by: DEMO_USERS.super_admin.id,
@@ -2243,7 +2261,7 @@ var INITIAL_ACADEMIC_EVENTS = [
 ];
 var INITIAL_SCHOOL_SETTINGS = {
   id: 1,
-  school_name: "SMA Negeri EduCore Nusantara",
+  school_name: "SMA Negeri SakuSekolah Nusantara",
   school_address: "Jl. Pendidikan Terpadu No. 45, Kota Bandung, Jawa Barat",
   school_phone: "(022) 720-4588",
   school_email: "tatausaha@sekolah.toikzakiyudin.my.id",
@@ -2797,14 +2815,14 @@ var INITIAL_COLLAB_DOCUMENTS = [
     title: "Draft Surat Edaran Pemberitahuan Jadwal Pembagian Rapor",
     content_markdown: `# Surat Edaran Resmi Sekolah
 
-**Nomor:** 421.3/108/SMA-EDUCORE/2026
+**Nomor:** 421.3/108/SMA-SAKUSEKOLAH/2026
 **Perihal:** Pemberitahuan Pengambilan Rapor Semester Ganjil
 
-Kepada Yth. Bapak/Ibu Wali Murid SMA EduCore,
+Kepada Yth. Bapak/Ibu Wali Murid SMA SakuSekolah,
 
 Dengan hormat, kami menginformasikan bahwa pembagian rapor hasil belajar semester ganjil akan dilaksanakan pada hari Sabtu mendatang pukul 08.00\u201311.30 WIB.
 
-- Wali murid dimohon memeriksa ringkasan rapor sementara di portal **NexusCampus SIM**.
+- Wali murid dimohon memeriksa ringkasan rapor sementara di portal **SakuSekolah**.
 - Konsultasi akademik tersedia bersama wali kelas dan Guru BK.`,
     doc_type: "letter_draft",
     collaborators: [DEMO_USERS.super_admin.id, DEMO_USERS.kepala_sekolah.id],
@@ -3075,7 +3093,7 @@ var INITIAL_CONTENT_TRANSLATIONS = [
     entity_id: INITIAL_ANNOUNCEMENTS[1].id,
     locale: "en",
     title: "December Tuition (SPP) Payment Deadline",
-    content: "Parents and guardians can upload tuition transfer receipts through the EduCore portal to automatically receive a QR-verified digital receipt after Finance Office verification.",
+    content: "Parents and guardians can upload tuition transfer receipts through the SakuSekolah portal to automatically receive a QR-verified digital receipt after Finance Office verification.",
     status: "published",
     translated_by: DEMO_USERS.super_admin.id,
     created_at: "2026-12-06T09:00:00Z"
@@ -4250,7 +4268,7 @@ function createApiApp() {
       const webhookSuccessRatePct = deliveriesTotal24h > 0 ? Math.round(deliveriesSuccess24h / deliveriesTotal24h * 1e3) / 10 : 100;
       const payload = {
         ok: true,
-        service: "nexuscampus-sim",
+        service: "sakusekolah",
         status: "ok",
         dateWib: getTodayWIBIso(),
         supabaseConfigured,
@@ -4880,7 +4898,7 @@ function createApiApp() {
           });
           continue;
         }
-        const safeEmail = row.email || `${cleanNisn.replace(/[^a-zA-Z0-9]/g, "")}@siswa.educore.local`;
+        const safeEmail = row.email || `${cleanNisn.replace(/[^a-zA-Z0-9]/g, "")}@siswa.sakusekolah.local`;
         const safePassword = row.password || `${crypto3.randomBytes(9).toString("base64url")}A1!`;
         const { data: createdAuth, error: authErr } = await adminClient.auth.admin.createUser({
           email: safeEmail,
@@ -10104,7 +10122,9 @@ function createApiApp() {
           res.json({
             data: {
               published: Boolean(data.developers_portal_published),
-              school_name: data.school_name || INITIAL_SCHOOL_SETTINGS.school_name
+              school_name: normalizeLegacySchoolName(
+                data.school_name || INITIAL_SCHOOL_SETTINGS.school_name
+              )
             }
           });
           return;
@@ -10734,10 +10754,10 @@ function createApiApp() {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "User-Agent": "EduCore-Webhook/1.0",
-              "X-EduCore-Event": params.event,
-              "X-EduCore-Delivery": String(params.deliveryId),
-              "X-EduCore-Signature": signature
+              "User-Agent": "SakuSekolah-Webhook/1.0",
+              "X-SakuSekolah-Event": params.event,
+              "X-SakuSekolah-Delivery": String(params.deliveryId),
+              "X-SakuSekolah-Signature": signature
             },
             body: bodyJson,
             redirect: "error",
@@ -11424,7 +11444,7 @@ function createApiApp() {
         compressionOptions: { level: 6 }
       });
       const { buffer: finalZipBuffer, encrypted: zipEncrypted } = encryptBackupBufferIfConfigured(plainZipBuffer);
-      const zipFilename = `educore-backup-${dateFolder}.zip${zipEncrypted ? ".enc" : ""}`;
+      const zipFilename = `sakusekolah-backup-${dateFolder}.zip${zipEncrypted ? ".enc" : ""}`;
       const zipObjectKey = `backups/${dateFolder}/${backupId}/${zipFilename}`;
       const zipContentType = zipEncrypted ? "application/octet-stream" : "application/zip";
       if (useR2) {
@@ -11562,7 +11582,7 @@ function createApiApp() {
         if (parts.length >= 3 && parts[0] === "backups") {
           const dateFolder = parts[1];
           const bId = parts[2];
-          zipObjectKey = `backups/${dateFolder}/${bId}/educore-backup-${dateFolder}.zip${backup.encrypted ? ".enc" : ""}`;
+          zipObjectKey = `backups/${dateFolder}/${bId}/sakusekolah-backup-${dateFolder}.zip${backup.encrypted ? ".enc" : ""}`;
         }
       }
       if (!zipObjectKey) {
@@ -11573,7 +11593,7 @@ function createApiApp() {
         res.status(404).json({ error: "File bundle .zip tidak ditemukan di buffer lokal (mungkin sudah dibersihkan atau dari sesi sebelumnya)." });
         return;
       }
-      const filename = zipObjectKey.split("/").pop() || "educore-backup.zip";
+      const filename = zipObjectKey.split("/").pop() || "sakusekolah-backup.zip";
       const signed = await createPresignedGetUrl(zipObjectKey);
       res.json({
         data: {
@@ -14597,7 +14617,7 @@ function createApiApp() {
         if (adminClient) {
           const letterInsert = await adminClient.from("letters").insert({
             subject: doc.title,
-            letter_number: letter_number || `421.3/${Date.now().toString().slice(-4)}/EDUCORE`,
+            letter_number: letter_number || `421.3/${Date.now().toString().slice(-4)}/SAKUSEKOLAH`,
             recipient: recipient || "Wali Murid / Umum",
             body: doc.content_markdown,
             created_by: identity.userId
@@ -14643,7 +14663,7 @@ function createApiApp() {
           draftMaterialUrl: identity.role === "guru" ? `/dashboard/guru/materi?draftTitle=${encodeURIComponent(doc.title)}&draftContent=${encodeURIComponent(doc.content_markdown.slice(0, 1500))}` : null,
           formattedMeta: {
             title: doc.title,
-            letter_number: letter_number || "421.3/DRAFT/EDUCORE",
+            letter_number: letter_number || "421.3/DRAFT/SAKUSEKOLAH",
             recipient: recipient || "Pihak Terkait",
             meeting_date: meeting_date || getTodayWIBIso(),
             author: identity.fullName
@@ -15809,7 +15829,7 @@ function createApiApp() {
             );
             bundlePayload = {
               exported_at: nowIso,
-              schema: "educore.compliance.subject_export.v1",
+              schema: "sakusekolah.compliance.subject_export.v1",
               subject: {
                 subject_id: targetReq.subject_id,
                 subject_type: targetReq.subject_type,
@@ -15854,7 +15874,7 @@ function createApiApp() {
             }
             bundlePayload = {
               exported_at: nowIso,
-              schema: "educore.compliance.subject_export.v1",
+              schema: "sakusekolah.compliance.subject_export.v1",
               subject: {
                 subject_id: targetReq.subject_id,
                 subject_type: targetReq.subject_type,
@@ -16786,7 +16806,7 @@ ${parsed.data.content}`
   app2.use(
     (err, _req, res, _next) => {
       serverErrorTimestamps.push(Date.now());
-      console.error("[EduCore API Error]", err);
+      console.error("[SakuSekolah API Error]", err);
       const message = err instanceof Error ? err.message : "Terjadi kesalahan internal pada server.";
       res.status(500).json({ error: message });
     }
