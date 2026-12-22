@@ -37,16 +37,16 @@ export function getPredikat(score: number | null): {
   colorClass: string;
 } {
   if (score === null) {
-    return { grade: '-', label: 'Belum Lengkap', colorClass: 'text-slate-400' };
+    return { grade: '-', label: 'Belum Lengkap', colorClass: 'text-slate-400 dark:text-slate-500' };
   }
   if (score >= 85) {
-    return { grade: 'A', label: 'Sangat Baik', colorClass: 'text-emerald-700' };
+    return { grade: 'A', label: 'Sangat Baik', colorClass: 'text-emerald-700 dark:text-emerald-300' };
   }
   if (score >= 75) {
-    return { grade: 'B', label: 'Baik', colorClass: 'text-indigo-700' };
+    return { grade: 'B', label: 'Baik', colorClass: 'text-indigo-700 dark:text-indigo-300' };
   }
   if (score >= 65) {
-    return { grade: 'C', label: 'Cukup', colorClass: 'text-amber-700' };
+    return { grade: 'C', label: 'Cukup', colorClass: 'text-amber-700 dark:text-amber-300' };
   }
-  return { grade: 'D', label: 'Perlu Pembinaan', colorClass: 'text-red-700' };
+  return { grade: 'D', label: 'Perlu Pembinaan', colorClass: 'text-red-700 dark:text-red-300' };
 }

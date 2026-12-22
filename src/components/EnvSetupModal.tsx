@@ -27,22 +27,22 @@ export function EnvSetupModal({ open, onClose }: EnvSetupModalProps) {
       aria-labelledby="env-setup-modal-title"
     >
       <div
-        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
+        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-xl border border-border-subtle bg-surface-card shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-border-subtle bg-surface-card px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
               <BookOpen className="h-4 w-4" />
             </div>
             <div>
               <h2
                 id="env-setup-modal-title"
-                className="text-base font-semibold text-slate-900"
+                className="text-base font-semibold text-slate-900 dark:text-slate-100"
               >
                 Cara Mengatur Environment Supabase
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Panduan konfigurasi untuk AI Studio Preview, Vercel Production, dan Lokal
               </p>
             </div>
@@ -50,17 +50,17 @@ export function EnvSetupModal({ open, onClose }: EnvSetupModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-slate-400 dark:text-slate-500 hover:bg-surface-muted hover:text-slate-700 dark:hover:text-slate-200"
             aria-label="Tutup panduan"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="space-y-5 p-6 text-sm text-slate-700">
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+        <div className="space-y-5 p-6 text-sm text-slate-700 dark:text-slate-200">
+          <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 p-4 text-xs text-amber-900 dark:text-amber-100">
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <div className="space-y-1">
                 <p className="font-semibold">Mengapa perlu restart / hard reload?</p>
                 <p>
@@ -74,10 +74,10 @@ export function EnvSetupModal({ open, onClose }: EnvSetupModalProps) {
           </div>
 
           <section className="space-y-2">
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               A. Google AI Studio Build Mode (Preview)
             </h3>
-            <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-slate-600">
+            <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
               <li>
                 Buka panel pengaturan environment pada workspace AI Studio
                 (<strong>Settings → Environment Variables</strong>, <strong>Secrets panel</strong>,
@@ -85,7 +85,7 @@ export function EnvSetupModal({ open, onClose }: EnvSetupModalProps) {
               </li>
               <li>
                 Tambahkan variabel <strong>PUBLIC</strong> untuk browser (preview):
-                <ul className="mt-1 list-disc space-y-0.5 pl-4 font-mono text-[11px] text-slate-700">
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 font-mono text-[11px] text-slate-700 dark:text-slate-200">
                   <li>VITE_SUPABASE_URL=https://xxxxx.supabase.co</li>
                   <li>VITE_SUPABASE_ANON_KEY=eyJhbGciOi...</li>
                   <li>VITE_APP_URL=https://... (opsional: URL preview AI Studio / http://localhost:3000)</li>
@@ -107,18 +107,18 @@ export function EnvSetupModal({ open, onClose }: EnvSetupModalProps) {
             </ol>
           </section>
 
-          <section className="space-y-2 border-t border-slate-100 pt-4">
-            <h3 className="text-sm font-semibold text-slate-900">
+          <section className="space-y-2 border-t border-border-subtle pt-4">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               B. Vercel (Production & Preview)
             </h3>
-            <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-slate-600">
+            <ol className="list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
               <li>
                 Masuk ke dashboard Vercel proyek Anda → <strong>Settings → Environment Variables</strong>.
               </li>
               <li>
                 Tambahkan variabel public untuk scope <strong>Production</strong> dan{' '}
                 <strong>Preview</strong>:
-                <ul className="mt-1 list-disc space-y-0.5 pl-4 font-mono text-[11px] text-slate-700">
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 font-mono text-[11px] text-slate-700 dark:text-slate-200">
                   <li>VITE_SUPABASE_URL=https://xxxxx.supabase.co</li>
                   <li>VITE_SUPABASE_ANON_KEY=eyJhbGciOi...</li>
                   <li>VITE_APP_URL=https://sekolah.toikzakiyudin.my.id</li>
@@ -139,12 +139,12 @@ export function EnvSetupModal({ open, onClose }: EnvSetupModalProps) {
             </ol>
           </section>
 
-          <section className="space-y-2 border-t border-slate-100 pt-4">
-            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-              <Terminal className="h-4 w-4 text-slate-500" />
+          <section className="space-y-2 border-t border-border-subtle pt-4">
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <Terminal className="h-4 w-4 text-slate-500 dark:text-slate-400" />
               <span>C. Pengembangan Lokal</span>
             </h3>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Salin template ke <code className="font-mono">.env.local</code>, isi nilai Supabase
               Anda tanpa tanda kutip/spasi berlebih, lalu jalankan server development:
             </p>
@@ -153,11 +153,11 @@ export function EnvSetupModal({ open, onClose }: EnvSetupModalProps) {
             </pre>
           </section>
 
-          <section className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
+          <section className="rounded-lg border border-border-subtle bg-surface-muted p-3.5 text-xs text-slate-600 dark:text-slate-300">
             <div className="flex items-start gap-2">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <div className="space-y-1">
-                <p className="font-semibold text-slate-800">Aturan Keamanan Penting</p>
+                <p className="font-semibold text-slate-800 dark:text-slate-100">Aturan Keamanan Penting</p>
                 <p>
                   Vite hanya mengekspos variabel berprefix <code className="font-mono">VITE_</code>{' '}
                   ke browser. <strong>Jangan pernah</strong> memakai prefix{' '}
@@ -174,7 +174,7 @@ export function EnvSetupModal({ open, onClose }: EnvSetupModalProps) {
           </section>
         </div>
 
-        <div className="flex justify-end border-t border-slate-200 bg-slate-50 px-6 py-3">
+        <div className="flex justify-end border-t border-border-subtle bg-surface-muted px-6 py-3">
           <button
             type="button"
             onClick={onClose}

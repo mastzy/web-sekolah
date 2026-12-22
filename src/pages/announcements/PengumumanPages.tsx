@@ -48,17 +48,17 @@ export function AnnouncementBanner() {
   }
 
   return (
-    <div className="no-print mb-6 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4">
+    <div className="no-print mb-6 rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/40 p-4">
       <div className="flex items-center justify-between gap-3 mb-2.5">
-        <div className="flex items-center gap-2 text-xs font-semibold text-indigo-900">
-          <Megaphone className="h-4 w-4 text-indigo-600 shrink-0" />
+        <div className="flex items-center gap-2 text-xs font-semibold text-indigo-900 dark:text-indigo-100">
+          <Megaphone className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
           <span>
             {locale === 'en' ? `School Announcements (${matching.length})` : `Pengumuman Sekolah (${matching.length})`}
           </span>
         </div>
         <Link
           to="/pengumuman"
-          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-900 whitespace-nowrap"
+          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:text-indigo-900 dark:hover:text-indigo-100 whitespace-nowrap"
         >
           <span>{locale === 'en' ? 'View All' : 'Lihat Semua'}</span>
           <ChevronRight className="h-3.5 w-3.5" />
@@ -70,12 +70,12 @@ export function AnnouncementBanner() {
           return (
             <div
               key={item.id}
-              className="rounded-lg border border-indigo-100 bg-white px-3.5 py-2.5"
+              className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-100"
             >
-              <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 truncate" title={loc.title}>
+              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate" title={loc.title}>
                 {loc.title}
               </p>
-              <p className="mt-0.5 text-[11px] text-slate-600 line-clamp-2">
+              <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">
                 {loc.content}
               </p>
             </div>
@@ -255,32 +255,32 @@ export function ManagePengumumanPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleSubmit}
-            className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 space-y-4"
+            className="lg:col-span-5 bg-surface-card border border-border-subtle rounded-xl p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 {editingId ? 'Edit Pengumuman' : 'Buat Pengumuman Baru'}
               </h2>
               {editingId && (
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-900"
+                  className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                 >
                   Batal Edit
                 </button>
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
-              <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
+            <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-2">
+              <div className="inline-flex rounded-lg bg-surface-muted p-0.5">
                 <button
                   type="button"
                   onClick={() => setEditorTab('id')}
                   className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
                     editorTab === 'id'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                   }`}
                 >
                   Bahasa Indonesia (ID)
@@ -290,11 +290,11 @@ export function ManagePengumumanPage() {
                   onClick={() => setEditorTab('en')}
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-colors ${
                     editorTab === 'en'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                   }`}
                 >
-                  <Languages className="h-3.5 w-3.5 text-indigo-600" />
+                  <Languages className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
                   <span>English (Opsional)</span>
                 </button>
               </div>
@@ -303,7 +303,7 @@ export function ManagePengumumanPage() {
                 type="button"
                 disabled={translatingAi}
                 onClick={() => void handleAiTranslate()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 disabled:opacity-60"
               >
                 {translatingAi ? <InlineSpinner className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
                 <span>Terjemahkan dengan AI</span>
@@ -313,7 +313,7 @@ export function ManagePengumumanPage() {
             {editorTab === 'id' ? (
               <>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Judul Pengumuman
                   </label>
                   <input
@@ -322,12 +322,12 @@ export function ManagePengumumanPage() {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Contoh: Jadwal Pembagian Rapor Semester Ganjil"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Isi Pengumuman
                   </label>
                   <textarea
@@ -336,20 +336,20 @@ export function ManagePengumumanPage() {
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     placeholder="Tuliskan informasi lengkap untuk warga sekolah..."
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
               </>
             ) : (
-              <div className="space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3.5">
+              <div className="space-y-3 rounded-lg border border-indigo-100 dark:border-indigo-800/50 bg-indigo-50/40 dark:bg-indigo-950/40 p-3.5">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-medium text-indigo-900">
+                  <span className="font-medium text-indigo-900 dark:text-indigo-100">
                     Versi Bahasa Inggris ({enStatus === 'published' ? 'Published' : 'Draft'})
                   </span>
                   <select
                     value={enStatus}
                     onChange={(e) => setEnStatus(e.target.value as 'draft' | 'published')}
-                    className="rounded border border-indigo-200 bg-white px-2 py-0.5 text-[11px] text-slate-700"
+                    className="rounded border border-indigo-200 dark:border-indigo-800/60 bg-surface-card px-2 py-0.5 text-[11px] text-slate-700 dark:text-slate-200"
                   >
                     <option value="draft">Draft (Belum Tayang)</option>
                     <option value="published">Published (Tayang saat EN aktif)</option>
@@ -357,7 +357,7 @@ export function ManagePengumumanPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     English Title (Optional)
                   </label>
                   <input
@@ -365,12 +365,12 @@ export function ManagePengumumanPage() {
                     value={enTitle}
                     onChange={(e) => setEnTitle(e.target.value)}
                     placeholder="English announcement title..."
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     English Content (Optional)
                   </label>
                   <textarea
@@ -378,7 +378,7 @@ export function ManagePengumumanPage() {
                     value={enContent}
                     onChange={(e) => setEnContent(e.target.value)}
                     placeholder="Review AI draft or write English translation..."
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
 
@@ -388,7 +388,7 @@ export function ManagePengumumanPage() {
                       type="button"
                       disabled={saving}
                       onClick={() => void handleSaveEnOnly('draft')}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                      className="px-2.5 py-1 rounded-lg border border-border-subtle bg-surface-card text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
                     >
                       Simpan Draft EN
                     </button>
@@ -407,13 +407,13 @@ export function ManagePengumumanPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-200">
                   Target Penerima
                 </label>
                 <button
                   type="button"
                   onClick={() => setTargetRoles(ALL_ROLES)}
-                  className="text-[11px] font-medium text-indigo-600 hover:underline"
+                  className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
                 >
                   Pilih Semua Role
                 </button>
@@ -422,13 +422,13 @@ export function ManagePengumumanPage() {
                 {ALL_ROLES.map((role) => (
                   <label
                     key={role}
-                    className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 cursor-pointer hover:bg-slate-50"
+                    className="flex items-center gap-2 rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-surface-muted"
                   >
                     <input
                       type="checkbox"
                       checked={targetRoles.includes(role)}
                       onChange={() => toggleRole(role)}
-                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      className="rounded border-border-strong text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
                     />
                     <span className="truncate">{ROLE_LABELS[role]}</span>
                   </label>
@@ -436,12 +436,12 @@ export function ManagePengumumanPage() {
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                className="rounded border-border-strong text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
               />
               <span>Aktifkan sekarang (tampil di banner dashboard role target)</span>
             </label>
@@ -480,7 +480,7 @@ export function ManagePengumumanPage() {
                 return (
                   <div
                     key={ann.id}
-                    className="bg-white border border-slate-200 rounded-xl p-5 space-y-3"
+                    className="bg-surface-card border border-border-subtle rounded-xl p-5 space-y-3"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -488,8 +488,8 @@ export function ManagePengumumanPage() {
                           <span
                             className={`px-2 py-0.5 rounded border font-medium ${
                               ann.is_active
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                : 'border-slate-200 bg-slate-100 text-slate-600'
+                                ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                                : 'border-border-subtle bg-surface-muted text-slate-600 dark:text-slate-300'
                             }`}
                           >
                             {ann.is_active ? 'Aktif' : 'Nonaktif'}
@@ -498,21 +498,21 @@ export function ManagePengumumanPage() {
                             <span
                               className={`px-2 py-0.5 rounded border font-medium ${
                                 enTrans.status === 'published'
-                                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                                  : 'border-amber-200 bg-amber-50 text-amber-700'
+                                  ? 'border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300'
+                                  : 'border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
                               }`}
                             >
                               EN: {enTrans.status === 'published' ? 'Published' : 'Draft'}
                             </span>
                           )}
-                          <span className="font-mono tabular-nums text-slate-500">
+                          <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
                             {new Date(ann.created_at).toLocaleDateString('id-ID')}
                           </span>
                           {author && (
-                            <span className="text-slate-500">· {author.full_name}</span>
+                            <span className="text-slate-500 dark:text-slate-400">· {author.full_name}</span>
                           )}
                         </div>
-                        <h3 className="mt-1.5 text-base font-semibold text-slate-900">
+                        <h3 className="mt-1.5 text-base font-semibold text-slate-900 dark:text-slate-100">
                           {ann.title}
                         </h3>
                       </div>
@@ -523,7 +523,7 @@ export function ManagePengumumanPage() {
                           onClick={() =>
                             updateAnnouncement(ann.id, { is_active: !ann.is_active })
                           }
-                          className="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          className="px-2.5 py-1 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
                         >
                           {ann.is_active ? 'Nonaktifkan' : 'Aktifkan'}
                         </button>
@@ -531,7 +531,7 @@ export function ManagePengumumanPage() {
                           type="button"
                           onClick={() => handleStartEdit(ann)}
                           title="Edit"
-                          className="p-1.5 rounded-lg border border-slate-200 text-indigo-600 hover:bg-indigo-50"
+                          className="p-1.5 rounded-lg border border-border-subtle text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
@@ -539,22 +539,22 @@ export function ManagePengumumanPage() {
                           type="button"
                           onClick={() => setConfirmDelete(ann)}
                           title="Hapus"
-                          className="p-1.5 rounded-lg border border-slate-200 text-red-600 hover:bg-red-50"
+                          className="p-1.5 rounded-lg border border-border-subtle text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
 
-                    <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                    <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
                       {ann.content}
                     </p>
 
-                    <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-1.5">
+                    <div className="pt-2 border-t border-border-subtle flex flex-wrap gap-1.5">
                       {ann.target_roles.map((r) => (
                         <span
                           key={r}
-                          className="px-2 py-0.5 rounded bg-slate-100 text-[11px] font-medium text-slate-700"
+                          className="px-2 py-0.5 rounded bg-surface-muted text-[11px] font-medium text-slate-700 dark:text-slate-200"
                         >
                           {ROLE_LABELS[r]}
                         </span>
@@ -570,27 +570,27 @@ export function ManagePengumumanPage() {
 
       {confirmDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="w-full max-w-md bg-surface-card border border-border-subtle rounded-xl p-6 space-y-4">
             <div className="flex items-start justify-between">
-              <h3 className="text-base font-semibold text-slate-900">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Hapus Pengumuman?
               </h3>
               <button
                 type="button"
                 onClick={() => setConfirmDelete(null)}
-                className="text-slate-400 hover:text-slate-700"
+                className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Pengumuman <strong>{confirmDelete.title}</strong> akan dihapus permanen.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmDelete(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Batal
               </button>
@@ -666,9 +666,9 @@ export function AllPengumumanPage() {
           <ErrorBanner message={dataError} onRetry={() => refreshLiveData()} />
         )}
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[240px]">
-            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="h-4 w-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={query}
@@ -678,7 +678,7 @@ export function AllPengumumanPage() {
                   ? 'Search announcement title or content...'
                   : 'Cari judul atau isi pengumuman...'
               }
-              className="w-full rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-border-subtle pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
           {(session?.role === 'kepala_sekolah' || session?.role === 'super_admin') && (
@@ -716,16 +716,16 @@ export function AllPengumumanPage() {
               return (
                 <article
                   key={ann.id}
-                  className="bg-white border border-slate-200 rounded-xl p-6 space-y-2.5"
+                  className="bg-surface-card border border-border-subtle rounded-xl p-6 space-y-2.5"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-indigo-700">
+                      <span className="font-medium text-indigo-700 dark:text-indigo-300">
                         {locale === 'en' ? 'Published by' : 'Diterbitkan oleh'}{' '}
                         {author?.full_name || 'Pimpinan Sekolah'}
                       </span>
                       {loc.isTranslated && (
-                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-semibold text-indigo-700">
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
                           EN
                         </span>
                       )}
@@ -741,8 +741,8 @@ export function AllPengumumanPage() {
                       )}
                     </span>
                   </div>
-                  <h2 className="text-lg font-semibold text-slate-900">{loc.title}</h2>
-                  <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                  <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{loc.title}</h2>
+                  <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
                     {loc.content}
                   </p>
                 </article>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle, Inbox, Loader2, RefreshCw } from 'lucide-react';
+import { renderIcon, type IconLike } from './ui/renderIcon';
 
 export function InlineSpinner({ className = 'h-4 w-4' }: { className?: string }) {
   return <Loader2 className={`animate-spin ${className}`} />;
@@ -48,19 +49,22 @@ export function EmptyState({
   description,
   ctaLabel,
   onCta,
-  icon: Icon = Inbox,
+  icon = Inbox,
 }: {
   title: string;
   description?: string;
   ctaLabel?: string;
   onCta?: () => void;
-  icon?: React.ComponentType<{ className?: string }>;
+  icon?: IconLike;
 }) {
+  const renderedIcon = renderIcon(icon, 'h-5 w-5');
   return (
     <div className="bg-surface-card border border-border-subtle rounded-xl p-10 text-center shadow-soft">
-      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-surface-muted text-neutral-500 dark:text-neutral-400 mb-3">
-        <Icon className="h-5 w-5" />
-      </div>
+      {renderedIcon && (
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-surface-muted text-neutral-500 dark:text-neutral-400 mb-3">
+          {renderedIcon}
+        </div>
+      )}
       <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{title}</p>
       {description && (
         <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400 max-w-md mx-auto">

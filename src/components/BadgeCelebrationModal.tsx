@@ -73,7 +73,7 @@ export function BadgeCelebrationModal({
     >
       <div className="relative overflow-hidden rounded-xl border border-amber-200 dark:border-amber-800/60 bg-gradient-to-br from-amber-50 via-white to-primary-50 dark:from-amber-950/30 dark:via-surface-card dark:to-primary-950/30 p-5 text-center space-y-4">
         {/* Decorative Confetti Sparks */}
-        <div className="flex items-center justify-center gap-3 text-amber-500">
+        <div className="flex items-center justify-center gap-3 text-amber-500 dark:text-amber-400">
           <Star className="h-4 w-4 animate-pulse" />
           <div className="h-14 w-14 rounded-2xl bg-amber-500 text-white shadow-lg flex items-center justify-center">
             <Award className="h-8 w-8" />

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { Tooltip } from './Overlay';
+import { renderIcon, type IconLike } from './renderIcon';
 
 export type KpiTone = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
@@ -15,7 +16,7 @@ interface KpiCardProps {
     positive?: boolean;
   };
   tooltip?: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: IconLike;
   tone?: KpiTone;
   animateCount?: boolean;
 }
@@ -61,7 +62,7 @@ export function KpiCard({
   subtext,
   delta,
   tooltip,
-  icon: Icon,
+  icon,
   tone = 'primary',
   animateCount = true,
 }: KpiCardProps) {
@@ -118,7 +119,7 @@ export function KpiCard({
           </p>
         </div>
         <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${style.iconBox}`}>
-          <Icon className="h-5 w-5" />
+          {renderIcon(icon, 'h-5 w-5')}
         </div>
       </div>
 

@@ -83,26 +83,26 @@ function getStatusDisplay(status: InvoiceStatus): {
     case 'paid':
       return {
         label: 'Lunas (Paid)',
-        colorClass: 'text-emerald-700',
-        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        colorClass: 'text-emerald-700 dark:text-emerald-300',
+        badgeClass: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60',
       };
     case 'pending_verification':
       return {
         label: 'Menunggu Verifikasi',
-        colorClass: 'text-amber-700',
-        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+        colorClass: 'text-amber-700 dark:text-amber-300',
+        badgeClass: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60',
       };
     case 'rejected':
       return {
         label: 'Ditolak',
-        colorClass: 'text-red-700',
-        badgeClass: 'bg-red-50 text-red-700 border-red-200',
+        colorClass: 'text-red-700 dark:text-red-300',
+        badgeClass: 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/60',
       };
     default:
       return {
         label: 'Belum Dibayar',
-        colorClass: 'text-slate-700',
-        badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+        colorClass: 'text-slate-700 dark:text-slate-200',
+        badgeClass: 'bg-surface-muted text-slate-700 dark:text-slate-200 border-border-subtle',
       };
   }
 }
@@ -361,53 +361,53 @@ export function AdminKeuanganPage() {
     >
       {/* Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Total Pemasukan (Lunas)</p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-emerald-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Pemasukan (Lunas)</p>
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
             {summaryLoading && !serverSummary
               ? '...'
               : formatRupiah(summary.total_paid_amount)}
           </p>
-          <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
             {summary.paid_count} tagihan lunas
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Total Tunggakan & Belum Lunas
           </p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900">
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
             {summaryLoading && !serverSummary
               ? '...'
               : formatRupiah(summary.total_arrears_amount)}
           </p>
-          <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
             {summary.unpaid_count} belum bayar · {summary.rejected_count} ditolak
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Menunggu Verifikasi TU</p>
-          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-amber-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Menunggu Verifikasi TU</p>
+          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-300">
             {summaryLoading && !serverSummary ? '...' : summary.pending_count}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Bukti transfer perlu ditinjau</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Bukti transfer perlu ditinjau</p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Total Tagihan Terdaftar</p>
-          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-indigo-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Tagihan Terdaftar</p>
+          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-indigo-700 dark:text-indigo-300">
             {summaryLoading && !serverSummary ? '...' : summary.total_count}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Seluruh periode SPP tercatat</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Seluruh periode SPP tercatat</p>
         </div>
       </div>
 
       {/* Filters & Action Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6 space-y-3">
+      <div className="bg-surface-card border border-border-subtle rounded-xl p-4 mb-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex flex-wrap p-1 bg-slate-100 rounded-lg gap-1">
+          <div className="inline-flex flex-wrap p-1 bg-surface-muted rounded-lg gap-1">
             {(
               [
                 ['all', 'Semua'],
@@ -423,8 +423,8 @@ export function AdminKeuanganPage() {
                 onClick={() => setFilterStatus(val)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                   filterStatus === val
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 {label}
@@ -437,7 +437,7 @@ export function AdminKeuanganPage() {
               type="button"
               disabled={filtered.length === 0}
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted disabled:opacity-50 whitespace-nowrap"
             >
               <Download className="h-4 w-4" />
               <span>Ekspor CSV</span>
@@ -453,15 +453,15 @@ export function AdminKeuanganPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-border-subtle">
           <div className="relative">
-            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="h-4 w-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nama, NISN, atau kode kuitansi..."
-              className="w-full rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-border-subtle pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
@@ -469,7 +469,7 @@ export function AdminKeuanganPage() {
             value={filterClassId}
             onChange={(e) => setFilterClassId(e.target.value)}
             aria-label="Filter Kelas"
-            className="rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="rounded-lg border border-border-subtle px-3 py-2 text-xs bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             <option value="all">Semua Kelas</option>
             {classes.map((c) => (
@@ -483,7 +483,7 @@ export function AdminKeuanganPage() {
             value={filterMonth}
             onChange={(e) => setFilterMonth(e.target.value)}
             aria-label="Filter Bulan"
-            className="rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="rounded-lg border border-border-subtle px-3 py-2 text-xs bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             <option value="all">Semua Bulan</option>
             {MONTH_NAMES.map((m, idx) => (
@@ -497,7 +497,7 @@ export function AdminKeuanganPage() {
             value={filterYear}
             onChange={(e) => setFilterYear(e.target.value)}
             aria-label="Filter Tahun"
-            className="rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="rounded-lg border border-border-subtle px-3 py-2 text-xs bg-surface-card font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             <option value="all">Semua Tahun</option>
             {availableYears.map((y) => (
@@ -510,7 +510,7 @@ export function AdminKeuanganPage() {
       </div>
 
       {/* Invoices Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
         {filtered.length === 0 ? (
           <EmptyState
             title="Tidak ada tagihan yang cocok"
@@ -521,7 +521,7 @@ export function AdminKeuanganPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                  <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">Siswa</th>
                     <th className="py-3 px-4">Kelas</th>
                     <th className="py-3 px-4">Periode</th>
@@ -531,7 +531,7 @@ export function AdminKeuanganPage() {
                     <th className="py-3 px-4 text-right">Tindakan</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 text-sm">
+                <tbody className="divide-y divide-border-subtle text-sm">
                   {pagedInvoices.map((inv) => {
                     const stu = students.find((s) => s.id === inv.student_id);
                     const prof = profiles.find((p) => p.id === stu?.profile_id);
@@ -539,20 +539,20 @@ export function AdminKeuanganPage() {
                     const st = getStatusDisplay(inv.status);
 
                     return (
-                      <tr key={inv.id} className="hover:bg-slate-50/70">
+                      <tr key={inv.id} className="hover:bg-surface-muted/70">
                         <td className="py-3 px-4">
-                          <p className="font-medium text-slate-900">
+                          <p className="font-medium text-slate-900 dark:text-slate-100">
                             {prof?.full_name || 'Siswa'}
                           </p>
-                          <p className="text-[11px] font-mono tabular-nums text-slate-500">
+                          <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                             {prof?.nisn || '-'}
                           </p>
                         </td>
-                        <td className="py-3 px-4 text-slate-600">{cls?.name || '-'}</td>
-                        <td className="py-3 px-4 text-slate-700">
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{cls?.name || '-'}</td>
+                        <td className="py-3 px-4 text-slate-700 dark:text-slate-200">
                           {MONTH_NAMES[inv.period_month - 1]} {inv.period_year}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
                           {formatRupiah(inv.amount)}
                         </td>
                         <td className="py-3 px-4">
@@ -562,13 +562,13 @@ export function AdminKeuanganPage() {
                             {st.label}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono text-xs text-slate-600">
+                        <td className="py-3 px-4 font-mono text-xs text-slate-600 dark:text-slate-300">
                           {inv.receipt_code || '-'}
                         </td>
                         <td className="py-3 px-4 text-right">
                           <Link
                             to={`/dashboard/admin/keuangan/${inv.id}`}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:text-indigo-800 whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-200 whitespace-nowrap"
                           >
                             <Eye className="h-3.5 w-3.5" />
                             <span>Detail & Verifikasi</span>
@@ -581,7 +581,7 @@ export function AdminKeuanganPage() {
               </table>
             </div>
 
-            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50 text-xs text-slate-600">
+            <div className="flex items-center justify-between px-4 py-3 border-t border-border-subtle bg-surface-muted text-xs text-slate-600 dark:text-slate-300">
               <span className="font-mono tabular-nums">
                 Menampilkan {(page - 1) * PAGE_SIZE + 1}–
                 {Math.min(page * PAGE_SIZE, filtered.length)} dari {filtered.length} tagihan
@@ -591,7 +591,7 @@ export function AdminKeuanganPage() {
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border-subtle bg-surface-card text-slate-700 dark:text-slate-200 hover:bg-surface-muted disabled:opacity-50"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>Sebelumnya</span>
@@ -603,7 +603,7 @@ export function AdminKeuanganPage() {
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border-subtle bg-surface-card text-slate-700 dark:text-slate-200 hover:bg-surface-muted disabled:opacity-50"
                 >
                   <span>Berikutnya</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -617,20 +617,20 @@ export function AdminKeuanganPage() {
       {/* Modal Generate Tagihan Massal (Preview -> Konfirmasi) */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-xl p-6 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-lg bg-surface-card border border-border-subtle rounded-xl p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                   Generate Tagihan SPP Massal
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Tinjau jumlah siswa yang akan ditagih sebelum menerbitkan tagihan resmi.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700"
+                className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
                 aria-label="Tutup modal"
               >
                 <X className="h-4 w-4" />
@@ -640,13 +640,13 @@ export function AdminKeuanganPage() {
             {!previewData ? (
               <form onSubmit={handlePreview} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Target Kelas
                   </label>
                   <select
                     value={classId}
                     onChange={(e) => setClassId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
                     {classes.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -657,13 +657,13 @@ export function AdminKeuanganPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                       Bulan
                     </label>
                     <select
                       value={month}
                       onChange={(e) => setMonth(Number(e.target.value))}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     >
                       {MONTH_NAMES.map((m, idx) => (
                         <option key={m} value={idx + 1}>
@@ -673,7 +673,7 @@ export function AdminKeuanganPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                       Tahun
                     </label>
                     <input
@@ -682,12 +682,12 @@ export function AdminKeuanganPage() {
                       max={2035}
                       value={year}
                       onChange={(e) => setYear(Number(e.target.value))}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Nominal Tagihan (IDR)
                   </label>
                   <input
@@ -697,14 +697,14 @@ export function AdminKeuanganPage() {
                     required
                     value={amount}
                     onChange={(e) => setAmount(Number(e.target.value))}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
                     onClick={() => setShowModal(false)}
-                    className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
                   >
                     Batal
                   </button>
@@ -720,35 +720,35 @@ export function AdminKeuanganPage() {
             ) : (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
-                    <p className="text-[11px] font-medium text-indigo-700">
+                  <div className="rounded-lg border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/60 dark:bg-indigo-950/40 p-3">
+                    <p className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
                       Akan Ditagih
                     </p>
-                    <p className="mt-1 text-lg font-bold font-mono tabular-nums text-indigo-900">
+                    <p className="mt-1 text-lg font-bold font-mono tabular-nums text-indigo-900 dark:text-indigo-100">
                       {previewData.to_bill_count} siswa
                     </p>
                   </div>
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <p className="text-[11px] font-medium text-slate-600">
+                  <div className="rounded-lg border border-border-subtle bg-surface-muted p-3">
+                    <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
                       Duplikat Dilewati
                     </p>
-                    <p className="mt-1 text-lg font-bold font-mono tabular-nums text-slate-800">
+                    <p className="mt-1 text-lg font-bold font-mono tabular-nums text-slate-800 dark:text-slate-100">
                       {previewData.skipped_count} siswa
                     </p>
                   </div>
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
-                    <p className="text-[11px] font-medium text-emerald-700">
+                  <div className="rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/40 p-3">
+                    <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                       Total Nominal
                     </p>
-                    <p className="mt-1 text-sm font-bold font-mono tabular-nums text-emerald-900">
+                    <p className="mt-1 text-sm font-bold font-mono tabular-nums text-emerald-900 dark:text-emerald-100">
                       {formatRupiah(previewData.total_amount)}
                     </p>
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 max-h-52 overflow-y-auto divide-y divide-slate-100">
+                <div className="rounded-lg border border-border-subtle max-h-52 overflow-y-auto divide-y divide-border-subtle">
                   {previewData.student_previews.length === 0 ? (
-                    <p className="p-4 text-xs text-slate-500 text-center">
+                    <p className="p-4 text-xs text-slate-500 dark:text-slate-400 text-center">
                       Tidak ada siswa aktif di kelas ini.
                     </p>
                   ) : (
@@ -758,15 +758,15 @@ export function AdminKeuanganPage() {
                         className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
                       >
                         <div>
-                          <span className="font-medium text-slate-900">
+                          <span className="font-medium text-slate-900 dark:text-slate-100">
                             {sp.full_name}
                           </span>
-                          <span className="ml-2 font-mono text-slate-400">{sp.nisn}</span>
+                          <span className="ml-2 font-mono text-slate-400 dark:text-slate-500">{sp.nisn}</span>
                         </div>
                         {sp.already_exists ? (
-                          <span className="text-slate-500">Sudah ada · dilewati</span>
+                          <span className="text-slate-500 dark:text-slate-400">Sudah ada · dilewati</span>
                         ) : (
-                          <span className="font-mono text-indigo-700 font-medium">
+                          <span className="font-mono text-indigo-700 dark:text-indigo-300 font-medium">
                             +{formatRupiah(amount)}
                           </span>
                         )}
@@ -779,7 +779,7 @@ export function AdminKeuanganPage() {
                   <button
                     type="button"
                     onClick={() => setPreviewData(null)}
-                    className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
                   >
                     Ubah Parameter
                   </button>
@@ -894,11 +894,11 @@ export function AdminInvoiceVerifyPage() {
   if (!invoice) {
     return (
       <DashboardLayout title="Detail Tagihan">
-        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center">
-          <p className="text-sm text-slate-600">Data tagihan tidak ditemukan.</p>
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-8 text-center">
+          <p className="text-sm text-slate-600 dark:text-slate-300">Data tagihan tidak ditemukan.</p>
           <Link
             to="/dashboard/admin/keuangan"
-            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600"
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 dark:text-indigo-400"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Kembali ke Daftar Tagihan</span>
@@ -918,7 +918,7 @@ export function AdminInvoiceVerifyPage() {
       <div className="mb-5">
         <Link
           to="/dashboard/admin/keuangan"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Kembali ke Keuangan</span>
@@ -926,53 +926,53 @@ export function AdminInvoiceVerifyPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-          <h2 className="text-base font-semibold text-slate-900">Informasi Tagihan</h2>
-          <dl className="divide-y divide-slate-100 text-sm">
+        <div className="lg:col-span-6 bg-surface-card border border-border-subtle rounded-xl p-6 space-y-4">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Informasi Tagihan</h2>
+          <dl className="divide-y divide-border-subtle text-sm">
             <div className="py-2.5 flex justify-between gap-4">
-              <dt className="text-slate-500">Nama Siswa</dt>
-              <dd className="font-medium text-slate-900">{profile?.full_name || '-'}</dd>
+              <dt className="text-slate-500 dark:text-slate-400">Nama Siswa</dt>
+              <dd className="font-medium text-slate-900 dark:text-slate-100">{profile?.full_name || '-'}</dd>
             </div>
             <div className="py-2.5 flex justify-between gap-4">
-              <dt className="text-slate-500">NISN / Kelas</dt>
-              <dd className="font-mono tabular-nums text-slate-800">
+              <dt className="text-slate-500 dark:text-slate-400">NISN / Kelas</dt>
+              <dd className="font-mono tabular-nums text-slate-800 dark:text-slate-100">
                 {profile?.nisn || '-'} · {cls?.name || '-'}
               </dd>
             </div>
             <div className="py-2.5 flex justify-between gap-4">
-              <dt className="text-slate-500">Periode Tagihan</dt>
-              <dd className="text-slate-800">
+              <dt className="text-slate-500 dark:text-slate-400">Periode Tagihan</dt>
+              <dd className="text-slate-800 dark:text-slate-100">
                 {MONTH_NAMES[invoice.period_month - 1]} {invoice.period_year}
               </dd>
             </div>
             <div className="py-2.5 flex justify-between gap-4">
-              <dt className="text-slate-500">Nominal</dt>
-              <dd className="font-mono tabular-nums font-semibold text-slate-900">
+              <dt className="text-slate-500 dark:text-slate-400">Nominal</dt>
+              <dd className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                 {formatRupiah(invoice.amount)}
               </dd>
             </div>
             <div className="py-2.5 flex justify-between gap-4">
-              <dt className="text-slate-500">Status</dt>
+              <dt className="text-slate-500 dark:text-slate-400">Status</dt>
               <dd className={`font-medium ${st.colorClass}`}>{st.label}</dd>
             </div>
             {invoice.receipt_code && (
               <div className="py-2.5 flex justify-between gap-4">
-                <dt className="text-slate-500">Kode Kuitansi</dt>
-                <dd className="font-mono font-semibold text-emerald-700">
+                <dt className="text-slate-500 dark:text-slate-400">Kode Kuitansi</dt>
+                <dd className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
                   {invoice.receipt_code}
                 </dd>
               </div>
             )}
             {invoice.rejection_reason && (
               <div className="py-2.5">
-                <dt className="text-slate-500 mb-1">Alasan Penolakan</dt>
-                <dd className="text-red-700 text-xs">{invoice.rejection_reason}</dd>
+                <dt className="text-slate-500 dark:text-slate-400 mb-1">Alasan Penolakan</dt>
+                <dd className="text-red-700 dark:text-red-300 text-xs">{invoice.rejection_reason}</dd>
               </div>
             )}
           </dl>
 
           {invoice.status !== 'paid' && (
-            <div className="pt-4 border-t border-slate-200 flex flex-wrap gap-3">
+            <div className="pt-4 border-t border-border-subtle flex flex-wrap gap-3">
               <button
                 type="button"
                 disabled={processing}
@@ -986,7 +986,7 @@ export function AdminInvoiceVerifyPage() {
                 type="button"
                 disabled={processing}
                 onClick={() => setShowRejectModal(true)}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm font-medium hover:bg-red-100 disabled:opacity-60"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm font-medium hover:bg-red-100 dark:hover:bg-red-900/50 disabled:opacity-60"
               >
                 <XCircle className="h-4 w-4" />
                 <span>Tolak Bukti</span>
@@ -995,16 +995,16 @@ export function AdminInvoiceVerifyPage() {
           )}
         </div>
 
-        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 mb-3">
+        <div className="lg:col-span-6 bg-surface-card border border-border-subtle rounded-xl p-6">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-3">
             Lampiran Bukti Transfer (Signed URL)
           </h2>
           {!invoice.proof_object_key ? (
-            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 py-12 px-4 text-center text-sm text-slate-500">
+            <div className="rounded-lg border border-dashed border-border-strong bg-surface-muted py-12 px-4 text-center text-sm text-slate-500 dark:text-slate-400">
               Wali murid belum mengunggah bukti pembayaran untuk tagihan ini.
             </div>
           ) : proofError ? (
-            <div className="rounded-lg border border-red-200 bg-red-50 py-8 px-4 text-center text-sm text-red-700">
+            <div className="rounded-lg border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 py-8 px-4 text-center text-sm text-red-700 dark:text-red-300">
               {proofError}
             </div>
           ) : signedViewUrl ? (
@@ -1017,26 +1017,26 @@ export function AdminInvoiceVerifyPage() {
                     'Gambar bukti pembayaran gagal dimuat. Periksa akses R2 atau muat ulang halaman.'
                   )
                 }
-                className="w-full max-h-96 object-contain rounded-lg border border-slate-200 bg-slate-50"
+                className="w-full max-h-96 object-contain rounded-lg border border-border-subtle bg-surface-muted"
               />
-              <p className="font-mono text-xs text-slate-500 break-all">
+              <p className="font-mono text-xs text-slate-500 dark:text-slate-400 break-all">
                 Key: {invoice.proof_object_key}
               </p>
             </div>
           ) : isDemoAsset ? (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-6 text-sm text-slate-700">
-              <p className="font-medium text-slate-900">
+            <div className="rounded-lg border border-border-subtle bg-surface-muted p-6 text-sm text-slate-700 dark:text-slate-200">
+              <p className="font-medium text-slate-900 dark:text-slate-100">
                 Pratinjau Bukti Transfer Contoh
               </p>
-              <p className="mt-1 text-xs text-slate-600 font-mono">
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 font-mono">
                 Object Key: {invoice.proof_object_key}
               </p>
-              <p className="mt-3 text-xs text-slate-600">
+              <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">
                 Transfer Bank · Nominal {formatRupiah(invoice.amount)} · Ref #SIM-2026-12
               </p>
             </div>
           ) : (
-            <div className="py-10 text-center text-sm text-slate-500">
+            <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
               {loadingProof ? 'Memuat signed URL berkas...' : 'Lampiran tidak tersedia.'}
             </div>
           )}
@@ -1046,27 +1046,27 @@ export function AdminInvoiceVerifyPage() {
       {/* Reject Reason Modal */}
       {showRejectModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="w-full max-w-md bg-surface-card border border-border-subtle rounded-xl p-6 space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Tolak Bukti Pembayaran
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Alasan penolakan akan ditampilkan langsung di portal wali murid.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowRejectModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-700"
+                className="p-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Alasan Penolakan (Wajib)
               </label>
               <textarea
@@ -1075,7 +1075,7 @@ export function AdminInvoiceVerifyPage() {
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
                 placeholder="Contoh: Nominal transfer tidak sesuai atau gambar buram tidak terbaca"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
               />
             </div>
 
@@ -1083,7 +1083,7 @@ export function AdminInvoiceVerifyPage() {
               <button
                 type="button"
                 onClick={() => setShowRejectModal(false)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Batal
               </button>
@@ -1198,7 +1198,7 @@ export function WaliTagihanPage() {
       title="Tagihan SPP Anak"
       subtitle="Unggah bukti pembayaran (JPEG/PNG/WEBP maksimal 2 MB) dan unduh kuitansi digital ber-QR."
     >
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
         {myInvoices.length === 0 ? (
           <EmptyState
             title="Belum ada tagihan SPP"
@@ -1208,7 +1208,7 @@ export function WaliTagihanPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4">Siswa</th>
                   <th className="py-3 px-4">Periode</th>
                   <th className="py-3 px-4 text-right">Nominal</th>
@@ -1217,21 +1217,21 @@ export function WaliTagihanPage() {
                   <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
+              <tbody className="divide-y divide-border-subtle text-sm">
                 {myInvoices.map((inv) => {
                   const stu = myChildren.find((c) => c.id === inv.student_id);
                   const prof = profiles.find((p) => p.id === stu?.profile_id);
                   const st = getStatusDisplay(inv.status);
 
                   return (
-                    <tr key={inv.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-medium text-slate-900">
+                    <tr key={inv.id} className="hover:bg-surface-muted/70">
+                      <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-100">
                         {prof?.full_name || 'Siswa'}
                       </td>
-                      <td className="py-3 px-4 text-slate-700">
+                      <td className="py-3 px-4 text-slate-700 dark:text-slate-200">
                         {MONTH_NAMES[inv.period_month - 1]} {inv.period_year}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums font-medium text-slate-900">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
                         {formatRupiah(inv.amount)}
                       </td>
                       <td className="py-3 px-4">
@@ -1241,7 +1241,7 @@ export function WaliTagihanPage() {
                           {st.label}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-xs text-red-700 max-w-xs">
+                      <td className="py-3 px-4 text-xs text-red-700 dark:text-red-300 max-w-xs">
                         {inv.rejection_reason || '-'}
                       </td>
                       <td className="py-3 px-4 text-right">
@@ -1280,16 +1280,16 @@ export function WaliTagihanPage() {
       {/* Upload Proof Modal with Client-Side Image Preview */}
       {uploadTargetId && activeUploadInvoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="w-full max-w-md bg-surface-card border border-border-subtle rounded-xl p-6 space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Unggah Bukti Pembayaran SPP
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   {MONTH_NAMES[activeUploadInvoice.period_month - 1]}{' '}
                   {activeUploadInvoice.period_year} ·{' '}
-                  <span className="font-mono font-medium text-slate-700">
+                  <span className="font-mono font-medium text-slate-700 dark:text-slate-200">
                     {formatRupiah(activeUploadInvoice.amount)}
                   </span>
                 </p>
@@ -1297,16 +1297,16 @@ export function WaliTagihanPage() {
               <button
                 type="button"
                 onClick={closeUploadModal}
-                className="p-1 text-slate-400 hover:text-slate-700"
+                className="p-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
                 aria-label="Tutup modal unggah"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <label className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center cursor-pointer hover:bg-slate-100/70 transition-colors">
-              <ImagePlus className="h-6 w-6 text-indigo-600" />
-              <span className="text-xs font-medium text-slate-700">
+            <label className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface-muted px-4 py-6 text-center cursor-pointer hover:bg-surface-muted/70 transition-colors">
+              <ImagePlus className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-200">
                 Pilih foto struk/bukti transfer (JPEG, PNG, WEBP · maks 2 MB)
               </span>
               <input
@@ -1321,22 +1321,22 @@ export function WaliTagihanPage() {
             </label>
 
             {fileError && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <div className="rounded-lg border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-700 dark:text-red-300">
                 {fileError}
               </div>
             )}
 
             {previewUrl && selectedFile && (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-slate-700">
+                <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
                   Pratinjau Gambar Sebelum Unggah:
                 </p>
                 <img
                   src={previewUrl}
                   alt="Pratinjau bukti transfer"
-                  className="w-full max-h-60 object-contain rounded-lg border border-slate-200 bg-slate-50"
+                  className="w-full max-h-60 object-contain rounded-lg border border-border-subtle bg-surface-muted"
                 />
-                <p className="text-[11px] font-mono text-slate-500">
+                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                   {selectedFile.name} · {(selectedFile.size / 1024).toFixed(0)} KB
                 </p>
               </div>
@@ -1346,7 +1346,7 @@ export function WaliTagihanPage() {
               <button
                 type="button"
                 onClick={closeUploadModal}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Batal
               </button>
@@ -1378,13 +1378,13 @@ export function WaliKuitansiPage() {
   if (!invoice || !invoice.receipt_code) {
     return (
       <DashboardLayout title="Kuitansi Digital">
-        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center">
-          <p className="text-sm text-slate-600">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-8 text-center">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Kuitansi belum tersedia karena pembayaran belum berstatus lunas.
           </p>
           <Link
             to="/dashboard/wali/tagihan"
-            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600"
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 dark:text-indigo-400"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Kembali ke Tagihan SPP</span>
@@ -1408,7 +1408,7 @@ export function WaliKuitansiPage() {
       <div className="no-print mb-5 flex items-center justify-between gap-4">
         <Link
           to="/dashboard/wali/tagihan"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Kembali ke Daftar Tagihan</span>
@@ -1424,32 +1424,32 @@ export function WaliKuitansiPage() {
         </button>
       </div>
 
-      <div className="print-sheet max-w-2xl mx-auto bg-white border border-slate-200 rounded-xl p-8">
-        <div className="flex items-start justify-between gap-4 pb-6 border-b border-slate-200">
+      <div className="print-sheet max-w-2xl mx-auto bg-surface-card border border-border-subtle rounded-xl p-8">
+        <div className="flex items-start justify-between gap-4 pb-6 border-b border-border-subtle">
           <div>
-            <p className="text-xs font-medium text-indigo-600">
+            <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
               SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
             </p>
-            <h2 className="mt-1 text-xl font-bold text-slate-900">
+            <h2 className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">
               Tanda Terima Pembayaran Sah
             </h2>
-            <p className="mt-1 text-xs font-semibold text-slate-700">
+            <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
               {schoolSettings?.school_name || 'SakuSekolah'} · Kuitansi SPP
             </p>
             {schoolSettings?.school_address && (
-              <p className="text-[11px] text-slate-500 mt-0.5">{schoolSettings.school_address}</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{schoolSettings.school_address}</p>
             )}
-            <p className="mt-1 text-xs font-mono text-slate-500">
+            <p className="mt-1 text-xs font-mono text-slate-500 dark:text-slate-400">
               Kode: {invoice.receipt_code}
             </p>
           </div>
           <div className="text-right">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               <FileCheck className="h-4 w-4" />
               <span>LUNAS</span>
             </span>
             {invoice.verified_at && (
-              <p className="mt-1 text-xs font-mono tabular-nums text-slate-500">
+              <p className="mt-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {new Date(invoice.verified_at).toLocaleDateString('id-ID')}
               </p>
             )}
@@ -1459,22 +1459,22 @@ export function WaliKuitansiPage() {
         <div className="py-6 grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
           <dl className="sm:col-span-8 space-y-3 text-sm">
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">Nama Siswa</dt>
-              <dd className="font-medium text-slate-900">{profile?.full_name || '-'}</dd>
+              <dt className="text-slate-500 dark:text-slate-400">Nama Siswa</dt>
+              <dd className="font-medium text-slate-900 dark:text-slate-100">{profile?.full_name || '-'}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">Kelas</dt>
-              <dd className="text-slate-800">{cls?.name || '-'}</dd>
+              <dt className="text-slate-500 dark:text-slate-400">Kelas</dt>
+              <dd className="text-slate-800 dark:text-slate-100">{cls?.name || '-'}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">Periode SPP</dt>
-              <dd className="text-slate-800">
+              <dt className="text-slate-500 dark:text-slate-400">Periode SPP</dt>
+              <dd className="text-slate-800 dark:text-slate-100">
                 {MONTH_NAMES[invoice.period_month - 1]} {invoice.period_year}
               </dd>
             </div>
-            <div className="flex justify-between gap-4 pt-2 border-t border-slate-100">
-              <dt className="font-medium text-slate-700">Total Dibayar</dt>
-              <dd className="font-mono tabular-nums font-bold text-slate-900 text-base">
+            <div className="flex justify-between gap-4 pt-2 border-t border-border-subtle">
+              <dt className="font-medium text-slate-700 dark:text-slate-200">Total Dibayar</dt>
+              <dd className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 text-base">
                 {formatRupiah(invoice.amount)}
               </dd>
             </div>
@@ -1482,12 +1482,12 @@ export function WaliKuitansiPage() {
 
           <div className="sm:col-span-4 flex flex-col items-center">
             <QrCodeSvg value={verifyUrl} size={136} />
-            <p className="mt-2 text-[10px] font-mono text-slate-400 text-center break-all">
+            <p className="mt-2 text-[10px] font-mono text-slate-400 dark:text-slate-500 text-center break-all">
               {verifyUrl}
             </p>
             <Link
               to={`/verify/${invoice.receipt_code}`}
-              className="no-print mt-1.5 text-xs font-medium text-indigo-600 hover:underline"
+              className="no-print mt-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
             >
               Buka Verifikasi Publik
             </Link>
@@ -1569,63 +1569,63 @@ export function PublicVerifyPage() {
   }, [receipt_code, invoices, students, profiles]);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+    <div className="min-h-screen bg-surface-muted flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-md bg-surface-card border border-border-subtle rounded-xl p-6">
+        <div className="flex items-center justify-between pb-4 border-b border-border-subtle">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-indigo-600" />
+            <ShieldCheck className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
             <div>
-              <span className="block font-semibold text-slate-900">Verifikasi Kuitansi SPP</span>
-              <span className="block text-[10px] text-slate-500">
+              <span className="block font-semibold text-slate-900 dark:text-slate-100">Verifikasi Kuitansi SPP</span>
+              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
                 SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
               </span>
             </div>
           </div>
-          <Link to="/login" className="text-xs font-medium text-indigo-600 hover:underline">
+          <Link to="/login" className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
             Portal Login
           </Link>
         </div>
 
         {loading ? (
-          <div className="py-10 text-center text-sm text-slate-500">
+          <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
             Memeriksa keaslian kode kuitansi...
           </div>
         ) : notFound || !record ? (
           <div className="py-10 text-center space-y-2">
-            <p className="text-3xl font-bold font-mono text-slate-900">404</p>
-            <p className="text-sm font-medium text-slate-800">
+            <p className="text-3xl font-bold font-mono text-slate-900 dark:text-slate-100">404</p>
+            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
               Kode kuitansi tidak ditemukan
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Pastikan kode kuitansi pada QR Code sesuai dan sudah diverifikasi oleh TU.
             </p>
           </div>
         ) : (
           <div className="pt-5 space-y-4">
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+            <div className="rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-medium text-emerald-800 dark:text-emerald-200">
               Kuitansi Terverifikasi Sah · Kode {record.receipt_code}
             </div>
 
-            <dl className="divide-y divide-slate-100 text-sm">
+            <dl className="divide-y divide-border-subtle text-sm">
               <div className="py-2.5 flex justify-between gap-4">
-                <dt className="text-slate-500">Nama Siswa (Ter-mask)</dt>
-                <dd className="font-medium text-slate-900">{record.masked_student_name}</dd>
+                <dt className="text-slate-500 dark:text-slate-400">Nama Siswa (Ter-mask)</dt>
+                <dd className="font-medium text-slate-900 dark:text-slate-100">{record.masked_student_name}</dd>
               </div>
               <div className="py-2.5 flex justify-between gap-4">
-                <dt className="text-slate-500">Periode</dt>
-                <dd className="text-slate-800">
+                <dt className="text-slate-500 dark:text-slate-400">Periode</dt>
+                <dd className="text-slate-800 dark:text-slate-100">
                   {MONTH_NAMES[record.period_month - 1]} {record.period_year}
                 </dd>
               </div>
               <div className="py-2.5 flex justify-between gap-4">
-                <dt className="text-slate-500">Nominal</dt>
-                <dd className="font-mono tabular-nums font-semibold text-slate-900">
+                <dt className="text-slate-500 dark:text-slate-400">Nominal</dt>
+                <dd className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                   {formatRupiah(record.amount)}
                 </dd>
               </div>
               <div className="py-2.5 flex justify-between gap-4">
-                <dt className="text-slate-500">Status</dt>
-                <dd className="font-semibold text-emerald-700 uppercase">
+                <dt className="text-slate-500 dark:text-slate-400">Status</dt>
+                <dd className="font-semibold text-emerald-700 dark:text-emerald-300 uppercase">
                   {record.status}
                 </dd>
               </div>

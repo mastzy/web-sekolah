@@ -91,14 +91,14 @@ export function TurnstileWidget({ onVerify, resetSignal = 0 }: TurnstileWidgetPr
 
   if (siteKey) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+      <div className="rounded-lg border border-border-subtle bg-surface-muted p-3">
         <div ref={containerRef} />
       </div>
     );
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+    <div className="rounded-lg border border-border-subtle bg-surface-muted px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
@@ -113,18 +113,18 @@ export function TurnstileWidget({ onVerify, resetSignal = 0 }: TurnstileWidgetPr
             className={`flex h-5 w-5 items-center justify-center rounded border transition-colors ${
               previewChecked
                 ? 'border-emerald-600 bg-emerald-600 text-white'
-                : 'border-slate-300 bg-white text-transparent'
+                : 'border-border-strong bg-surface-card text-transparent'
             }`}
           >
             <Check className="h-3.5 w-3.5" />
           </span>
-          <span className="text-sm font-medium text-slate-800">
+          <span className="text-sm font-medium text-slate-800 dark:text-slate-100">
             Verifikasi bukan robot (Cloudflare Turnstile)
           </span>
         </button>
-        <ShieldCheck className="h-4 w-4 text-slate-400 shrink-0" />
+        <ShieldCheck className="h-4 w-4 text-slate-400 dark:text-slate-500 shrink-0" />
       </div>
-      <p className="mt-1.5 text-xs text-slate-500">
+      <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
         VITE_TURNSTILE_SITE_KEY belum diisi; verifikasi tetap diteruskan ke Siteverify server.
       </p>
     </div>

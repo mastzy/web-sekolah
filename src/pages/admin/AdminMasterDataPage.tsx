@@ -48,7 +48,7 @@ function PaginationBar({
   const end = Math.min(totalItems, page * PAGE_SIZE);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 bg-slate-50/70 text-xs text-slate-600">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-border-subtle bg-surface-muted/70 text-xs text-slate-600 dark:text-slate-300">
       <span className="font-mono tabular-nums">
         Menampilkan {start}–{end} dari {totalItems} data
       </span>
@@ -57,7 +57,7 @@ function PaginationBar({
           type="button"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border-subtle bg-surface-card text-slate-700 dark:text-slate-200 hover:bg-surface-muted disabled:opacity-40 whitespace-nowrap"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           <span>Sebelumnya</span>
@@ -69,7 +69,7 @@ function PaginationBar({
           type="button"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border-subtle bg-surface-card text-slate-700 dark:text-slate-200 hover:bg-surface-muted disabled:opacity-40 whitespace-nowrap"
         >
           <span>Berikutnya</span>
           <ChevronRight className="h-3.5 w-3.5" />
@@ -629,21 +629,21 @@ export function AdminMasterDataPage() {
     >
       {/* Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-medium text-slate-500">Total Kelas Aktif</p>
-          <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Kelas Aktif</p>
+          <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
             {classes.length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-medium text-slate-500">Total Siswa Aktif</p>
-          <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Siswa Aktif</p>
+          <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
             {students.filter((s) => s.is_active).length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-medium text-slate-500">Staf, Guru, Kepsek & Wali</p>
-          <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Staf, Guru, Kepsek & Wali</p>
+          <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
             {staffCount}
           </p>
         </div>
@@ -651,14 +651,14 @@ export function AdminMasterDataPage() {
 
       {/* Tab Switcher + CSV Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="inline-flex flex-wrap p-1 bg-slate-100 rounded-lg gap-1">
+        <div className="inline-flex flex-wrap p-1 bg-surface-muted rounded-lg gap-1">
           <button
             type="button"
             onClick={() => setTab('students')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               tab === 'students'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             Siswa ({students.length})
@@ -668,8 +668,8 @@ export function AdminMasterDataPage() {
             onClick={() => setTab('teachers')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               tab === 'teachers'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             Staf & Pengguna ({profiles.length})
@@ -679,8 +679,8 @@ export function AdminMasterDataPage() {
             onClick={() => setTab('classes')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               tab === 'classes'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             Kelas ({classes.length})
@@ -690,8 +690,8 @@ export function AdminMasterDataPage() {
             onClick={() => setTab('audit')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               tab === 'audit'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             Audit Logs ({auditLogs.length})
@@ -707,7 +707,7 @@ export function AdminMasterDataPage() {
                 setParsedCsvRows([]);
                 setImportResult(null);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-xs font-medium text-indigo-700 hover:bg-indigo-100 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 whitespace-nowrap"
             >
               <Upload className="h-3.5 w-3.5" />
               <span>Impor CSV Siswa</span>
@@ -716,15 +716,15 @@ export function AdminMasterDataPage() {
           <button
             type="button"
             onClick={() => setAttExportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted whitespace-nowrap"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>Matriks Presensi CSV</span>
           </button>
           <button
             type="button"
             onClick={handleExportCurrentTab}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted whitespace-nowrap"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Ekspor CSV Tab Ini</span>
@@ -735,7 +735,7 @@ export function AdminMasterDataPage() {
       {/* Filter & Search Bar */}
       <div className="flex flex-wrap items-center gap-3 mb-6">
         <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -749,7 +749,7 @@ export function AdminMasterDataPage() {
                     ? 'Cari nama kelas atau wali kelas...'
                     : 'Cari aksi, aktor, atau entitas...'
             }
-            className="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full rounded-lg border border-border-subtle bg-surface-card pl-9 pr-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
 
@@ -759,7 +759,7 @@ export function AdminMasterDataPage() {
               value={gradeFilter}
               onChange={(e) => setGradeFilter(e.target.value)}
               aria-label="Filter Tingkat Siswa"
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="all">Semua Tingkat (7–12)</option>
               {[7, 8, 9, 10, 11, 12].map((lvl) => (
@@ -771,7 +771,7 @@ export function AdminMasterDataPage() {
             <select
               value={classFilter}
               onChange={(e) => setClassFilter(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="">Semua Kelas</option>
               {classes.map((c) => (
@@ -785,7 +785,7 @@ export function AdminMasterDataPage() {
               onChange={(e) =>
                 setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')
               }
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="all">Semua Status</option>
               <option value="active">Aktif</option>
@@ -798,7 +798,7 @@ export function AdminMasterDataPage() {
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             <option value="all">Semua Peran</option>
             {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
@@ -813,7 +813,7 @@ export function AdminMasterDataPage() {
           <select
             value={gradeFilter}
             onChange={(e) => setGradeFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             <option value="all">Semua Tingkat (7–12)</option>
             {[7, 8, 9, 10, 11, 12].map((lvl) => (
@@ -828,11 +828,11 @@ export function AdminMasterDataPage() {
       {/* TAB: SISWA */}
       {tab === 'students' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="lg:col-span-8 bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                  <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">Nama Siswa</th>
                     <th className="py-3 px-4">NISN</th>
                     <th className="py-3 px-4">Kelas</th>
@@ -842,20 +842,20 @@ export function AdminMasterDataPage() {
                     <th className="py-3 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 text-sm">
+                <tbody className="divide-y divide-border-subtle text-sm">
                   {pagedStudents.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-8 px-4 text-center text-slate-500">
+                      <td colSpan={7} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
                         Tidak ada siswa yang sesuai filter atau pencarian.
                       </td>
                     </tr>
                   ) : (
                     pagedStudents.map((s) => (
-                      <tr key={s.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4 font-medium text-slate-900">
+                      <tr key={s.id} className="hover:bg-surface-muted/70">
+                        <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-100">
                           {s.full_name}
                         </td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                        <td className="py-3 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-300">
                           {s.nisn}
                         </td>
                         <td className="py-3 px-4">
@@ -870,7 +870,7 @@ export function AdminMasterDataPage() {
                                 )
                               )
                             }
-                            className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="rounded border border-border-subtle bg-surface-card px-2 py-1 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                           >
                             {classes.map((c) => (
                               <option key={c.id} value={c.id}>
@@ -893,7 +893,7 @@ export function AdminMasterDataPage() {
                                 )
                               )
                             }
-                            className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="rounded border border-border-subtle bg-surface-card px-2 py-1 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                           >
                             <option value="">Belum terhubung</option>
                             {guardians.map((g) => (
@@ -903,13 +903,13 @@ export function AdminMasterDataPage() {
                             ))}
                           </select>
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
                           {s.enrollment_year}
                         </td>
                         <td className="py-3 px-4 text-xs font-medium">
                           <span
                             className={
-                              s.is_active ? 'text-emerald-700' : 'text-slate-400'
+                              s.is_active ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-400 dark:text-slate-500'
                             }
                           >
                             {s.is_active ? 'Aktif' : 'Nonaktif'}
@@ -929,7 +929,7 @@ export function AdminMasterDataPage() {
                                 is_active: s.is_active,
                               })
                             }
-                            className="p-1.5 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
+                            className="p-1.5 rounded text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
                             title="Edit data siswa"
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -951,18 +951,18 @@ export function AdminMasterDataPage() {
           {/* Right Form: Tambah / Tautkan Siswa */}
           <form
             onSubmit={handleAddOrLinkStudent}
-            className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-4"
+            className="lg:col-span-4 bg-surface-card border border-border-subtle rounded-xl p-5 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-slate-900">Tambah Siswa</h2>
-              <div className="inline-flex rounded-md border border-slate-200 p-0.5 text-[11px]">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Tambah Siswa</h2>
+              <div className="inline-flex rounded-md border border-border-subtle p-0.5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setStudentFormMode('create')}
                   className={`px-2 py-1 rounded ${
                     studentFormMode === 'create'
                       ? 'bg-indigo-600 text-white font-medium'
-                      : 'text-slate-600'
+                      : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   Baru
@@ -973,7 +973,7 @@ export function AdminMasterDataPage() {
                   className={`px-2 py-1 rounded ${
                     studentFormMode === 'link'
                       ? 'bg-indigo-600 text-white font-medium'
-                      : 'text-slate-600'
+                      : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   Tautkan Profil
@@ -983,14 +983,14 @@ export function AdminMasterDataPage() {
 
             {studentFormMode === 'link' ? (
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Pilih Profil Siswa Belum Tertaut
                 </label>
                 <select
                   required
                   value={linkProfileId}
                   onChange={(e) => setLinkProfileId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   <option value="">
                     {unlinkedStudentProfiles.length === 0
@@ -1007,7 +1007,7 @@ export function AdminMasterDataPage() {
             ) : (
               <>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Nama Lengkap
                   </label>
                   <input
@@ -1016,11 +1016,11 @@ export function AdminMasterDataPage() {
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
                     placeholder="Nama lengkap siswa"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     NISN
                   </label>
                   <input
@@ -1029,13 +1029,13 @@ export function AdminMasterDataPage() {
                     value={studentNisn}
                     onChange={(e) => setStudentNisn(e.target.value)}
                     placeholder="10 digit NISN"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 {!session?.isDemo && (
                   <div className="grid grid-cols-1 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                         Email Login Siswa (Supabase Auth)
                       </label>
                       <input
@@ -1044,11 +1044,11 @@ export function AdminMasterDataPage() {
                         value={studentEmail}
                         onChange={(e) => setStudentEmail(e.target.value)}
                         placeholder="siswa@sekolah.my.id"
-                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                         Kata Sandi Awal (min. 8 karakter)
                       </label>
                       <input
@@ -1058,7 +1058,7 @@ export function AdminMasterDataPage() {
                         value={studentPassword}
                         onChange={(e) => setStudentPassword(e.target.value)}
                         placeholder="Minimal 8 karakter"
-                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       />
                     </div>
                   </div>
@@ -1068,13 +1068,13 @@ export function AdminMasterDataPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Kelas
                 </label>
                 <select
                   value={studentClassId}
                   onChange={(e) => setStudentClassId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1084,7 +1084,7 @@ export function AdminMasterDataPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Tahun Masuk
                 </label>
                 <input
@@ -1093,18 +1093,18 @@ export function AdminMasterDataPage() {
                   max={2040}
                   value={enrollmentYear}
                   onChange={(e) => setEnrollmentYear(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Wali Murid (Opsional)
               </label>
               <select
                 value={guardianId}
                 onChange={(e) => setGuardianId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="">Belum dihubungkan</option>
                 {guardians.map((g) => (
@@ -1131,11 +1131,11 @@ export function AdminMasterDataPage() {
       {/* TAB: STAF & PENGGUNA (PROFILES) */}
       {tab === 'teachers' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="lg:col-span-8 bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                  <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">Nama Lengkap</th>
                     <th className="py-3 px-4">Peran</th>
                     <th className="py-3 px-4">NIP / NISN</th>
@@ -1143,26 +1143,26 @@ export function AdminMasterDataPage() {
                     <th className="py-3 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 text-sm">
+                <tbody className="divide-y divide-border-subtle text-sm">
                   {pagedProfiles.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 px-4 text-center text-slate-500">
+                      <td colSpan={5} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
                         Tidak ada profil yang sesuai filter.
                       </td>
                     </tr>
                   ) : (
                     pagedProfiles.map((p) => (
-                      <tr key={p.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4 font-medium text-slate-900">
+                      <tr key={p.id} className="hover:bg-surface-muted/70">
+                        <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-100">
                           {p.full_name}
                         </td>
-                        <td className="py-3 px-4 text-xs font-medium text-indigo-700">
+                        <td className="py-3 px-4 text-xs font-medium text-indigo-700 dark:text-indigo-300">
                           {ROLE_LABELS[p.role]}
                         </td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                        <td className="py-3 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-300">
                           {p.nip || p.nisn || '-'}
                         </td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                        <td className="py-3 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-300">
                           {p.phone || '-'}
                         </td>
                         <td className="py-3 px-4 text-right">
@@ -1177,7 +1177,7 @@ export function AdminMasterDataPage() {
                                 role: p.role,
                               })
                             }
-                            className="p-1.5 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
+                            className="p-1.5 rounded text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
                             title="Edit profil"
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -1198,13 +1198,13 @@ export function AdminMasterDataPage() {
 
           <form
             onSubmit={handleCreateStaffOrGuardian}
-            className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-4"
+            className="lg:col-span-4 bg-surface-card border border-border-subtle rounded-xl p-5 space-y-4"
           >
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               Tambah Staf, Guru & Wali Murid
             </h2>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Peran Akun
               </label>
               <select
@@ -1219,7 +1219,7 @@ export function AdminMasterDataPage() {
                       | 'wali_murid'
                   )
                 }
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="guru">Guru / Wali Kelas</option>
                 <option value="guru_bk">Guru BK</option>
@@ -1229,7 +1229,7 @@ export function AdminMasterDataPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Nama Lengkap
               </label>
               <input
@@ -1238,11 +1238,11 @@ export function AdminMasterDataPage() {
                 value={staffName}
                 onChange={(e) => setStaffName(e.target.value)}
                 placeholder="Nama lengkap dengan gelar"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Email Akun
               </label>
               <input
@@ -1251,11 +1251,11 @@ export function AdminMasterDataPage() {
                 value={staffEmail}
                 onChange={(e) => setStaffEmail(e.target.value)}
                 placeholder="pengguna@sekolah.my.id"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Kata Sandi Awal (min. 8 karakter)
               </label>
               <input
@@ -1265,12 +1265,12 @@ export function AdminMasterDataPage() {
                 value={staffPassword}
                 onChange={(e) => setStaffPassword(e.target.value)}
                 placeholder="Minimal 8 karakter"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             {staffRole !== 'wali_murid' ? (
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   NIP (Opsional)
                 </label>
                 <input
@@ -1278,12 +1278,12 @@ export function AdminMasterDataPage() {
                   value={staffNip}
                   onChange={(e) => setStaffNip(e.target.value)}
                   placeholder="NIP pegawai"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             ) : (
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   PIN Akses Wali (untuk Login NISN + PIN)
                 </label>
                 <input
@@ -1293,12 +1293,12 @@ export function AdminMasterDataPage() {
                   value={guardianPin}
                   onChange={(e) => setGuardianPin(e.target.value)}
                   placeholder="Contoh: 123456"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             )}
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Nomor Telepon (Opsional)
               </label>
               <input
@@ -1306,7 +1306,7 @@ export function AdminMasterDataPage() {
                 value={staffPhone}
                 onChange={(e) => setStaffPhone(e.target.value)}
                 placeholder="08xxxxxxxxxx"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <button
@@ -1324,11 +1324,11 @@ export function AdminMasterDataPage() {
       {/* TAB: KELAS */}
       {tab === 'classes' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="lg:col-span-8 bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                  <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">Nama Kelas</th>
                     <th className="py-3 px-4">Tingkat</th>
                     <th className="py-3 px-4">Wali Kelas</th>
@@ -1336,10 +1336,10 @@ export function AdminMasterDataPage() {
                     <th className="py-3 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 text-sm">
+                <tbody className="divide-y divide-border-subtle text-sm">
                   {pagedClasses.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 px-4 text-center text-slate-500">
+                      <td colSpan={5} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
                         Tidak ada kelas yang sesuai pencarian.
                       </td>
                     </tr>
@@ -1350,17 +1350,17 @@ export function AdminMasterDataPage() {
                       );
                       const count = students.filter((s) => s.class_id === cls.id).length;
                       return (
-                        <tr key={cls.id} className="hover:bg-slate-50/70">
-                          <td className="py-3 px-4 font-medium text-slate-900">
+                        <tr key={cls.id} className="hover:bg-surface-muted/70">
+                          <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-100">
                             {cls.name}
                           </td>
-                          <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                          <td className="py-3 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-300">
                             Kelas {cls.grade_level}
                           </td>
-                          <td className="py-3 px-4 text-slate-700">
+                          <td className="py-3 px-4 text-slate-700 dark:text-slate-200">
                             {teacher?.full_name || 'Belum ditentukan'}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                          <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
                             {count}
                           </td>
                           <td className="py-3 px-4 text-right">
@@ -1368,7 +1368,7 @@ export function AdminMasterDataPage() {
                               <button
                                 type="button"
                                 onClick={() => startEditClass(cls)}
-                                className="p-1.5 rounded text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
+                                className="p-1.5 rounded text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
                                 title="Edit kelas"
                               >
                                 <Pencil className="h-3.5 w-3.5" />
@@ -1377,7 +1377,7 @@ export function AdminMasterDataPage() {
                                 type="button"
                                 disabled={saving || count > 0}
                                 onClick={() => handleDeleteClass(cls)}
-                                className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 disabled:opacity-40"
+                                className="p-1.5 rounded text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-40"
                                 title={
                                   count > 0
                                     ? 'Kosongkan siswa terlebih dahulu sebelum menghapus kelas'
@@ -1404,17 +1404,17 @@ export function AdminMasterDataPage() {
 
           <form
             onSubmit={handleSaveClass}
-            className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-4"
+            className="lg:col-span-4 bg-surface-card border border-border-subtle rounded-xl p-5 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 {editingClassId ? 'Edit Data Kelas' : 'Tambah Kelas'}
               </h2>
               {editingClassId && (
                 <button
                   type="button"
                   onClick={resetClassForm}
-                  className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800"
+                  className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100"
                 >
                   <X className="h-3.5 w-3.5" />
                   <span>Batal</span>
@@ -1422,7 +1422,7 @@ export function AdminMasterDataPage() {
               )}
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Nama Kelas
               </label>
               <input
@@ -1431,17 +1431,17 @@ export function AdminMasterDataPage() {
                 value={className}
                 onChange={(e) => setClassName(e.target.value)}
                 placeholder="Contoh: X-IPA-2"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Tingkat (7–12)
               </label>
               <select
                 value={gradeLevel}
                 onChange={(e) => setGradeLevel(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 {[7, 8, 9, 10, 11, 12].map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -1451,13 +1451,13 @@ export function AdminMasterDataPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Wali Kelas (Guru)
               </label>
               <select
                 value={homeroomId}
                 onChange={(e) => setHomeroomId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="">Belum ditentukan</option>
                 {guruTeachers.map((t) => (
@@ -1481,11 +1481,11 @@ export function AdminMasterDataPage() {
 
       {/* TAB: AUDIT LOGS */}
       {tab === 'audit' && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4">Waktu</th>
                   <th className="py-3 px-4">Aktor</th>
                   <th className="py-3 px-4">Aksi</th>
@@ -1493,24 +1493,24 @@ export function AdminMasterDataPage() {
                   <th className="py-3 px-4">Ringkasan Payload</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
+              <tbody className="divide-y divide-border-subtle text-sm">
                 {pagedAuditLogs.map((log) => {
                   const actor = profiles.find((p) => p.id === log.actor_id);
                   return (
-                    <tr key={log.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-mono tabular-nums text-xs text-slate-500">
+                    <tr key={log.id} className="hover:bg-surface-muted/70">
+                      <td className="py-3 px-4 font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
                         {new Date(log.created_at).toLocaleString('id-ID')}
                       </td>
-                      <td className="py-3 px-4 text-slate-800">
+                      <td className="py-3 px-4 text-slate-800 dark:text-slate-100">
                         {actor?.full_name || 'Sistem'}
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs font-medium text-indigo-700">
+                      <td className="py-3 px-4 font-mono text-xs font-medium text-indigo-700 dark:text-indigo-300">
                         {log.action}
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs text-slate-600">
+                      <td className="py-3 px-4 font-mono text-xs text-slate-600 dark:text-slate-300">
                         {log.entity}
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs text-slate-600 truncate max-w-xs">
+                      <td className="py-3 px-4 font-mono text-xs text-slate-600 dark:text-slate-300 truncate max-w-xs">
                         {log.payload ? JSON.stringify(log.payload) : '-'}
                       </td>
                     </tr>
@@ -1532,20 +1532,20 @@ export function AdminMasterDataPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
           <form
             onSubmit={handleSaveEditStudent}
-            className="w-full max-w-md bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-lg"
+            className="w-full max-w-md bg-surface-card rounded-xl border border-border-subtle p-6 space-y-4 shadow-lg"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-slate-900">Edit Data Siswa</h3>
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Edit Data Siswa</h3>
               <button
                 type="button"
                 onClick={() => setEditingStudent(null)}
-                className="p-1 text-slate-400 hover:text-slate-700"
+                className="p-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Nama Lengkap
               </label>
               <input
@@ -1557,12 +1557,12 @@ export function AdminMasterDataPage() {
                     prev ? { ...prev, full_name: e.target.value } : null
                   )
                 }
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   NISN
                 </label>
                 <input
@@ -1574,11 +1574,11 @@ export function AdminMasterDataPage() {
                       prev ? { ...prev, nisn: e.target.value } : null
                     )
                   }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Tahun Masuk
                 </label>
                 <input
@@ -1591,12 +1591,12 @@ export function AdminMasterDataPage() {
                       prev ? { ...prev, enrollment_year: Number(e.target.value) } : null
                     )
                   }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Kelas
               </label>
               <select
@@ -1606,7 +1606,7 @@ export function AdminMasterDataPage() {
                     prev ? { ...prev, class_id: e.target.value } : null
                   )
                 }
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 {classes.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -1616,7 +1616,7 @@ export function AdminMasterDataPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Wali Murid
               </label>
               <select
@@ -1626,7 +1626,7 @@ export function AdminMasterDataPage() {
                     prev ? { ...prev, guardian_id: e.target.value } : null
                   )
                 }
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="">Belum terhubung</option>
                 {guardians.map((g) => (
@@ -1636,7 +1636,7 @@ export function AdminMasterDataPage() {
                 ))}
               </select>
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700 pt-1">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 pt-1">
               <input
                 type="checkbox"
                 checked={editingStudent.is_active}
@@ -1645,7 +1645,7 @@ export function AdminMasterDataPage() {
                     prev ? { ...prev, is_active: e.target.checked } : null
                   )
                 }
-                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                className="rounded border-border-strong text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
               />
               <span>Status Siswa Aktif</span>
             </label>
@@ -1653,7 +1653,7 @@ export function AdminMasterDataPage() {
               <button
                 type="button"
                 onClick={() => setEditingStudent(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Batal
               </button>
@@ -1674,22 +1674,22 @@ export function AdminMasterDataPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
           <form
             onSubmit={handleSaveEditProfile}
-            className="w-full max-w-md bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-lg"
+            className="w-full max-w-md bg-surface-card rounded-xl border border-border-subtle p-6 space-y-4 shadow-lg"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-slate-900">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Edit Profil Pengguna
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingProfile(null)}
-                className="p-1 text-slate-400 hover:text-slate-700"
+                className="p-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Nama Lengkap
               </label>
               <input
@@ -1701,11 +1701,11 @@ export function AdminMasterDataPage() {
                     prev ? { ...prev, full_name: e.target.value } : null
                   )
                 }
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Peran Sistem
               </label>
               <select
@@ -1715,7 +1715,7 @@ export function AdminMasterDataPage() {
                     prev ? { ...prev, role: e.target.value as UserRole } : null
                   )
                 }
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
                   <option key={role} value={role}>
@@ -1726,7 +1726,7 @@ export function AdminMasterDataPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   NIP (Opsional)
                 </label>
                 <input
@@ -1737,11 +1737,11 @@ export function AdminMasterDataPage() {
                       prev ? { ...prev, nip: e.target.value } : null
                     )
                   }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Telepon
                 </label>
                 <input
@@ -1752,7 +1752,7 @@ export function AdminMasterDataPage() {
                       prev ? { ...prev, phone: e.target.value } : null
                     )
                   }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
@@ -1760,7 +1760,7 @@ export function AdminMasterDataPage() {
               <button
                 type="button"
                 onClick={() => setEditingProfile(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Batal
               </button>
@@ -1779,13 +1779,13 @@ export function AdminMasterDataPage() {
       {/* MODAL: IMPOR CSV SISWA */}
       {importModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-3xl bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-lg max-h-[90vh] flex flex-col">
+          <div className="w-full max-w-3xl bg-surface-card rounded-xl border border-border-subtle p-6 space-y-4 shadow-lg max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Impor Massal Siswa via CSV
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Kolom wajib: <span className="font-mono">full_name</span>,{' '}
                   <span className="font-mono">nisn</span>,{' '}
                   <span className="font-mono">class_name</span>,{' '}
@@ -1795,18 +1795,18 @@ export function AdminMasterDataPage() {
               <button
                 type="button"
                 onClick={() => setImportModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700"
+                className="p-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border border-dashed border-slate-300 rounded-lg p-4 bg-slate-50">
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-dashed border-border-strong rounded-lg p-4 bg-surface-muted">
               <input
                 type="file"
                 accept=".csv,text/csv"
                 onChange={handleCsvFileUpload}
-                className="text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-indigo-600 file:text-white hover:file:bg-indigo-700"
+                className="text-xs text-slate-700 dark:text-slate-200 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-indigo-600 file:text-white hover:file:bg-indigo-700"
               />
               <button
                 type="button"
@@ -1819,7 +1819,7 @@ export function AdminMasterDataPage() {
                     ]
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Unduh Template CSV</span>
@@ -1827,10 +1827,10 @@ export function AdminMasterDataPage() {
             </div>
 
             {parsedCsvRows.length > 0 && (
-              <div className="overflow-y-auto border border-slate-200 rounded-lg flex-1 min-h-[160px]">
+              <div className="overflow-y-auto border border-border-subtle rounded-lg flex-1 min-h-[160px]">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                    <tr className="border-b border-border-subtle bg-surface-muted text-slate-500 dark:text-slate-400">
                       <th className="py-2 px-3">Baris</th>
                       <th className="py-2 px-3">Nama Lengkap</th>
                       <th className="py-2 px-3">NISN</th>
@@ -1839,27 +1839,27 @@ export function AdminMasterDataPage() {
                       <th className="py-2 px-3">Validasi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-border-subtle">
                     {parsedCsvRows.map((r) => (
-                      <tr key={r.rowNum} className={r.valid ? '' : 'bg-amber-50/50'}>
-                        <td className="py-2 px-3 font-mono tabular-nums text-slate-500">
+                      <tr key={r.rowNum} className={r.valid ? '' : 'bg-amber-50/50 dark:bg-amber-950/40'}>
+                        <td className="py-2 px-3 font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           {r.rowNum}
                         </td>
-                        <td className="py-2 px-3 font-medium text-slate-900">
+                        <td className="py-2 px-3 font-medium text-slate-900 dark:text-slate-100">
                           {r.full_name || '-'}
                         </td>
-                        <td className="py-2 px-3 font-mono tabular-nums text-slate-700">
+                        <td className="py-2 px-3 font-mono tabular-nums text-slate-700 dark:text-slate-200">
                           {r.nisn || '-'}
                         </td>
-                        <td className="py-2 px-3 text-slate-700">{r.class_name || '-'}</td>
-                        <td className="py-2 px-3 font-mono tabular-nums text-slate-700">
+                        <td className="py-2 px-3 text-slate-700 dark:text-slate-200">{r.class_name || '-'}</td>
+                        <td className="py-2 px-3 font-mono tabular-nums text-slate-700 dark:text-slate-200">
                           {r.enrollment_year}
                         </td>
                         <td className="py-2 px-3">
                           {r.valid ? (
-                            <span className="text-emerald-700 font-medium">Siap Impor</span>
+                            <span className="text-emerald-700 dark:text-emerald-300 font-medium">Siap Impor</span>
                           ) : (
-                            <span className="text-red-700">{r.errorReason}</span>
+                            <span className="text-red-700 dark:text-red-300">{r.errorReason}</span>
                           )}
                         </td>
                       </tr>
@@ -1870,13 +1870,13 @@ export function AdminMasterDataPage() {
             )}
 
             {importResult && (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
-                <p className="font-medium text-slate-900">
-                  Hasil Impor: <span className="text-emerald-700">{importResult.inserted} berhasil</span>{' '}
-                  · <span className="text-amber-700">{importResult.skipped} dilewati</span>
+              <div className="rounded-lg border border-border-subtle bg-surface-muted p-3 text-xs space-y-1.5">
+                <p className="font-medium text-slate-900 dark:text-slate-100">
+                  Hasil Impor: <span className="text-emerald-700 dark:text-emerald-300">{importResult.inserted} berhasil</span>{' '}
+                  · <span className="text-amber-700 dark:text-amber-300">{importResult.skipped} dilewati</span>
                 </p>
                 {importResult.errors.length > 0 && (
-                  <ul className="space-y-1 text-red-700 max-h-24 overflow-y-auto">
+                  <ul className="space-y-1 text-red-700 dark:text-red-300 max-h-24 overflow-y-auto">
                     {importResult.errors.map((err, idx) => (
                       <li key={`${err.row}-${err.nisn}-${idx}`}>
                         Baris {err.row} ({err.nisn}): {err.reason}
@@ -1891,7 +1891,7 @@ export function AdminMasterDataPage() {
               <button
                 type="button"
                 onClick={() => setImportModalOpen(false)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Tutup
               </button>
@@ -1913,31 +1913,31 @@ export function AdminMasterDataPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
           <form
             onSubmit={handleExportMonthlyAttendance}
-            className="w-full max-w-md bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-lg"
+            className="w-full max-w-md bg-surface-card rounded-xl border border-border-subtle p-6 space-y-4 shadow-lg"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-slate-900">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Ekspor Matriks Presensi Bulanan CSV
               </h3>
               <button
                 type="button"
                 onClick={() => setAttExportOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700"
+                className="p-1 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Menghasilkan tabel siswa × tanggal (H/S/I/A) beserta total dan persentase kehadiran bulanan.
             </p>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Kelas
               </label>
               <select
                 value={attExportClassId}
                 onChange={(e) => setAttExportClassId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 {classes.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -1948,13 +1948,13 @@ export function AdminMasterDataPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Bulan (1–12)
                 </label>
                 <select
                   value={attExportMonth}
                   onChange={(e) => setAttExportMonth(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                     <option key={m} value={m}>
@@ -1964,7 +1964,7 @@ export function AdminMasterDataPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Tahun
                 </label>
                 <input
@@ -1973,7 +1973,7 @@ export function AdminMasterDataPage() {
                   max={2035}
                   value={attExportYear}
                   onChange={(e) => setAttExportYear(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
@@ -1981,7 +1981,7 @@ export function AdminMasterDataPage() {
               <button
                 type="button"
                 onClick={() => setAttExportOpen(false)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Batal
               </button>
@@ -2032,11 +2032,11 @@ export function AdminAsetPage() {
       subtitle="Daftar aset sarana prasarana sekolah yang dikelola Tata Usaha."
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="lg:col-span-8 bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+              <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4">Kode Aset</th>
                 <th className="py-3 px-4">Nama Barang</th>
                 <th className="py-3 px-4">Lokasi</th>
@@ -2044,31 +2044,31 @@ export function AdminAsetPage() {
                 <th className="py-3 px-4 text-right">Unit</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 text-sm">
+            <tbody className="divide-y divide-border-subtle text-sm">
               {assets.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50/70">
-                  <td className="py-3 px-4 font-mono text-xs font-medium text-slate-700">
+                <tr key={item.id} className="hover:bg-surface-muted/70">
+                  <td className="py-3 px-4 font-mono text-xs font-medium text-slate-700 dark:text-slate-200">
                     {item.code}
                   </td>
                   <td className="py-3 px-4">
-                    <p className="font-medium text-slate-900">{item.name}</p>
-                    <p className="text-xs text-slate-500">{item.category}</p>
+                    <p className="font-medium text-slate-900 dark:text-slate-100">{item.name}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{item.category}</p>
                   </td>
-                  <td className="py-3 px-4 text-slate-700">{item.location}</td>
+                  <td className="py-3 px-4 text-slate-700 dark:text-slate-200">{item.location}</td>
                   <td className="py-3 px-4">
                     <span
                       className={`text-xs font-medium ${
                         item.condition === 'Baik'
-                          ? 'text-emerald-700'
+                          ? 'text-emerald-700 dark:text-emerald-300'
                           : item.condition === 'Dipinjam'
-                            ? 'text-indigo-700'
-                            : 'text-amber-700'
+                            ? 'text-indigo-700 dark:text-indigo-300'
+                            : 'text-amber-700 dark:text-amber-300'
                       }`}
                     >
                       {item.condition}
                     </span>
                   </td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                  <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
                     {item.quantity}
                   </td>
                 </tr>
@@ -2080,11 +2080,11 @@ export function AdminAsetPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-4"
+          className="lg:col-span-4 bg-surface-card border border-border-subtle rounded-xl p-5 space-y-4"
         >
-          <h2 className="text-base font-semibold text-slate-900">Catat Aset Baru</h2>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Catat Aset Baru</h2>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
               Kode Inventaris
             </label>
             <input
@@ -2093,11 +2093,11 @@ export function AdminAsetPage() {
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder="INV-LAB-050"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
               Nama Barang
             </label>
             <input
@@ -2106,23 +2106,23 @@ export function AdminAsetPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Proyektor, Meja Lab, dll."
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Kategori
               </label>
               <input
                 type="text"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Jumlah Unit
               </label>
               <input
@@ -2130,13 +2130,13 @@ export function AdminAsetPage() {
                 min={1}
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Lokasi
               </label>
               <input
@@ -2145,11 +2145,11 @@ export function AdminAsetPage() {
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="Ruang / Lab"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Kondisi
               </label>
               <select
@@ -2159,7 +2159,7 @@ export function AdminAsetPage() {
                     e.target.value as 'Baik' | 'Perlu Perbaikan' | 'Dipinjam'
                   )
                 }
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="Baik">Baik</option>
                 <option value="Perlu Perbaikan">Perlu Perbaikan</option>

@@ -213,7 +213,7 @@ export function KepsekDashboardPage() {
       subtitle="Ringkasan operasional sekolah berbasis data agregat anonim tanpa mengekspos data pribadi siswa."
     >
       {kpiError && (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 flex items-center justify-between gap-4">
+        <div className="mb-4 rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-100 flex items-center justify-between gap-4">
           <span>
             Menampilkan kalkulasi lokal sementara ({kpiError})
           </span>
@@ -347,14 +347,14 @@ export function KepsekDashboardPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Akhir Minggu
               </label>
               <input
                 type="date"
                 value={weekEnd}
                 onChange={(e) => setWeekEnd(e.target.value)}
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
           </div>
@@ -373,13 +373,13 @@ export function KepsekDashboardPage() {
         </div>
 
         {latestBriefing && (
-          <div className="mt-6 pt-6 border-t border-slate-200">
+          <div className="mt-6 pt-6 border-t border-border-subtle">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-3">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Briefing Eksekutif Terbaru
                 </h2>
-                <span className="text-xs font-mono tabular-nums text-slate-500">
+                <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                   {latestBriefing.week_start} s.d. {latestBriefing.week_end}
                 </span>
               </div>
@@ -394,11 +394,11 @@ export function KepsekDashboardPage() {
                       latestBriefing.content
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
                 >
                   {copiedId === latestBriefing.id ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       <span>Tersalin</span>
                     </>
                   ) : (
@@ -417,7 +417,7 @@ export function KepsekDashboardPage() {
                 </Link>
               </div>
             </div>
-            <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
+            <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-line">
               {latestBriefing.content}
             </p>
           </div>
@@ -425,8 +425,8 @@ export function KepsekDashboardPage() {
       </div>
 
       {/* History */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6">
-        <h2 className="text-base font-semibold text-slate-900 mb-4">
+      <div className="bg-surface-card border border-border-subtle rounded-xl p-6">
+        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
           Riwayat AI Weekly Briefing ({briefings.length})
         </h2>
         {briefings.length === 0 ? (
@@ -435,11 +435,11 @@ export function KepsekDashboardPage() {
             description="Klik Generate AI Weekly Briefing untuk menyusun ringkasan eksekutif dari metrik agregat sekolah."
           />
         ) : (
-          <div className="divide-y divide-slate-200">
+          <div className="divide-y divide-border-subtle">
             {briefings.map((b) => (
               <div key={b.id} className="py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                  <p className="text-xs font-mono tabular-nums text-slate-500">
+                  <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                     Periode {b.week_start} – {b.week_end} · Dibuat{' '}
                     {new Date(b.created_at).toLocaleString('id-ID')}
                   </p>
@@ -449,10 +449,10 @@ export function KepsekDashboardPage() {
                       onClick={() =>
                         handleCopyBriefing(b.id, b.week_start, b.week_end, b.content)
                       }
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border-subtle text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-surface-muted"
                     >
                       {copiedId === b.id ? (
-                        <Check className="h-3 w-3 text-emerald-600" />
+                        <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                       ) : (
                         <Copy className="h-3 w-3" />
                       )}
@@ -460,14 +460,14 @@ export function KepsekDashboardPage() {
                     </button>
                     <Link
                       to={`/dashboard/kepsek/briefing/${b.id}/print`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border-subtle text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
                     >
                       <Printer className="h-3 w-3" />
                       <span>Cetak PDF</span>
                     </Link>
                   </div>
                 </div>
-                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
                   {b.content}
                 </p>
               </div>
@@ -486,11 +486,11 @@ export function KepsekBriefingPrintPage() {
   const briefing = briefings.find((b) => b.id === briefingId) || briefings[0] || null;
 
   return (
-    <div className="min-h-screen bg-slate-100 py-8 px-4 print:bg-white print:p-0">
+    <div className="min-h-screen bg-surface-muted py-8 px-4 print:bg-white print:p-0">
       <div className="no-print max-w-3xl mx-auto mb-4 flex items-center justify-between gap-4">
         <Link
           to="/dashboard/kepsek"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-slate-100"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Kembali ke Dashboard Kepsek</span>
@@ -506,29 +506,29 @@ export function KepsekBriefingPrintPage() {
       </div>
 
       {!briefing ? (
-        <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-600">
+        <div className="max-w-3xl mx-auto bg-surface-card border border-border-subtle rounded-xl p-10 text-center text-sm text-slate-600 dark:text-slate-300">
           Dokumen briefing mingguan tidak ditemukan.
         </div>
       ) : (
-        <article className="print-sheet max-w-3xl mx-auto bg-white border border-slate-200 rounded-xl p-8 sm:p-10 print:border-none print:rounded-none print:p-0">
-          <header className="flex items-start justify-between gap-4 pb-6 border-b-2 border-slate-900">
+        <article className="print-sheet max-w-3xl mx-auto bg-surface-card border border-border-subtle rounded-xl p-8 sm:p-10 print:border-none print:rounded-none print:p-0">
+          <header className="flex items-start justify-between gap-4 pb-6 border-b-2 border-slate-900 dark:border-slate-200">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-indigo-600 text-white print:bg-slate-900">
                 <GraduationCap className="h-6 w-6" />
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-700 print:text-slate-700">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 print:text-slate-700">
                   SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
                 </p>
-                <h1 className="text-lg font-bold tracking-tight text-slate-900">
+                <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
                   {schoolSettings.school_name || 'SakuSekolah'} · Ringkasan Eksekutif Mingguan
                 </h1>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
                   {schoolSettings.school_address || 'Laporan Agregat Operasional Sekolah (Tanpa Data Pribadi Siswa)'}
                 </p>
               </div>
             </div>
-            <div className="text-right text-xs font-mono tabular-nums text-slate-600">
+            <div className="text-right text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
               <p>Periode: {briefing.week_start} – {briefing.week_end}</p>
               <p className="mt-0.5">
                 TA {schoolSettings.active_academic_year || '2026/2027'} · {new Date(briefing.created_at).toLocaleDateString('id-ID')}
@@ -537,20 +537,20 @@ export function KepsekBriefingPrintPage() {
           </header>
 
           <section className="py-6">
-            <h2 className="text-sm font-semibold text-slate-900 mb-3 uppercase tracking-wide">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3 uppercase tracking-wide">
               Analisis & Rekomendasi Tindak Lanjut
             </h2>
-            <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
+            <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-line">
               {briefing.content}
             </p>
           </section>
 
-          <footer className="mt-10 pt-6 border-t border-slate-200 flex justify-end">
-            <div className="text-center text-xs text-slate-700 w-56">
+          <footer className="mt-10 pt-6 border-t border-border-subtle flex justify-end">
+            <div className="text-center text-xs text-slate-700 dark:text-slate-200 w-56">
               <p>Mengetahui,</p>
               <p className="font-medium">Kepala Sekolah</p>
               <div className="h-16" />
-              <p className="font-semibold text-slate-900 border-t border-slate-300 pt-1">
+              <p className="font-semibold text-slate-900 dark:text-slate-100 border-t border-border-strong pt-1">
                 {schoolSettings.headmaster_name || session?.full_name || 'Kepala Sekolah'}
               </p>
             </div>

@@ -8,3 +8,4 @@ export * from './DataDisplay';
 export * from './ThemeToggle';
 export * from './LocaleToggle';
 export * from './KpiCard';
+export * from './renderIcon';

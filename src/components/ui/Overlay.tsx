@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
+import { renderIcon, type IconLike } from './renderIcon';
 
 export function Modal({
   open,
@@ -266,7 +267,7 @@ export function Popover({
 
 export interface DropdownItem {
   label: string;
-  icon?: React.ComponentType<{ className?: string }> | React.ReactNode;
+  icon?: IconLike;
   onClick: () => void;
   danger?: boolean;
 }
@@ -301,11 +302,7 @@ export function Dropdown({
                   : 'text-neutral-700 dark:text-neutral-200 hover:bg-surface-muted'
               }`}
             >
-              {typeof item.icon === 'function' || (item.icon && typeof item.icon === 'object' && '$$typeof' in item.icon) === false && React.isValidElement(item.icon) === false ? (
-                React.createElement(item.icon as React.ComponentType<{ className?: string }>, { className: 'h-4 w-4 shrink-0' })
-              ) : (
-                item.icon
-              )}
+              {renderIcon(item.icon, 'h-4 w-4 shrink-0')}
               <span>{item.label}</span>
             </button>
           ))}

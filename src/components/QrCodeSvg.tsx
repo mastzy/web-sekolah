@@ -34,7 +34,7 @@ export function QrCodeSvg({ value, size = 160 }: QrCodeSvgProps) {
     return (
       <div
         style={{ width: size, height: size }}
-        className="rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-500"
+        className="rounded-lg border border-border-subtle bg-surface-muted flex items-center justify-center text-xs text-slate-500 dark:text-slate-400"
       >
         Memuat QR...
       </div>
@@ -47,7 +47,7 @@ export function QrCodeSvg({ value, size = 160 }: QrCodeSvgProps) {
       alt={`QR Verifikasi ${value}`}
       width={size}
       height={size}
-      className="rounded-lg border border-slate-200 bg-white p-1"
+      className="rounded-lg border border-border-subtle bg-white p-1"
     />
   );
 }

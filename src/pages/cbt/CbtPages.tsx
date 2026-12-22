@@ -72,7 +72,7 @@ function QuestionImagePreview({
   if (!url) return null;
   if (imgError) {
     return (
-      <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+      <div className="mt-3 rounded-lg border border-dashed border-border-strong bg-surface-muted px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
         Ilustrasi soal tidak tersedia atau gagal dimuat.
       </div>
     );
@@ -82,7 +82,7 @@ function QuestionImagePreview({
       src={url}
       alt="Ilustrasi soal CBT"
       onError={() => setImgError(true)}
-      className="mt-3 max-h-56 rounded-lg border border-slate-200 object-contain bg-slate-50"
+      className="mt-3 max-h-56 rounded-lg border border-border-subtle object-contain bg-surface-muted"
     />
   );
 }
@@ -408,12 +408,12 @@ export function GuruCbtPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Exam List + Create Exam */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <h2 className="text-base font-semibold text-slate-900 mb-3">
+          <div className="bg-surface-card border border-border-subtle rounded-xl p-5">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-3">
               Paket Ujian Saya ({myExams.length})
             </h2>
             {myExams.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-4">
                 Belum ada paket ujian. Gunakan formulir di bawah untuk membuat ujian pertama.
               </p>
             ) : (
@@ -428,7 +428,7 @@ export function GuruCbtPage() {
                     <div
                       key={exam.id}
                       className={`rounded-lg border p-3.5 transition-colors ${
-                        active ? 'border-indigo-300 bg-indigo-50/40' : 'border-slate-200 bg-white'
+                        active ? 'border-indigo-300 dark:border-indigo-700/70 bg-indigo-50/40 dark:bg-indigo-950/40' : 'border-border-subtle bg-surface-card'
                       }`}
                     >
                       <button
@@ -439,15 +439,15 @@ export function GuruCbtPage() {
                         }}
                         className="w-full text-left"
                       >
-                        <p className="font-medium text-sm text-slate-900">{exam.title}</p>
-                        <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
+                        <p className="font-medium text-sm text-slate-900 dark:text-slate-100">{exam.title}</p>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                           {cls?.name || '-'} · {exam.duration_minutes} mnt · {qCount} soal · Max tab {exam.max_tab_switches}
                         </p>
                       </button>
-                      <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                      <div className="mt-3 pt-2.5 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2">
                         <span
                           className={`text-xs font-medium ${
-                            exam.is_published ? 'text-emerald-700' : 'text-slate-500'
+                            exam.is_published ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'
                           }`}
                         >
                           {exam.is_published ? 'Published' : 'Draf'} · {attCount} pengerjaan
@@ -456,7 +456,7 @@ export function GuruCbtPage() {
                           <button
                             type="button"
                             onClick={() => startEditExam(exam)}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-indigo-700"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-indigo-700 dark:hover:text-indigo-300"
                             title="Edit paket ujian"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
@@ -468,7 +468,7 @@ export function GuruCbtPage() {
                               setSelectedExamId(exam.id);
                               setRightTab('monitoring');
                             }}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-indigo-700"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-indigo-700 dark:hover:text-indigo-300"
                           >
                             <BarChart3 className="h-3.5 w-3.5" />
                             <span>Hasil</span>
@@ -487,7 +487,7 @@ export function GuruCbtPage() {
                                 );
                               }
                             }}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-200"
                           >
                             {exam.is_published ? (
                               <>
@@ -512,24 +512,24 @@ export function GuruCbtPage() {
 
           <form
             onSubmit={handleSaveExam}
-            className="bg-white border border-slate-200 rounded-xl p-5 space-y-4"
+            className="bg-surface-card border border-border-subtle rounded-xl p-5 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 {editingExamId ? 'Edit Paket Ujian' : 'Buat Paket Ujian Baru'}
               </h2>
               {editingExamId && (
                 <button
                   type="button"
                   onClick={resetExamForm}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-800"
+                  className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100"
                 >
                   Batal Edit
                 </button>
               )}
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Judul Ujian
               </label>
               <input
@@ -538,18 +538,18 @@ export function GuruCbtPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Contoh: UTS Fisika Kelas X"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Kelas
                 </label>
                 <select
                   value={classId}
                   onChange={(e) => setClassId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-2.5 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -559,7 +559,7 @@ export function GuruCbtPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Durasi (Mnt)
                 </label>
                 <input
@@ -568,11 +568,11 @@ export function GuruCbtPage() {
                   max={360}
                   value={durationMinutes}
                   onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Max Pindah Tab
                 </label>
                 <input
@@ -581,40 +581,40 @@ export function GuruCbtPage() {
                   max={50}
                   value={maxTabSwitches}
                   onChange={(e) => setMaxTabSwitches(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Mulai (Opsional)
                 </label>
                 <input
                   type="datetime-local"
                   value={startsAt}
                   onChange={(e) => setStartsAt(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Selesai (Opsional)
                 </label>
                 <input
                   type="datetime-local"
                   value={endsAt}
                   onChange={(e) => setEndsAt(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
-            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={shuffleQuestions}
                 onChange={(e) => setShuffleQuestions(e.target.checked)}
-                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                className="rounded border-border-strong text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
               />
               <span>Acak urutan soal untuk setiap siswa</span>
             </label>
@@ -639,14 +639,14 @@ export function GuruCbtPage() {
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex p-1 bg-slate-100 rounded-lg gap-1">
+                <div className="inline-flex p-1 bg-surface-muted rounded-lg gap-1">
                   <button
                     type="button"
                     onClick={() => setRightTab('questions')}
                     className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors ${
                       rightTab === 'questions'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                     }`}
                   >
                     Bank Soal ({examQuestions.length})
@@ -656,8 +656,8 @@ export function GuruCbtPage() {
                     onClick={() => setRightTab('monitoring')}
                     className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors ${
                       rightTab === 'monitoring'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                     }`}
                   >
                     Hasil & Monitoring Ujian
@@ -668,14 +668,14 @@ export function GuruCbtPage() {
                   <button
                     type="button"
                     onClick={() => setShowAiModal(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-medium text-indigo-700 hover:bg-indigo-100 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 whitespace-nowrap"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>Buat Soal Otomatis dengan AI</span>
                   </button>
                   <Link
                     to={`/dashboard/guru/cbt/${selectedExam.id}/hasil`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted whitespace-nowrap"
                   >
                     <BarChart3 className="h-3.5 w-3.5" />
                     <span>Buka Layar Penuh</span>
@@ -687,19 +687,19 @@ export function GuruCbtPage() {
                 <ExamMonitoringPanel exam={selectedExam} />
               ) : (
                 <>
-                  <div className="bg-white border border-slate-200 rounded-xl p-5">
+                  <div className="bg-surface-card border border-border-subtle rounded-xl p-5">
                     <div className="mb-4">
-                      <h2 className="text-base font-semibold text-slate-900">
+                      <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                         Bank Soal · {selectedExam.title}
                       </h2>
-                      <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-0.5">
                         Total {examQuestions.length} Soal · Status{' '}
                         {selectedExam.is_published ? 'Published' : 'Draf'}
                       </p>
                     </div>
 
                 {examQuestions.length === 0 ? (
-                  <p className="text-sm text-slate-500 py-4">
+                  <p className="text-sm text-slate-500 dark:text-slate-400 py-4">
                     Belum ada soal. Tambahkan soal manual di formulir bawah atau gunakan Generator Soal AI.
                   </p>
                 ) : (
@@ -709,12 +709,12 @@ export function GuruCbtPage() {
                         key={q.id}
                         className={`rounded-lg border p-4 text-sm ${
                           editingQuestionId === q.id
-                            ? 'border-indigo-400 bg-indigo-50/30'
-                            : 'border-slate-200'
+                            ? 'border-indigo-400 bg-indigo-50/30 dark:bg-indigo-950/40'
+                            : 'border-border-subtle'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <p className="font-medium text-slate-900">
+                          <p className="font-medium text-slate-900 dark:text-slate-100">
                             {idx + 1}. {q.question_text}
                           </p>
                           <div className="flex items-center gap-1 shrink-0">
@@ -723,7 +723,7 @@ export function GuruCbtPage() {
                               disabled={idx === 0}
                               onClick={() => handleMoveQuestion(idx, -1)}
                               title="Naikkan urutan"
-                              className="p-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35"
+                              className="p-1.5 rounded border border-border-subtle text-slate-600 dark:text-slate-300 hover:bg-surface-muted disabled:opacity-35"
                             >
                               <ArrowUp className="h-3.5 w-3.5" />
                             </button>
@@ -732,7 +732,7 @@ export function GuruCbtPage() {
                               disabled={idx === examQuestions.length - 1}
                               onClick={() => handleMoveQuestion(idx, 1)}
                               title="Turunkan urutan"
-                              className="p-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-35"
+                              className="p-1.5 rounded border border-border-subtle text-slate-600 dark:text-slate-300 hover:bg-surface-muted disabled:opacity-35"
                             >
                               <ArrowDown className="h-3.5 w-3.5" />
                             </button>
@@ -740,7 +740,7 @@ export function GuruCbtPage() {
                               type="button"
                               onClick={() => startEditQuestion(q)}
                               title="Edit soal"
-                              className="p-1.5 rounded border border-slate-200 text-indigo-600 hover:bg-indigo-50"
+                              className="p-1.5 rounded border border-border-subtle text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                             </button>
@@ -748,7 +748,7 @@ export function GuruCbtPage() {
                               type="button"
                               onClick={() => setConfirmDeleteQ(q)}
                               title="Hapus soal"
-                              className="p-1.5 rounded border border-slate-200 text-red-600 hover:bg-red-50"
+                              className="p-1.5 rounded border border-border-subtle text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -768,8 +768,8 @@ export function GuruCbtPage() {
                               key={opt}
                               className={`px-2.5 py-1.5 rounded border ${
                                 q.correct_option === opt
-                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900 font-medium'
-                                  : 'border-slate-100 bg-slate-50 text-slate-700'
+                                  ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100 font-medium'
+                                  : 'border-border-subtle bg-surface-muted text-slate-700 dark:text-slate-200'
                               }`}
                             >
                               {opt}. {q.options[opt]}
@@ -784,17 +784,17 @@ export function GuruCbtPage() {
 
               <form
                 onSubmit={handleSaveQuestion}
-                className="bg-white border border-slate-200 rounded-xl p-5 space-y-4"
+                className="bg-surface-card border border-border-subtle rounded-xl p-5 space-y-4"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-slate-900">
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                     {editingQuestionId ? 'Edit Soal Terpilih' : 'Tambah Soal Baru'}
                   </h3>
                   {editingQuestionId && (
                     <button
                       type="button"
                       onClick={resetQuestionForm}
-                      className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                      className="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100"
                     >
                       Batal Edit
                     </button>
@@ -802,7 +802,7 @@ export function GuruCbtPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Pertanyaan
                   </label>
                   <textarea
@@ -811,12 +811,12 @@ export function GuruCbtPage() {
                     value={questionText}
                     onChange={(e) => setQuestionText(e.target.value)}
                     placeholder="Tuliskan teks soal di sini..."
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                       Opsi A
                     </label>
                     <input
@@ -824,11 +824,11 @@ export function GuruCbtPage() {
                       required
                       value={optA}
                       onChange={(e) => setOptA(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-border-subtle px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                       Opsi B
                     </label>
                     <input
@@ -836,11 +836,11 @@ export function GuruCbtPage() {
                       required
                       value={optB}
                       onChange={(e) => setOptB(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-border-subtle px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                       Opsi C
                     </label>
                     <input
@@ -848,11 +848,11 @@ export function GuruCbtPage() {
                       required
                       value={optC}
                       onChange={(e) => setOptC(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-border-subtle px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                       Opsi D
                     </label>
                     <input
@@ -860,19 +860,19 @@ export function GuruCbtPage() {
                       required
                       value={optD}
                       onChange={(e) => setOptD(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-border-subtle px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                       Kunci Jawaban Benar
                     </label>
                     <select
                       value={correctOpt}
                       onChange={(e) => setCorrectOpt(e.target.value as CbtOptionKey)}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     >
                       <option value="A">A</option>
                       <option value="B">B</option>
@@ -882,11 +882,11 @@ export function GuruCbtPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                       Unggah Gambar ke R2 (Opsional, ≤ 2 MB)
                     </label>
-                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer">
-                      <ImagePlus className="h-4 w-4 text-slate-400 shrink-0" />
+                    <label className="flex items-center gap-2 rounded-lg border border-border-subtle px-3 py-2 text-xs text-slate-600 dark:text-slate-300 hover:bg-surface-muted cursor-pointer">
+                      <ImagePlus className="h-4 w-4 text-slate-400 dark:text-slate-500 shrink-0" />
                       <span className="truncate">
                         {questionImage ? questionImage.name : 'Pilih gambar JPEG/PNG/WEBP'}
                       </span>
@@ -901,7 +901,7 @@ export function GuruCbtPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Atau URL Gambar Soal (Opsional)
                   </label>
                   <input
@@ -909,7 +909,7 @@ export function GuruCbtPage() {
                     value={questionImageUrl}
                     onChange={(e) => setQuestionImageUrl(e.target.value)}
                     placeholder="https://contoh.domain/diagram-soal.png"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
 
@@ -944,16 +944,16 @@ export function GuruCbtPage() {
       {/* Confirm Delete Question Modal */}
       {confirmDeleteQ && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-            <h3 className="text-base font-semibold text-slate-900">Hapus Soal CBT?</h3>
-            <p className="text-xs text-slate-600 line-clamp-3">
+          <div className="w-full max-w-md bg-surface-card border border-border-subtle rounded-xl p-6 space-y-4">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Hapus Soal CBT?</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-3">
               {confirmDeleteQ.question_text}
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteQ(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Batal
               </button>
@@ -983,14 +983,14 @@ export function GuruCbtPage() {
       {/* AI Question Generator Modal (Human-in-the-loop DRAFT) */}
       {showAiModal && selectedExam && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto">
-          <div className="w-full max-w-3xl bg-white border border-slate-200 rounded-xl p-6 my-8 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200 mb-5">
+          <div className="w-full max-w-3xl bg-surface-card border border-border-subtle rounded-xl p-6 my-8 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-border-subtle mb-5">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-indigo-600" />
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                   <span>Generator Soal Otomatis dengan Gemini AI</span>
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Hasil AI tampil sebagai draf yang dapat disunting sebelum disimpan ke bank soal{' '}
                   <strong>{selectedExam.title}</strong>. Batas 3 permintaan/guru/hari.
                   {aiRemainingQuota !== null && ` (Sisa kuota hari ini: ${aiRemainingQuota})`}
@@ -999,7 +999,7 @@ export function GuruCbtPage() {
               <button
                 type="button"
                 onClick={() => setShowAiModal(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-surface-muted"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1008,7 +1008,7 @@ export function GuruCbtPage() {
             <form onSubmit={handleGenerateAi} className="space-y-4 mb-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Mata Pelajaran
                   </label>
                   <input
@@ -1017,11 +1017,11 @@ export function GuruCbtPage() {
                     value={aiSubject}
                     onChange={(e) => setAiSubject(e.target.value)}
                     placeholder="Contoh: Matematika Wajib"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Tingkat / Kelas
                   </label>
                   <input
@@ -1030,13 +1030,13 @@ export function GuruCbtPage() {
                     value={aiGrade}
                     onChange={(e) => setAiGrade(e.target.value)}
                     placeholder="Contoh: Kelas 10 SMA"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Topik / Kompetensi Dasar
                 </label>
                 <input
@@ -1045,19 +1045,19 @@ export function GuruCbtPage() {
                   value={aiTopic}
                   onChange={(e) => setAiTopic(e.target.value)}
                   placeholder="Contoh: Sistem Persamaan Linear Dua Variabel dan Persamaan Kuadrat"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Jumlah Soal (3–10)
                   </label>
                   <select
                     value={aiCount}
                     onChange={(e) => setAiCount(Number(e.target.value))}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
                     {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
                       <option key={n} value={n}>
@@ -1067,7 +1067,7 @@ export function GuruCbtPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Tingkat Kesulitan
                   </label>
                   <select
@@ -1077,7 +1077,7 @@ export function GuruCbtPage() {
                         e.target.value as 'mudah' | 'sedang' | 'sulit' | 'campuran'
                       )
                     }
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
                     <option value="mudah">Mudah</option>
                     <option value="sedang">Sedang</option>
@@ -1088,7 +1088,7 @@ export function GuruCbtPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Materi Referensi (Opsional)
                 </label>
                 <textarea
@@ -1096,7 +1096,7 @@ export function GuruCbtPage() {
                   value={aiMaterial}
                   onChange={(e) => setAiMaterial(e.target.value)}
                   placeholder="Tempelkan ringkasan materi atau poin-poin pelajaran sebagai konteks soal..."
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
@@ -1113,9 +1113,9 @@ export function GuruCbtPage() {
             </form>
 
             {aiDrafts.length > 0 && (
-              <div className="border-t border-slate-200 pt-5 space-y-4">
+              <div className="border-t border-border-subtle pt-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Pratinjau Draf Soal ({aiDrafts.length}) — Silakan Tinjau & Edit
                   </h3>
                   <button
@@ -1134,10 +1134,10 @@ export function GuruCbtPage() {
                 {aiDrafts.map((draft, dIdx) => (
                   <div
                     key={draft.id}
-                    className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3 text-xs"
+                    className="rounded-xl border border-border-subtle bg-surface-muted/50 p-4 space-y-3 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-800">
+                      <span className="font-semibold text-slate-800 dark:text-slate-100">
                         Draf Soal #{dIdx + 1}
                       </span>
                       <button
@@ -1145,7 +1145,7 @@ export function GuruCbtPage() {
                         onClick={() =>
                           setAiDrafts((prev) => prev.filter((item) => item.id !== draft.id))
                         }
-                        className="text-red-600 hover:underline"
+                        className="text-red-600 dark:text-red-400 hover:underline"
                       >
                         Hapus Draf
                       </button>
@@ -1162,12 +1162,12 @@ export function GuruCbtPage() {
                           )
                         )
                       }
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                      className="w-full rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {(['A', 'B', 'C', 'D'] as const).map((opt) => (
                         <div key={opt} className="flex items-center gap-2">
-                          <span className="font-mono font-semibold text-slate-600 w-4">
+                          <span className="font-mono font-semibold text-slate-600 dark:text-slate-300 w-4">
                             {opt}
                           </span>
                           <input
@@ -1188,14 +1188,14 @@ export function GuruCbtPage() {
                                 )
                               )
                             }
-                            className="flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                            className="flex-1 rounded-md border border-border-subtle bg-surface-card px-2.5 py-1.5 text-xs"
                           />
                         </div>
                       ))}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                           Kunci Jawaban
                         </label>
                         <select
@@ -1212,7 +1212,7 @@ export function GuruCbtPage() {
                               )
                             )
                           }
-                          className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          className="w-full rounded-md border border-border-subtle bg-surface-card px-2.5 py-1.5 text-xs"
                         >
                           <option value="A">A</option>
                           <option value="B">B</option>
@@ -1221,7 +1221,7 @@ export function GuruCbtPage() {
                         </select>
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                           Pembahasan Singkat
                         </label>
                         <input
@@ -1236,7 +1236,7 @@ export function GuruCbtPage() {
                               )
                             )
                           }
-                          className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          className="w-full rounded-md border border-border-subtle bg-surface-card px-2.5 py-1.5 text-xs"
                         />
                       </div>
                     </div>
@@ -1332,17 +1332,17 @@ function ExamMonitoringPanel({ exam }: { exam: CbtExam }) {
 
       let statusLabel: 'Belum Mulai' | 'Sedang Mengerjakan' | 'Selesai' | 'Dihentikan' =
         'Belum Mulai';
-      let statusClass = 'text-slate-500';
+      let statusClass = 'text-slate-500 dark:text-slate-400';
       if (attempt) {
         if (attempt.is_terminated) {
           statusLabel = 'Dihentikan';
-          statusClass = 'text-red-700 font-semibold';
+          statusClass = 'text-red-700 dark:text-red-300 font-semibold';
         } else if (attempt.submitted_at) {
           statusLabel = 'Selesai';
-          statusClass = 'text-emerald-700 font-semibold';
+          statusClass = 'text-emerald-700 dark:text-emerald-300 font-semibold';
         } else {
           statusLabel = 'Sedang Mengerjakan';
-          statusClass = 'text-amber-700 font-semibold';
+          statusClass = 'text-amber-700 dark:text-amber-300 font-semibold';
         }
       }
 
@@ -1422,18 +1422,18 @@ function ExamMonitoringPanel({ exam }: { exam: CbtExam }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl p-4">
-        <div className="text-xs text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-card border border-border-subtle rounded-xl p-4">
+        <div className="text-xs text-slate-600 dark:text-slate-300">
           Peserta terdaftar: <strong className="font-mono">{stats.totalStudents}</strong> siswa · Max pindah tab:{' '}
           <strong className="font-mono">{exam.max_tab_switches}×</strong>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
             <input
               type="checkbox"
               checked={autoPoll}
               onChange={(e) => setAutoPoll(e.target.checked)}
-              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              className="rounded border-border-strong text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
             />
             <span>Auto-refresh 30 detik</span>
           </label>
@@ -1441,7 +1441,7 @@ function ExamMonitoringPanel({ exam }: { exam: CbtExam }) {
             type="button"
             disabled={refreshing}
             onClick={handleManualRefresh}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             <span>Refresh Data</span>
@@ -1451,35 +1451,35 @@ function ExamMonitoringPanel({ exam }: { exam: CbtExam }) {
 
       {/* Summary Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Partisipasi Siswa</p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-indigo-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Partisipasi Siswa</p>
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-indigo-700 dark:text-indigo-300">
             {stats.participationPct}%
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
+          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
             {stats.startedCount} dari {stats.totalStudents} siswa
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Rata-rata Skor</p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Rata-rata Skor</p>
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
             {stats.avgScore ?? '-'}
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">Ujian selesai</p>
+          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Ujian selesai</p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Rentang (Min / Maks)</p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-emerald-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Rentang (Min / Maks)</p>
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
             {stats.minScore ?? '-'} / {stats.maxScore ?? '-'}
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">Skala 0–100</p>
+          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Skala 0–100</p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Dihentikan (Tab Switch)</p>
-          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-red-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Dihentikan (Tab Switch)</p>
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-red-700 dark:text-red-300">
             {stats.terminatedCount}
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">Melebihi batas tab</p>
+          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Melebihi batas tab</p>
         </div>
       </div>
 
@@ -1491,11 +1491,11 @@ function ExamMonitoringPanel({ exam }: { exam: CbtExam }) {
           description="Tambahkan siswa aktif di kelas ini melalui Master Data untuk memantau hasil pengerjaan."
         />
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4">Siswa</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-right">Skor</th>
@@ -1505,32 +1505,32 @@ function ExamMonitoringPanel({ exam }: { exam: CbtExam }) {
                   <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
+              <tbody className="divide-y divide-border-subtle text-sm">
                 {rows.map((r) => (
-                  <tr key={r.student.id} className="hover:bg-slate-50/70">
+                  <tr key={r.student.id} className="hover:bg-surface-muted/70">
                     <td className="py-3 px-4">
-                      <p className="font-medium text-slate-900">{r.full_name}</p>
-                      <p className="text-xs font-mono tabular-nums text-slate-500">
+                      <p className="font-medium text-slate-900 dark:text-slate-100">{r.full_name}</p>
+                      <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                         {r.nisn}
                       </p>
                     </td>
                     <td className={`py-3 px-4 text-xs ${r.statusClass}`}>
                       {r.statusLabel}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
                       {r.attempt?.score !== null && r.attempt?.score !== undefined
                         ? r.attempt.score
                         : '-'}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
                       {r.attempt ? `${r.attempt.tab_switch_count}/${exam.max_tab_switches}` : '-'}
                     </td>
-                    <td className="py-3 px-4 text-xs font-mono tabular-nums text-slate-600">
+                    <td className="py-3 px-4 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
                       {r.attempt?.started_at
                         ? new Date(r.attempt.started_at).toLocaleString('id-ID')
                         : '-'}
                     </td>
-                    <td className="py-3 px-4 text-xs font-mono tabular-nums text-slate-600">
+                    <td className="py-3 px-4 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
                       {r.attempt?.submitted_at
                         ? new Date(r.attempt.submitted_at).toLocaleString('id-ID')
                         : '-'}
@@ -1545,13 +1545,13 @@ function ExamMonitoringPanel({ exam }: { exam: CbtExam }) {
                               studentName: r.full_name,
                             })
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-xs font-medium text-amber-800 hover:bg-amber-100 whitespace-nowrap"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-xs font-medium text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 whitespace-nowrap"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                           <span>Reset Pengerjaan</span>
                         </button>
                       ) : (
-                        <span className="text-xs text-slate-400">-</span>
+                        <span className="text-xs text-slate-400 dark:text-slate-500">-</span>
                       )}
                     </td>
                   </tr>
@@ -1563,34 +1563,34 @@ function ExamMonitoringPanel({ exam }: { exam: CbtExam }) {
       )}
 
       {/* Analisis 5 Butir Soal Tersulit */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+      <div className="bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-border-subtle bg-surface-muted/70 flex items-center justify-between gap-2">
           <div>
-            <h3 className="text-xs font-semibold text-slate-900">
+            <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
               Analisis 5 Butir Soal Tersulit
             </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
               Diurutkan dari persentase jawaban benar terendah pada attempt yang telah dikumpulkan.
             </p>
           </div>
           {analyticsLoading && <InlineSpinner />}
         </div>
         {hardestTop5.length === 0 ? (
-          <div className="p-5 text-xs text-slate-500">
+          <div className="p-5 text-xs text-slate-500 dark:text-slate-400">
             Belum ada data jawaban siswa yang cukup untuk analisis butir soal.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-border-subtle">
             {hardestTop5.map((item, idx) => (
               <div
                 key={item.question_id}
                 className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-slate-900 truncate">
+                  <p className="font-medium text-slate-900 dark:text-slate-100 truncate">
                     #{idx + 1} · Soal No. {item.order_index}: {item.question_text}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                     Kunci: {item.correct_option} · Benar {item.correct_answers} dari{' '}
                     {item.total_answers} peserta
                   </p>
@@ -1598,10 +1598,10 @@ function ExamMonitoringPanel({ exam }: { exam: CbtExam }) {
                 <span
                   className={`px-2.5 py-1 rounded-md border font-mono tabular-nums font-semibold ${
                     item.correct_pct < 50
-                      ? 'border-red-200 bg-red-50 text-red-700'
+                      ? 'border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300'
                       : item.correct_pct < 75
-                        ? 'border-amber-200 bg-amber-50 text-amber-800'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        ? 'border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200'
+                        : 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
                   }`}
                 >
                   {item.correct_pct}% benar
@@ -1614,11 +1614,11 @@ function ExamMonitoringPanel({ exam }: { exam: CbtExam }) {
 
       {confirmReset && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-            <h3 className="text-base font-semibold text-slate-900">
+          <div className="w-full max-w-md bg-surface-card border border-border-subtle rounded-xl p-6 space-y-4">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               Reset Pengerjaan CBT Siswa?
             </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Seluruh jawaban pada attempt milik{' '}
               <strong>{confirmReset.studentName}</strong> akan dikosongkan dan status pengerjaan diatur ulang (skor, waktu selesai, dan jumlah pindah tab di-reset) agar siswa dapat mengulang ujian dari awal.
             </p>
@@ -1627,7 +1627,7 @@ function ExamMonitoringPanel({ exam }: { exam: CbtExam }) {
                 type="button"
                 disabled={resetting}
                 onClick={() => setConfirmReset(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Batal
               </button>
@@ -1687,7 +1687,7 @@ export function GuruCbtHasilPage() {
       <div className="mb-5">
         <Link
           to="/dashboard/guru/cbt"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Kembali ke Bank Soal CBT</span>
@@ -1867,19 +1867,19 @@ export function SiswaCbtPage() {
         title={activeExam.title}
         subtitle="Kerjakan soal sebelum batas waktu berakhir. Perpindahan tab dicatat otomatis oleh server."
       >
-        <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-6 text-sm">
             <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-indigo-600" />
-              <span className="text-slate-600">Sisa Waktu:</span>
-              <span className="font-mono tabular-nums font-bold text-slate-900">
+              <Clock className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              <span className="text-slate-600 dark:text-slate-300">Sisa Waktu:</span>
+              <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
                 {isFinished ? 'Selesai' : formatTimer(remainingSeconds)}
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-              <span className="text-slate-600">Pindah Tab:</span>
-              <span className="font-mono tabular-nums font-semibold text-slate-900">
+              <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <span className="text-slate-600 dark:text-slate-300">Pindah Tab:</span>
+              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                 {activeAttempt.tab_switch_count}/{activeExam.max_tab_switches}
               </span>
             </div>
@@ -1893,7 +1893,7 @@ export function SiswaCbtPage() {
                   setActiveExam(null);
                   setActiveAttempt(null);
                 }}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Kembali ke Daftar Ujian
               </button>
@@ -1912,18 +1912,18 @@ export function SiswaCbtPage() {
         </div>
 
         {isFinished && (
-          <div className="bg-white border border-emerald-200 rounded-xl p-6 mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-surface-card border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-6 mb-6 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-medium text-emerald-700">
+              <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 {activeAttempt.is_terminated
                   ? 'Ujian Dihentikan Otomatis (Melebihi Batas Pindah Tab)'
                   : 'Ujian Telah Dikumpulkan'}
               </p>
-              <h2 className="mt-1 text-xl font-bold text-slate-900">
+              <h2 className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">
                 Skor Akhir Anda
               </h2>
             </div>
-            <p className="text-4xl font-bold font-mono tabular-nums text-emerald-700">
+            <p className="text-4xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
               {activeAttempt.score ?? 0}
             </p>
           </div>
@@ -1935,9 +1935,9 @@ export function SiswaCbtPage() {
             return (
               <div
                 key={q.id}
-                className="bg-white border border-slate-200 rounded-xl p-5"
+                className="bg-surface-card border border-border-subtle rounded-xl p-5"
               >
-                <p className="font-medium text-sm text-slate-900">
+                <p className="font-medium text-sm text-slate-900 dark:text-slate-100">
                   {idx + 1}. {q.question_text}
                 </p>
                 {q.image_key && (
@@ -1963,8 +1963,8 @@ export function SiswaCbtPage() {
                         }
                         className={`text-left px-3.5 py-2.5 rounded-lg border text-sm transition-colors ${
                           selected
-                            ? 'border-indigo-600 bg-indigo-50 text-indigo-900 font-medium'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-100 font-medium'
+                            : 'border-border-subtle bg-surface-card text-slate-700 dark:text-slate-200 hover:bg-surface-muted'
                         } disabled:cursor-default`}
                       >
                         <span className="font-mono font-semibold mr-2">{opt}.</span>
@@ -2004,20 +2004,20 @@ export function SiswaCbtPage() {
             return (
               <div
                 key={exam.id}
-                className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between gap-4"
+                className="bg-surface-card border border-border-subtle rounded-xl p-6 flex flex-col justify-between gap-4"
               >
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                     {exam.title}
                   </h2>
-                  <p className="mt-1.5 text-xs text-slate-500 font-mono tabular-nums">
+                  <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                     {exam.duration_minutes} menit · {qCount} soal · Max pindah tab {exam.max_tab_switches}
                   </p>
                 </div>
 
                 {attempt?.submitted_at ? (
-                  <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                    <div className="flex items-center gap-2 text-xs font-medium text-emerald-700">
+                  <div className="flex items-center justify-between pt-3 border-t border-border-subtle">
+                    <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                       <CheckCircle2 className="h-4 w-4" />
                       <span>
                         Selesai · Skor{' '}
@@ -2029,13 +2029,13 @@ export function SiswaCbtPage() {
                     <button
                       type="button"
                       onClick={() => handleStart(exam)}
-                      className="text-xs font-medium text-indigo-600 hover:underline"
+                      className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
                     >
                       Lihat Ringkasan
                     </button>
                   </div>
                 ) : (
-                  <div className="pt-3 border-t border-slate-100 flex justify-end">
+                  <div className="pt-3 border-t border-border-subtle flex justify-end">
                     <button
                       type="button"
                       onClick={() => handleStart(exam)}

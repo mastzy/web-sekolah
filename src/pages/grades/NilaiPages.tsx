@@ -275,16 +275,16 @@ export function GuruNilaiPage() {
       subtitle="Input inline Tugas, UTS, dan UAS per mata pelajaran. Nilai akhir dihitung di server dengan bobot Tugas 30%, UTS 30%, dan UAS 40%."
     >
       {/* Controls */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="bg-surface-card border border-border-subtle rounded-xl p-5 mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-wrap items-end gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
               Kelas
             </label>
             <select
               value={selectedClassId}
               onChange={(e) => setSelectedClassId(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               {availableClasses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -294,7 +294,7 @@ export function GuruNilaiPage() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
               Mata Pelajaran
             </label>
             <input
@@ -303,7 +303,7 @@ export function GuruNilaiPage() {
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Contoh: Matematika Wajib"
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 min-w-[220px]"
+              className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 min-w-[220px]"
             />
             <datalist id="educore-subject-list">
               {SUBJECT_PRESETS.map((sub) => (
@@ -318,7 +318,7 @@ export function GuruNilaiPage() {
             type="button"
             disabled={recapRows.length === 0}
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted disabled:opacity-50 whitespace-nowrap"
           >
             <Download className="h-4 w-4" />
             <span>Ekspor CSV</span>
@@ -335,11 +335,11 @@ export function GuruNilaiPage() {
         </div>
       </div>
 
-      <div className="mb-4 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-2.5 text-xs text-indigo-900 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 rounded-xl border border-indigo-100 dark:border-indigo-800/50 bg-indigo-50/60 dark:bg-indigo-950/40 px-4 py-2.5 text-xs text-indigo-900 dark:text-indigo-100 flex flex-wrap items-center justify-between gap-2">
         <span>
           <strong>Rumus Server:</strong> {GRADE_WEIGHTS_FORMULA_LABEL} ({WEIGHTS_LABEL})
         </span>
-        <span className="font-mono text-indigo-700">
+        <span className="font-mono text-indigo-700 dark:text-indigo-300">
           {loadingSummary ? 'Menghitung di server...' : 'Skor akhir sinkron server'}
         </span>
       </div>
@@ -353,17 +353,17 @@ export function GuruNilaiPage() {
           description="Pilih kelas lain atau tambahkan data siswa melalui Master Data TU."
         />
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold text-slate-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-border-subtle bg-surface-muted/70 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold text-slate-700 dark:text-slate-200">
               Tabel Input Inline Siswa × Komponen — {subject || 'Mata Pelajaran'}
             </h2>
-            <span className="text-[11px] text-slate-500">{WEIGHTS_LABEL}</span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">{WEIGHTS_LABEL}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4">Siswa</th>
                   <th className="py-3 px-3 text-right">Tugas (30%)</th>
                   <th className="py-3 px-3 text-right">UTS (30%)</th>
@@ -372,14 +372,14 @@ export function GuruNilaiPage() {
                   <th className="py-3 px-4">Predikat</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
+              <tbody className="divide-y divide-border-subtle text-sm">
                 {recapRows.map((row) => {
                   const draft = draftGrid[row.id] || { tugas: '', uts: '', uas: '' };
                   return (
-                    <tr key={row.id} className="hover:bg-slate-50/70">
+                    <tr key={row.id} className="hover:bg-surface-muted/70">
                       <td className="py-2.5 px-4">
-                        <p className="font-medium text-slate-900">{row.full_name}</p>
-                        <p className="text-xs font-mono tabular-nums text-slate-500">
+                        <p className="font-medium text-slate-900 dark:text-slate-100">{row.full_name}</p>
+                        <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           {row.nisn}
                         </p>
                       </td>
@@ -396,11 +396,11 @@ export function GuruNilaiPage() {
                               handleCellChange(row.id, comp, e.target.value)
                             }
                             placeholder="0–100"
-                            className="w-20 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-right text-sm font-mono tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-20 rounded-md border border-border-subtle bg-surface-card px-2.5 py-1.5 text-right text-sm font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                           />
                         </td>
                       ))}
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-slate-900">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
                         {row.finalScore ?? '-'}
                       </td>
                       <td className={`py-2.5 px-4 text-xs font-semibold ${row.predikat.colorClass}`}>
@@ -575,13 +575,13 @@ export function RaporSementaraPage({ mode }: { mode: 'siswa' | 'wali' }) {
       title={mode === 'siswa' ? 'Rapor Sementara Saya' : 'Rapor Sementara Anak'}
       subtitle="Rekap capaian nilai Tugas (30%), UTS (30%), dan UAS (40%) yang dihitung server untuk pemantauan akademik."
     >
-      <div className="no-print bg-white border border-slate-200 rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="no-print bg-surface-card border border-border-subtle rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           {mode === 'wali' && targetStudents.length > 1 ? (
             <select
               value={activeStudent?.id || ''}
               onChange={(e) => setSelectedStudentId(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               {targetStudents.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -591,20 +591,20 @@ export function RaporSementaraPage({ mode }: { mode: 'siswa' | 'wali' }) {
             </select>
           ) : activeStudent ? (
             <div className="text-sm">
-              <span className="font-semibold text-slate-900">{activeStudent.full_name}</span>
-              <span className="mx-2 text-slate-300" aria-hidden="true">
+              <span className="font-semibold text-slate-900 dark:text-slate-100">{activeStudent.full_name}</span>
+              <span className="mx-2 text-slate-300 dark:text-slate-600" aria-hidden="true">
                 ·
               </span>
-              <span className="font-mono tabular-nums text-slate-600">
+              <span className="font-mono tabular-nums text-slate-600 dark:text-slate-300">
                 NISN {activeStudent.nisn}
               </span>
-              <span className="mx-2 text-slate-300" aria-hidden="true">
+              <span className="mx-2 text-slate-300 dark:text-slate-600" aria-hidden="true">
                 ·
               </span>
-              <span className="text-slate-600">Kelas {activeStudent.class_name}</span>
+              <span className="text-slate-600 dark:text-slate-300">Kelas {activeStudent.class_name}</span>
             </div>
           ) : (
-            <span className="text-sm text-slate-500">
+            <span className="text-sm text-slate-500 dark:text-slate-400">
               Data siswa belum terhubung pada akun ini.
             </span>
           )}
@@ -620,20 +620,20 @@ export function RaporSementaraPage({ mode }: { mode: 'siswa' | 'wali' }) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-medium text-slate-500">Mata Pelajaran Dinilai</p>
-          <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Mata Pelajaran Dinilai</p>
+          <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
             {subjectSummaries.length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-medium text-slate-500">Rata-rata Nilai Akhir</p>
-          <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-indigo-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Rata-rata Nilai Akhir</p>
+          <p className="mt-1.5 text-2xl font-bold font-mono tabular-nums text-indigo-700 dark:text-indigo-300">
             {overallAverage ?? '-'}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-medium text-slate-500">Predikat Sementara</p>
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Predikat Sementara</p>
           <p className={`mt-1.5 text-2xl font-bold ${overallPredikat.colorClass}`}>
             {overallPredikat.grade} · {overallPredikat.label}
           </p>
@@ -643,19 +643,19 @@ export function RaporSementaraPage({ mode }: { mode: 'siswa' | 'wali' }) {
       {loading && subjectSummaries.length === 0 ? (
         <TableSkeleton rows={4} cols={6} />
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-border-subtle bg-surface-muted/70 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Laporan Hasil Belajar Sementara — SakuSekolah
               </h2>
               {activeStudent && (
-                <p className="text-xs text-slate-600 mt-0.5">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                   Peserta Didik: {activeStudent.full_name} · Kelas {activeStudent.class_name} · Wali Kelas: {activeStudent.homeroom_name}
                 </p>
               )}
             </div>
-            <span className="text-xs font-mono tabular-nums text-slate-500">
+            <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
               Angkatan {activeStudent?.enrollment_year || '-'}
             </span>
           </div>
@@ -663,7 +663,7 @@ export function RaporSementaraPage({ mode }: { mode: 'siswa' | 'wali' }) {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-6">Mata Pelajaran</th>
                   <th className="py-3 px-4 text-right">Tugas (30%)</th>
                   <th className="py-3 px-4 text-right">UTS (30%)</th>
@@ -672,29 +672,29 @@ export function RaporSementaraPage({ mode }: { mode: 'siswa' | 'wali' }) {
                   <th className="py-3 px-6">Predikat</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
+              <tbody className="divide-y divide-border-subtle text-sm">
                 {subjectSummaries.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 px-6 text-center text-slate-500">
+                    <td colSpan={6} className="py-10 px-6 text-center text-slate-500 dark:text-slate-400">
                       Belum ada nilai yang diinput oleh guru mata pelajaran.
                     </td>
                   </tr>
                 ) : (
                   subjectSummaries.map((row) => (
-                    <tr key={row.subject} className="hover:bg-slate-50/70">
-                      <td className="py-3.5 px-6 font-medium text-slate-900">
+                    <tr key={row.subject} className="hover:bg-surface-muted/70">
+                      <td className="py-3.5 px-6 font-medium text-slate-900 dark:text-slate-100">
                         {row.subject}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-700">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
                         {row.tugas ?? '-'}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-700">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
                         {row.uts ?? '-'}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-700">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
                         {row.uas ?? '-'}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-slate-900">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
                         {row.finalScore ?? '-'}
                       </td>
                       <td className={`py-3.5 px-6 text-xs font-semibold ${row.predikat.colorClass}`}>
@@ -707,7 +707,7 @@ export function RaporSementaraPage({ mode }: { mode: 'siswa' | 'wali' }) {
             </table>
           </div>
 
-          <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+          <div className="px-6 py-3.5 border-t border-border-subtle bg-surface-muted text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
             <span>
               Rumus Nilai Akhir: 30% Tugas + 30% UTS + 40% UAS (dihitung di server).
             </span>
@@ -734,11 +734,11 @@ export function RaporPrintPage({ mode }: { mode: 'siswa' | 'wali' }) {
   const backPath = mode === 'siswa' ? '/dashboard/siswa/rapor' : '/dashboard/wali/rapor';
 
   return (
-    <div className="min-h-screen bg-slate-100 py-8 px-4 print:bg-white print:p-0">
+    <div className="min-h-screen bg-surface-muted py-8 px-4 print:bg-white print:p-0">
       <div className="no-print max-w-4xl mx-auto mb-4 flex items-center justify-between gap-4">
         <Link
           to={backPath}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-slate-100"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Kembali ke Rapor Sementara</span>
@@ -753,21 +753,21 @@ export function RaporPrintPage({ mode }: { mode: 'siswa' | 'wali' }) {
         </button>
       </div>
 
-      <div className="print-sheet max-w-4xl mx-auto bg-white border border-slate-200 rounded-xl p-8 sm:p-10 text-slate-900">
+      <div className="print-sheet max-w-4xl mx-auto bg-surface-card border border-border-subtle rounded-xl p-8 sm:p-10 text-slate-900 dark:text-slate-100">
         {/* Kop Surat Sekolah */}
-        <div className="border-b-2 border-slate-900 pb-4 mb-6 flex items-start justify-between gap-4">
+        <div className="border-b-2 border-slate-900 dark:border-slate-200 pb-4 mb-6 flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">
+            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
               SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
             </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">
+            <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
               {schoolSettings?.school_name || 'SMA Negeri / SakuSekolah'}
             </h1>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
               {schoolSettings?.school_address || 'Laporan Hasil Belajar Sementara (Mid-Term / Semester Academic Transcript)'}
             </p>
           </div>
-          <div className="text-right text-xs font-mono tabular-nums text-slate-600">
+          <div className="text-right text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
             <p>Tahun Ajaran {schoolSettings?.active_academic_year || '2026/2027'}</p>
             <p className="mt-0.5">
               Dicetak: {new Date().toLocaleDateString('id-ID')}
@@ -777,88 +777,88 @@ export function RaporPrintPage({ mode }: { mode: 'siswa' | 'wali' }) {
 
         {/* Identitas Siswa */}
         {activeStudent ? (
-          <div className="grid grid-cols-2 gap-4 text-sm mb-6 bg-slate-50 border border-slate-200 rounded-lg p-4 print:bg-white">
+          <div className="grid grid-cols-2 gap-4 text-sm mb-6 bg-surface-muted border border-border-subtle rounded-lg p-4 print:bg-white">
             <div className="space-y-1">
               <p>
-                <span className="text-slate-500">Nama Peserta Didik:</span>{' '}
-                <strong className="text-slate-900">{activeStudent.full_name}</strong>
+                <span className="text-slate-500 dark:text-slate-400">Nama Peserta Didik:</span>{' '}
+                <strong className="text-slate-900 dark:text-slate-100">{activeStudent.full_name}</strong>
               </p>
               <p>
-                <span className="text-slate-500">NISN:</span>{' '}
+                <span className="text-slate-500 dark:text-slate-400">NISN:</span>{' '}
                 <span className="font-mono tabular-nums">{activeStudent.nisn}</span>
               </p>
             </div>
             <div className="space-y-1">
               <p>
-                <span className="text-slate-500">Kelas:</span>{' '}
+                <span className="text-slate-500 dark:text-slate-400">Kelas:</span>{' '}
                 <strong>{activeStudent.class_name}</strong>
               </p>
               <p>
-                <span className="text-slate-500">Wali Kelas:</span>{' '}
+                <span className="text-slate-500 dark:text-slate-400">Wali Kelas:</span>{' '}
                 <span>{activeStudent.homeroom_name}</span>
               </p>
             </div>
           </div>
         ) : (
-          <p className="text-sm text-slate-600 mb-6">Data peserta didik tidak ditemukan.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">Data peserta didik tidak ditemukan.</p>
         )}
 
         {/* Tabel Nilai */}
         <div className="overflow-x-auto print:overflow-visible">
-        <table className="w-full text-left border-collapse border border-slate-300 text-sm mb-6">
+        <table className="w-full text-left border-collapse border border-border-strong text-sm mb-6">
           <thead>
-            <tr className="bg-slate-100 print:bg-slate-100 text-xs font-semibold text-slate-700">
-              <th className="border border-slate-300 py-2.5 px-3 w-10 text-center">No</th>
-              <th className="border border-slate-300 py-2.5 px-4">Mata Pelajaran</th>
-              <th className="border border-slate-300 py-2.5 px-3 text-right">Tugas (30%)</th>
-              <th className="border border-slate-300 py-2.5 px-3 text-right">UTS (30%)</th>
-              <th className="border border-slate-300 py-2.5 px-3 text-right">UAS (40%)</th>
-              <th className="border border-slate-300 py-2.5 px-3 text-right">Nilai Akhir</th>
-              <th className="border border-slate-300 py-2.5 px-4">Predikat</th>
+            <tr className="bg-surface-muted print:bg-slate-100 text-xs font-semibold text-slate-700 dark:text-slate-200 print:text-slate-700">
+              <th className="border border-border-strong py-2.5 px-3 w-10 text-center">No</th>
+              <th className="border border-border-strong py-2.5 px-4">Mata Pelajaran</th>
+              <th className="border border-border-strong py-2.5 px-3 text-right">Tugas (30%)</th>
+              <th className="border border-border-strong py-2.5 px-3 text-right">UTS (30%)</th>
+              <th className="border border-border-strong py-2.5 px-3 text-right">UAS (40%)</th>
+              <th className="border border-border-strong py-2.5 px-3 text-right">Nilai Akhir</th>
+              <th className="border border-border-strong py-2.5 px-4">Predikat</th>
             </tr>
           </thead>
           <tbody>
             {subjectSummaries.length === 0 ? (
               <tr>
-                <td colSpan={7} className="border border-slate-300 py-6 px-4 text-center text-slate-500">
+                <td colSpan={7} className="border border-border-strong py-6 px-4 text-center text-slate-500 dark:text-slate-400">
                   Belum ada nilai mata pelajaran tercatat.
                 </td>
               </tr>
             ) : (
               subjectSummaries.map((row, idx) => (
                 <tr key={row.subject}>
-                  <td className="border border-slate-300 py-2.5 px-3 text-center font-mono tabular-nums">
+                  <td className="border border-border-strong py-2.5 px-3 text-center font-mono tabular-nums">
                     {idx + 1}
                   </td>
-                  <td className="border border-slate-300 py-2.5 px-4 font-medium">
+                  <td className="border border-border-strong py-2.5 px-4 font-medium">
                     {row.subject}
                   </td>
-                  <td className="border border-slate-300 py-2.5 px-3 text-right font-mono tabular-nums">
+                  <td className="border border-border-strong py-2.5 px-3 text-right font-mono tabular-nums">
                     {row.tugas ?? '-'}
                   </td>
-                  <td className="border border-slate-300 py-2.5 px-3 text-right font-mono tabular-nums">
+                  <td className="border border-border-strong py-2.5 px-3 text-right font-mono tabular-nums">
                     {row.uts ?? '-'}
                   </td>
-                  <td className="border border-slate-300 py-2.5 px-3 text-right font-mono tabular-nums">
+                  <td className="border border-border-strong py-2.5 px-3 text-right font-mono tabular-nums">
                     {row.uas ?? '-'}
                   </td>
-                  <td className="border border-slate-300 py-2.5 px-3 text-right font-mono tabular-nums font-bold">
+                  <td className="border border-border-strong py-2.5 px-3 text-right font-mono tabular-nums font-bold">
                     {row.finalScore ?? '-'}
                   </td>
-                  <td className="border border-slate-300 py-2.5 px-4 text-xs font-semibold">
+                  <td className="border border-border-strong py-2.5 px-4 text-xs font-semibold">
                     {row.predikat.grade} ({row.predikat.label})
                   </td>
                 </tr>
               ))
             )}
-            <tr className="bg-slate-50 font-semibold">
-              <td colSpan={5} className="border border-slate-300 py-2.5 px-4 text-right">
+            <tr className="bg-surface-muted font-semibold">
+              <td colSpan={5} className="border border-border-strong py-2.5 px-4 text-right">
                 Rata-rata Keseluruhan
               </td>
-              <td className="border border-slate-300 py-2.5 px-3 text-right font-mono tabular-nums">
+              <td className="border border-border-strong py-2.5 px-3 text-right font-mono tabular-nums">
                 {overallAverage ?? '-'}
               </td>
-              <td className="border border-slate-300 py-2.5 px-4 text-xs">
+              <td className="border border-border-strong py-2.5 px-4 text-xs">
                 {overallPredikat.grade} · {overallPredikat.label}
               </td>
             </tr>
@@ -866,17 +866,17 @@ export function RaporPrintPage({ mode }: { mode: 'siswa' | 'wali' }) {
         </table>
         </div>
 
-        <p className="text-xs text-slate-500 mb-10">
+        <p className="text-xs text-slate-500 dark:text-slate-400 mb-10">
           Keterangan Pembobotan: Nilai Akhir = 30% Tugas + 30% UTS + 40% UAS. Dokumen ini adalah rapor sementara hasil belajar berjalan sebelum penerbitan rapor resmi akhir semester.
         </p>
 
         {/* Kolom Tanda Tangan Wali Kelas & Kepala Sekolah */}
-        <div className="grid grid-cols-2 gap-12 text-xs text-slate-800 pt-4">
+        <div className="grid grid-cols-2 gap-12 text-xs text-slate-800 dark:text-slate-100 pt-4">
           <div className="text-center">
             <p>Wali Kelas {activeStudent?.class_name || ''},</p>
             <p className="font-semibold">Wali Kelas</p>
             <div className="h-20" />
-            <p className="border-t border-slate-400 inline-block px-8 pt-1 font-medium">
+            <p className="border-t border-border-strong inline-block px-8 pt-1 font-medium">
               {activeStudent?.homeroom_name || 'Wali Kelas'}
             </p>
           </div>
@@ -884,11 +884,11 @@ export function RaporPrintPage({ mode }: { mode: 'siswa' | 'wali' }) {
             <p>Mengetahui,</p>
             <p className="font-semibold">Kepala Sekolah</p>
             <div className="h-20" />
-            <p className="border-t border-slate-400 inline-block px-8 pt-1 font-medium">
+            <p className="border-t border-border-strong inline-block px-8 pt-1 font-medium">
               {schoolSettings?.headmaster_name || principalProfile?.full_name || 'Kepala Sekolah'}
             </p>
             {principalProfile?.nip && (
-              <p className="mt-0.5 text-[11px] font-mono text-slate-500">
+              <p className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
                 NIP. {principalProfile.nip}
               </p>
             )}

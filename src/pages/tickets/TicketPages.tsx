@@ -51,12 +51,12 @@ function TicketAttachmentViewer({
 
   if (!viewUrl) return null;
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <p className="text-xs font-medium text-slate-600 mb-2">
+    <div className="rounded-lg border border-border-subtle bg-surface-muted p-3">
+      <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mb-2">
         Lampiran Foto Laporan
       </p>
       {imgError ? (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           Lampiran gambar gagal dimuat atau tautan bertanda tangan telah kedaluwarsa.
         </p>
       ) : (
@@ -64,7 +64,7 @@ function TicketAttachmentViewer({
           src={viewUrl}
           alt="Lampiran tiket"
           onError={() => setImgError(true)}
-          className="max-h-60 rounded border border-slate-200 object-contain bg-white"
+          className="max-h-60 rounded border border-border-subtle object-contain bg-surface-card"
         />
       )}
     </div>
@@ -82,17 +82,17 @@ function getUrgencyBadge(urgency: TicketUrgency): { label: string; className: st
     case 'darurat':
       return {
         label: 'DARURAT',
-        className: 'bg-red-50 text-red-700 border-red-200 font-semibold',
+        className: 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/60 font-semibold',
       };
     case 'penting':
       return {
         label: 'PENTING',
-        className: 'bg-amber-50 text-amber-700 border-amber-200 font-semibold',
+        className: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 font-semibold',
       };
     default:
       return {
         label: 'NORMAL',
-        className: 'bg-slate-100 text-slate-700 border-slate-200 font-medium',
+        className: 'bg-surface-muted text-slate-700 dark:text-slate-200 border-border-subtle font-medium',
       };
   }
 }
@@ -128,9 +128,9 @@ function TicketStatusTimeline({
         : 2;
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-      <div className="flex items-center justify-between text-[11px] text-slate-500 mb-2.5">
-        <span className="font-medium text-slate-700">Timeline Penanganan</span>
+    <div className="rounded-lg border border-border-subtle bg-surface-muted/70 p-3.5">
+      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-2.5">
+        <span className="font-medium text-slate-700 dark:text-slate-200">Timeline Penanganan</span>
         <span className="font-mono tabular-nums">
           Dibuat {new Date(createdAt).toLocaleDateString('id-ID')} · Diperbarui{' '}
           {new Date(updatedAt).toLocaleDateString('id-ID')}
@@ -145,10 +145,10 @@ function TicketStatusTimeline({
               key={step.key}
               className={`rounded-md border px-2.5 py-2 flex items-center gap-1.5 text-xs ${
                 isRejectedStep
-                  ? 'border-red-200 bg-red-50 text-red-700 font-medium'
+                  ? 'border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-medium'
                   : isReached
-                    ? 'border-indigo-200 bg-indigo-50 text-indigo-800 font-medium'
-                    : 'border-slate-200 bg-white text-slate-400'
+                    ? 'border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 font-medium'
+                    : 'border-border-subtle bg-surface-card text-slate-400 dark:text-slate-500'
               }`}
             >
               {isRejectedStep ? (
@@ -246,19 +246,19 @@ function TicketRepliesThread({
   };
 
   return (
-    <div className="pt-5 border-t border-slate-200 space-y-4">
+    <div className="pt-5 border-t border-border-subtle space-y-4">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-          <MessageSquare className="h-4 w-4 text-indigo-600" />
+        <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+          <MessageSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
           <span>Thread Tindak Lanjut & Balasan ({visibleReplies.length})</span>
         </div>
         {loadingReplies && (
-          <span className="text-[11px] text-slate-400">Memuat balasan...</span>
+          <span className="text-[11px] text-slate-400 dark:text-slate-500">Memuat balasan...</span>
         )}
       </div>
 
       {visibleReplies.length === 0 ? (
-        <p className="text-xs text-slate-500 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center">
+        <p className="text-xs text-slate-500 dark:text-slate-400 rounded-lg border border-dashed border-border-subtle bg-surface-muted px-3 py-4 text-center">
           Belum ada balasan pada tiket ini.
         </p>
       ) : (
@@ -272,28 +272,28 @@ function TicketRepliesThread({
                 key={reply.id}
                 className={`rounded-lg border p-3 text-xs ${
                   reply.is_internal
-                    ? 'border-amber-200 bg-amber-50/70'
-                    : 'border-slate-200 bg-slate-50/50'
+                    ? 'border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/40'
+                    : 'border-border-subtle bg-surface-muted/50'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
                       {author?.full_name ||
                         (reply.author_id === session?.id ? session?.full_name : 'Petugas')}
                     </span>
                     {reply.is_internal && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-medium">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[10px] font-medium">
                         <Lock className="h-2.5 w-2.5" />
                         <span>Catatan Internal</span>
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-[10px] text-slate-400">
+                  <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
                     {new Date(reply.created_at).toLocaleString('id-ID')}
                   </span>
                 </div>
-                <p className="text-slate-700 whitespace-pre-line leading-relaxed">
+                <p className="text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">
                   {reply.message}
                 </p>
               </div>
@@ -313,21 +313,21 @@ function TicketRepliesThread({
               ? 'Tulis catatan internal (hanya terlihat oleh petugas berwenang)...'
               : 'Tulis balasan atau pembaruan untuk tiket ini...'
           }
-          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="w-full rounded-lg border border-border-subtle px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
           {canWriteInternal ? (
-            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={isInternal}
                 onChange={(e) => setIsInternal(e.target.checked)}
-                className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                className="rounded border-border-strong text-amber-600 dark:text-amber-400 focus:ring-amber-500"
               />
               <span>Simpan sebagai Catatan Internal (privat petugas)</span>
             </label>
           ) : (
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
               Balasan dapat dibaca oleh petugas penanggung jawab tiket.
             </span>
           )}
@@ -410,14 +410,14 @@ export function SubmitTicketPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+          className="lg:col-span-5 bg-surface-card border border-border-subtle rounded-xl p-6 space-y-4"
         >
-          <h2 className="text-base font-semibold text-slate-900">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             Buat Tiket Baru
           </h2>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
               Jenis Layanan
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -437,8 +437,8 @@ export function SubmitTicketPage() {
                   }}
                   className={`py-2 px-2 rounded-lg border text-xs font-medium transition-colors ${
                     ticketType === val
-                      ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300'
+                      : 'border-border-subtle bg-surface-card text-slate-600 dark:text-slate-300 hover:bg-surface-muted'
                   }`}
                 >
                   {label}
@@ -448,7 +448,7 @@ export function SubmitTicketPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
               Judul Singkat
             </label>
             <input
@@ -457,12 +457,12 @@ export function SubmitTicketPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ringkasan kebutuhan atau laporan"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
               Deskripsi Lengkap
             </label>
             <textarea
@@ -471,21 +471,21 @@ export function SubmitTicketPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Jelaskan lokasi, kronologi, atau kebutuhan secara objektif..."
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
           {ticketType === 'konseling' && (
             <div className="space-y-3 pt-1">
-              <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+              <label className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isAnonymous}
                   onChange={(e) => setIsAnonymous(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  className="mt-0.5 rounded border-border-strong text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
                 />
                 <span>
-                  <strong className="font-medium text-slate-900">
+                  <strong className="font-medium text-slate-900 dark:text-slate-100">
                     Kirim sebagai anonim
                   </strong>{' '}
                   — Identitas Anda tidak disimpan (`submitted_by = null`) dan hanya Guru BK yang dapat membaca laporan.
@@ -502,11 +502,11 @@ export function SubmitTicketPage() {
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
               Lampiran Foto (Opsional, R2 ≤ 2 MB)
             </label>
-            <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer">
-              <Paperclip className="h-4 w-4 text-slate-400 shrink-0" />
+            <label className="flex items-center gap-2 rounded-lg border border-border-subtle px-3 py-2 text-xs text-slate-600 dark:text-slate-300 hover:bg-surface-muted cursor-pointer">
+              <Paperclip className="h-4 w-4 text-slate-400 dark:text-slate-500 shrink-0" />
               <span className="truncate">
                 {attachmentFile
                   ? attachmentFile.name
@@ -534,8 +534,8 @@ export function SubmitTicketPage() {
         </form>
 
         <div className="lg:col-span-7 space-y-4">
-          <div className="bg-white border border-slate-200 rounded-xl p-6">
-            <h2 className="text-base font-semibold text-slate-900 mb-4">
+          <div className="bg-surface-card border border-border-subtle rounded-xl p-6">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
               Riwayat Tiket Saya ({myTickets.length})
             </h2>
             {myTickets.length === 0 ? (
@@ -544,7 +544,7 @@ export function SubmitTicketPage() {
                 description="Tiket sarpras, peminjaman, atau konseling non-anonim yang Anda kirim akan muncul di sini beserta status dan balasannya."
               />
             ) : (
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-border-subtle">
                 {myTickets.map((t) => {
                   const badge = getUrgencyBadge(t.urgency);
                   const publicRepliesCount = ticketReplies.filter(
@@ -558,18 +558,18 @@ export function SubmitTicketPage() {
                       type="button"
                       onClick={() => setSelectedMyTicketId(t.id)}
                       className={`w-full text-left py-3.5 px-3 -mx-3 rounded-lg transition-colors ${
-                        isSelected ? 'bg-indigo-50/70' : 'hover:bg-slate-50'
+                        isSelected ? 'bg-indigo-50/70 dark:bg-indigo-950/40' : 'hover:bg-surface-muted'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-4">
-                        <p className="font-medium text-sm text-slate-900">{t.title}</p>
+                        <p className="font-medium text-sm text-slate-900 dark:text-slate-100">{t.title}</p>
                         <span
                           className={`px-2 py-0.5 rounded border text-[10px] ${badge.className}`}
                         >
                           {badge.label}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-slate-500 capitalize">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 capitalize">
                         {t.ticket_type} · Status: {t.status.replace('_', ' ')} ·{' '}
                         {new Date(t.created_at).toLocaleDateString('id-ID')}
                         {publicRepliesCount > 0 ? ` · ${publicRepliesCount} balasan` : ''}
@@ -582,15 +582,15 @@ export function SubmitTicketPage() {
           </div>
 
           {activeTicket && (
-            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+            <div className="bg-surface-card border border-border-subtle rounded-xl p-6 space-y-4">
               <div>
-                <span className="text-xs font-medium text-indigo-600 capitalize">
+                <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400 capitalize">
                   {activeTicket.ticket_type}
                 </span>
-                <h3 className="text-base font-semibold text-slate-900 mt-0.5">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                   {activeTicket.title}
                 </h3>
-                <p className="mt-2 text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+                <p className="mt-2 text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">
                   {activeTicket.description}
                 </p>
               </div>
@@ -602,13 +602,13 @@ export function SubmitTicketPage() {
               />
 
               {activeTicket.ai_summary && (
-                <p className="text-xs text-slate-600 bg-slate-50 rounded-lg px-3 py-2 border border-slate-100">
+                <p className="text-xs text-slate-600 dark:text-slate-300 bg-surface-muted rounded-lg px-3 py-2 border border-border-subtle">
                   Ringkasan Triase: {activeTicket.ai_summary}
                 </p>
               )}
 
               {activeTicket.rejection_reason && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div className="rounded-lg border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-xs text-red-700 dark:text-red-300">
                   Alasan Penolakan: {activeTicket.rejection_reason}
                 </div>
               )}
@@ -722,22 +722,22 @@ export function BkTiketPage() {
       subtitle="Terurut otomatis dari urgensi tertinggi (Darurat → Penting → Normal). Catatan internal bersifat privat khusus Guru BK."
     >
       {/* Search & Status Filter */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-surface-card border border-border-subtle rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari judul, deskripsi, atau pelapor..."
-            className="w-full rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full rounded-lg border border-border-subtle pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'all' | TicketStatus)}
           aria-label="Filter status tiket konseling"
-          className="rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="rounded-lg border border-border-subtle px-3 py-2 text-xs bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
         >
           <option value="all">Semua Status</option>
           <option value="open">Open</option>
@@ -749,7 +749,7 @@ export function BkTiketPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl divide-y divide-slate-200 overflow-hidden">
+        <div className="lg:col-span-5 bg-surface-card border border-border-subtle rounded-xl divide-y divide-border-subtle overflow-hidden">
           {counselingTickets.length === 0 ? (
             <EmptyState
               title="Tidak ada tiket konseling"
@@ -769,7 +769,7 @@ export function BkTiketPage() {
                   type="button"
                   onClick={() => selectTicket(t)}
                   className={`w-full text-left p-4 transition-colors ${
-                    isSelected ? 'bg-indigo-50/60' : 'hover:bg-slate-50'
+                    isSelected ? 'bg-indigo-50/60 dark:bg-indigo-950/40' : 'hover:bg-surface-muted'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -778,14 +778,14 @@ export function BkTiketPage() {
                     >
                       {badge.label}
                     </span>
-                    <span className="text-xs text-slate-500 capitalize">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 capitalize">
                       {t.status.replace('_', ' ')}
                     </span>
                   </div>
-                  <p className="mt-1.5 font-medium text-sm text-slate-900">
+                  <p className="mt-1.5 font-medium text-sm text-slate-900 dark:text-slate-100">
                     {t.title}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {t.is_anonymous
                       ? 'Pelapor Anonim'
                       : submitter || 'Siswa'} ·{' '}
@@ -799,18 +799,18 @@ export function BkTiketPage() {
 
         <div className="lg:col-span-7">
           {!selected ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
+            <div className="bg-surface-card border border-border-subtle rounded-xl p-10 text-center text-sm text-slate-500 dark:text-slate-400">
               Pilih tiket konseling di sebelah kiri untuk meninjau detail.
             </div>
           ) : (
-            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+            <div className="bg-surface-card border border-border-subtle rounded-xl p-6 space-y-5">
               <form onSubmit={handleSave} className="space-y-5">
-                <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200">
+                <div className="flex items-start justify-between gap-4 pb-4 border-b border-border-subtle">
                   <div>
-                    <h2 className="text-lg font-semibold text-slate-900">
+                    <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                       {selected.title}
                     </h2>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {selected.is_anonymous
                         ? 'Pengirim Anonim (submitted_by = null)'
                         : profiles.find((p) => p.id === selected.submitted_by)
@@ -825,7 +825,7 @@ export function BkTiketPage() {
                     >
                       {getUrgencyBadge(selected.urgency).label}
                     </span>
-                    <p className="mt-1 text-[11px] text-slate-500">
+                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                       {selected.ai_fallback_used
                         ? 'Rule-Based Fallback'
                         : 'Gemini AI Triage'}
@@ -840,21 +840,21 @@ export function BkTiketPage() {
                 />
 
                 <div>
-                  <p className="text-xs font-medium text-slate-500 mb-1">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
                     Isi Laporan
                   </p>
-                  <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">
+                  <p className="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line leading-relaxed">
                     {selected.description}
                   </p>
                 </div>
 
                 {selected.ai_summary && (
-                  <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3.5">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-indigo-800 mb-1">
+                  <div className="rounded-lg border border-indigo-100 dark:border-indigo-800/50 bg-indigo-50/50 dark:bg-indigo-950/40 p-3.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-indigo-800 dark:text-indigo-200 mb-1">
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>Ringkasan Triase Objektif</span>
                     </div>
-                    <p className="text-xs text-indigo-950 leading-relaxed">
+                    <p className="text-xs text-indigo-950 dark:text-indigo-100 leading-relaxed">
                       {selected.ai_summary}
                     </p>
                   </div>
@@ -869,13 +869,13 @@ export function BkTiketPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                       Urgensi (Manual Override)
                     </label>
                     <select
                       value={urgency}
                       onChange={(e) => setUrgency(e.target.value as TicketUrgency)}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     >
                       <option value="darurat">Darurat</option>
                       <option value="penting">Penting</option>
@@ -883,13 +883,13 @@ export function BkTiketPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                       Status Penanganan
                     </label>
                     <select
                       value={status}
                       onChange={(e) => setStatus(e.target.value as TicketStatus)}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     >
                       <option value="open">Open</option>
                       <option value="in_progress">In Progress</option>
@@ -902,8 +902,8 @@ export function BkTiketPage() {
 
                 <div>
                   <div className="flex items-center gap-1.5 mb-1">
-                    <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-                    <label className="text-xs font-medium text-slate-700">
+                    <ShieldAlert className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    <label className="text-xs font-medium text-slate-700 dark:text-slate-200">
                       Catatan Internal Privat (Hanya Terlihat oleh Guru BK)
                     </label>
                   </div>
@@ -912,13 +912,13 @@ export function BkTiketPage() {
                     value={internalNote}
                     onChange={(e) => setInternalNote(e.target.value)}
                     placeholder="Catatan asesmen konselor BK..."
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
 
                 {status === 'rejected' && (
                   <div>
-                    <label className="block text-xs font-medium text-red-700 mb-1">
+                    <label className="block text-xs font-medium text-red-700 dark:text-red-300 mb-1">
                       Alasan Penolakan (Wajib)
                     </label>
                     <textarea
@@ -927,7 +927,7 @@ export function BkTiketPage() {
                       value={rejectionReason}
                       onChange={(e) => setRejectionReason(e.target.value)}
                       placeholder="Jelaskan alasan penolakan tiket..."
-                      className="w-full rounded-lg border border-red-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                      className="w-full rounded-lg border border-red-200 dark:border-red-800/60 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
                     />
                   </div>
                 )}
@@ -1034,22 +1034,22 @@ export function AdminTiketSarprasPage() {
       subtitle="Kelola laporan kerusakan sarana prasarana dan permohonan peminjaman barang sekolah."
     >
       {/* Search & Status Filter */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-surface-card border border-border-subtle rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari laporan sarpras atau peminjaman..."
-            className="w-full rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full rounded-lg border border-border-subtle pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'all' | TicketStatus)}
           aria-label="Filter status tiket sarpras"
-          className="rounded-lg border border-slate-200 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="rounded-lg border border-border-subtle px-3 py-2 text-xs bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
         >
           <option value="all">Semua Status</option>
           <option value="open">Open</option>
@@ -1061,7 +1061,7 @@ export function AdminTiketSarprasPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl divide-y divide-slate-200 overflow-hidden">
+        <div className="lg:col-span-5 bg-surface-card border border-border-subtle rounded-xl divide-y divide-border-subtle overflow-hidden">
           {facilityTickets.length === 0 ? (
             <EmptyState
               title="Tidak ada tiket sarpras"
@@ -1079,11 +1079,11 @@ export function AdminTiketSarprasPage() {
                   type="button"
                   onClick={() => handleSelect(t)}
                   className={`w-full text-left p-4 transition-colors ${
-                    selected?.id === t.id ? 'bg-indigo-50/60' : 'hover:bg-slate-50'
+                    selected?.id === t.id ? 'bg-indigo-50/60 dark:bg-indigo-950/40' : 'hover:bg-surface-muted'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-indigo-700 capitalize">
+                    <span className="text-xs font-medium text-indigo-700 dark:text-indigo-300 capitalize">
                       {t.ticket_type}
                     </span>
                     <span
@@ -1092,10 +1092,10 @@ export function AdminTiketSarprasPage() {
                       {badge.label}
                     </span>
                   </div>
-                  <p className="mt-1.5 font-medium text-sm text-slate-900">
+                  <p className="mt-1.5 font-medium text-sm text-slate-900 dark:text-slate-100">
                     {t.title}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {submitter} · {t.status.replace('_', ' ')}
                   </p>
                 </button>
@@ -1106,21 +1106,21 @@ export function AdminTiketSarprasPage() {
 
         <div className="lg:col-span-7">
           {!selected ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
+            <div className="bg-surface-card border border-border-subtle rounded-xl p-10 text-center text-sm text-slate-500 dark:text-slate-400">
               Pilih tiket untuk menindaklanjuti.
             </div>
           ) : (
-            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+            <div className="bg-surface-card border border-border-subtle rounded-xl p-6 space-y-5">
               <form onSubmit={handleSave} className="space-y-5">
-                <div className="pb-4 border-b border-slate-200 flex items-start justify-between gap-4">
+                <div className="pb-4 border-b border-border-subtle flex items-start justify-between gap-4">
                   <div>
-                    <span className="text-xs font-medium text-indigo-600 capitalize">
+                    <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400 capitalize">
                       {selected.ticket_type}
                     </span>
-                    <h2 className="mt-1 text-lg font-semibold text-slate-900">
+                    <h2 className="mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">
                       {selected.title}
                     </h2>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       Pelapor:{' '}
                       {profiles.find((p) => p.id === selected.submitted_by)
                         ?.full_name || 'Pengguna'}
@@ -1141,12 +1141,12 @@ export function AdminTiketSarprasPage() {
                   updatedAt={selected.updated_at}
                 />
 
-                <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">
+                <p className="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line leading-relaxed">
                   {selected.description}
                 </p>
 
                 {selected.ai_summary && (
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                  <div className="rounded-lg border border-border-subtle bg-surface-muted p-3 text-xs text-slate-700 dark:text-slate-200">
                     Ringkasan AI: {selected.ai_summary}
                   </div>
                 )}
@@ -1159,13 +1159,13 @@ export function AdminTiketSarprasPage() {
                 )}
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Status Tindak Lanjut TU
                   </label>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as TicketStatus)}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm bg-surface-card focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
                     <option value="open">Open</option>
                     <option value="in_progress">In Progress</option>
@@ -1177,7 +1177,7 @@ export function AdminTiketSarprasPage() {
 
                 {status === 'rejected' && (
                   <div>
-                    <label className="block text-xs font-medium text-red-700 mb-1">
+                    <label className="block text-xs font-medium text-red-700 dark:text-red-300 mb-1">
                       Alasan Penolakan (Wajib)
                     </label>
                     <textarea
@@ -1186,7 +1186,7 @@ export function AdminTiketSarprasPage() {
                       value={rejectionReason}
                       onChange={(e) => setRejectionReason(e.target.value)}
                       placeholder="Contoh: Barang sedang digunakan kegiatan sekolah lain"
-                      className="w-full rounded-lg border border-red-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                      className="w-full rounded-lg border border-red-200 dark:border-red-800/60 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
                     />
                   </div>
                 )}

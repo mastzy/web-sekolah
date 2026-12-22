@@ -71,7 +71,7 @@ export function DisiplinPage() {
           description="Akumulasi poin pelanggaran menentukan tindakan BK: 0-25 Aman, 26-50 Peringatan, >50 Panggilan Orang Tua."
           action={
             <div className="flex items-center gap-2">
-              <span className="text-xs text-neutral-500">Kelas:</span>
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">Kelas:</span>
               <select
                 value={selectedClassId}
                 onChange={(e) => setSelectedClassId(e.target.value)}
@@ -97,7 +97,7 @@ export function DisiplinPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500">
+                <thead className="bg-surface-muted border-b border-border-subtle text-neutral-500 dark:text-neutral-400">
                   <tr>
                     <th className="px-4 py-3">Nama Siswa & NISN</th>
                     <th className="px-4 py-3">Kelas</th>
@@ -122,7 +122,7 @@ export function DisiplinPage() {
                       <tr key={stu.id} className="hover:bg-surface-muted/40">
                         <td className="px-4 py-3">
                           <div className="font-semibold text-neutral-900 dark:text-neutral-100">{studentName}</div>
-                          <div className="font-mono text-[11px] text-neutral-500">{studentNisn}</div>
+                          <div className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400">{studentNisn}</div>
                         </td>
                         <td className="px-4 py-3 text-neutral-700 dark:text-neutral-300">{cls?.name || '-'}</td>
                         <td className="px-4 py-3 text-center font-mono font-bold text-base">{totalPoints}</td>
@@ -192,43 +192,43 @@ export function DisiplinPrintPage() {
   const totalPoints = recs.filter((r) => r.record_type === 'pelanggaran').reduce((sum, r) => sum + r.points, 0);
 
   return (
-    <div className="min-h-screen bg-white text-neutral-900 p-8 max-w-3xl mx-auto space-y-6 print:p-0">
-      <div className="text-center border-b-2 border-neutral-900 pb-4 space-y-1">
+    <div className="print-sheet min-h-screen bg-surface-bg text-neutral-900 dark:text-neutral-100 p-8 max-w-3xl mx-auto space-y-6 print:p-0">
+      <div className="text-center border-b-2 border-neutral-900 dark:border-neutral-200 pb-4 space-y-1">
         <p className="text-xs font-semibold uppercase tracking-wider">
           SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
         </p>
         <h2 className="text-xl font-bold uppercase">{schoolSettings.school_name || 'SakuSekolah'}</h2>
-        <p className="text-xs text-neutral-600">{schoolSettings.school_address} · Telp: {schoolSettings.school_phone}</p>
+        <p className="text-xs text-neutral-600 dark:text-neutral-300">{schoolSettings.school_address} · Telp: {schoolSettings.school_phone}</p>
         <h3 className="text-sm font-bold uppercase tracking-wider mt-3">SURAT KETERANGAN / LAPORAN DISIPLIN SISWA</h3>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 text-xs bg-neutral-50 p-4 rounded-xl border border-neutral-200">
+      <div className="grid grid-cols-2 gap-4 text-xs bg-surface-muted p-4 rounded-xl border border-border-subtle">
         <div><strong>Nama Siswa:</strong> {profile?.full_name || '-'}</div>
         <div><strong>NISN:</strong> {profile?.nisn || '-'}</div>
         <div><strong>Kelas:</strong> {cls?.name || '-'}</div>
-        <div><strong>Total Poin Pelanggaran:</strong> <span className="font-mono font-bold text-red-600">{totalPoints} Poin</span></div>
+        <div><strong>Total Poin Pelanggaran:</strong> <span className="font-mono font-bold text-red-600 dark:text-red-400">{totalPoints} Poin</span></div>
       </div>
 
       <div className="space-y-3">
         <h4 className="font-bold text-xs uppercase tracking-wide">Riwayat Catatan & Pelanggaran</h4>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border border-neutral-300">
+          <table className="w-full text-left text-xs border border-border-strong">
           <thead>
-            <tr className="bg-neutral-100 border-b border-neutral-300">
+            <tr className="bg-surface-muted border-b border-border-strong">
               <th className="p-2.5">Tanggal</th>
               <th className="p-2.5">Jenis</th>
               <th className="p-2.5">Judul / Keterangan</th>
               <th className="p-2.5 text-right">Poin</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-neutral-200">
+          <tbody className="divide-y divide-border-subtle">
             {recs.map((r) => (
               <tr key={r.id}>
                 <td className="p-2.5 font-mono">{formatDateWIB(r.occurred_at)}</td>
                 <td className="p-2.5 uppercase font-medium">{r.record_type}</td>
                 <td className="p-2.5">
                   <div className="font-semibold">{r.title}</div>
-                  <div className="text-neutral-500">{r.description}</div>
+                  <div className="text-neutral-500 dark:text-neutral-400">{r.description}</div>
                 </td>
                 <td className="p-2.5 text-right font-mono font-bold">{r.points}</td>
               </tr>
@@ -242,12 +242,12 @@ export function DisiplinPrintPage() {
         <div className="text-center">
           <p>Orang Tua / Wali Murid</p>
           <div className="h-16"></div>
-          <p className="font-semibold border-b border-neutral-900 inline-block px-8">( ________________________ )</p>
+          <p className="font-semibold border-b border-neutral-900 dark:border-neutral-200 inline-block px-8">( ________________________ )</p>
         </div>
         <div className="text-center">
           <p>Guru Bimbingan Konseling (BK)</p>
           <div className="h-16"></div>
-          <p className="font-semibold border-b border-neutral-900 inline-block px-8">Tim Konseling Sekolah</p>
+          <p className="font-semibold border-b border-neutral-900 dark:border-neutral-200 inline-block px-8">Tim Konseling Sekolah</p>
         </div>
       </div>
 

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { BackButton } from './BackButton';
 import { Button } from './Button';
+import { renderIcon, type IconLike } from './renderIcon';
 
 export interface TableColumn<T> {
   key: string;
@@ -150,19 +151,22 @@ export function EmptyState({
   description,
   ctaLabel,
   onCta,
-  icon: Icon = Inbox,
+  icon = Inbox,
 }: {
   title: string;
   description?: string;
   ctaLabel?: string;
   onCta?: () => void;
-  icon?: React.ComponentType<{ className?: string }>;
+  icon?: IconLike;
 }) {
+  const renderedIcon = renderIcon(icon, 'h-5 w-5');
   return (
     <div className="bg-surface-card border border-border-subtle rounded-xl p-10 text-center shadow-soft">
-      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-surface-muted text-neutral-500 dark:text-neutral-400 mb-3">
-        <Icon className="h-5 w-5" />
-      </div>
+      {renderedIcon && (
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-surface-muted text-neutral-500 dark:text-neutral-400 mb-3">
+          {renderedIcon}
+        </div>
+      )}
       <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
         {title}
       </p>
@@ -245,7 +249,7 @@ export function Accordion({
             >
               <span>{item.title}</span>
               <ChevronDown
-                className={`h-4 w-4 text-neutral-400 transition-transform duration-150 ${
+                className={`h-4 w-4 text-neutral-400 dark:text-neutral-500 transition-transform duration-150 ${
                   isOpen ? 'rotate-180' : ''
                 }`}
               />

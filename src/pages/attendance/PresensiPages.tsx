@@ -158,16 +158,16 @@ export function GuruPresensiPage() {
       title="Presensi Cepat Wali Kelas"
       subtitle="Pilih kelas perwalian dan tanggal untuk mencatat status kehadiran beserta catatan sakit/izin siswa."
     >
-      <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="bg-surface-card border border-border-subtle rounded-xl p-5 mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-wrap items-end gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
               Kelas Perwalian
             </label>
             <select
               value={selectedClassId}
               onChange={(e) => setSelectedClassId(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               {homeroomClasses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -177,14 +177,14 @@ export function GuruPresensiPage() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
               Tanggal Presensi
             </label>
             <input
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm font-mono tabular-nums text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
         </div>
@@ -194,7 +194,7 @@ export function GuruPresensiPage() {
             type="button"
             disabled={classStudents.length === 0}
             onClick={handleExportMonthlyCsv}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted disabled:opacity-50 transition-colors whitespace-nowrap"
           >
             <Download className="h-4 w-4" />
             <span>Ekspor CSV Bulan Ini</span>
@@ -202,9 +202,9 @@ export function GuruPresensiPage() {
           <button
             type="button"
             onClick={markAllPresent}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted transition-colors whitespace-nowrap"
           >
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             <span>Tandai Semua Hadir</span>
           </button>
           <button
@@ -219,21 +219,21 @@ export function GuruPresensiPage() {
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+              <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4">Siswa</th>
                 <th className="py-3 px-4">NISN</th>
                 <th className="py-3 px-4">Catatan (Sakit / Izin / Keterangan)</th>
                 <th className="py-3 px-4 text-right">Status Kehadiran</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 text-sm">
+            <tbody className="divide-y divide-border-subtle text-sm">
               {classStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-10 px-4 text-center text-slate-500">
+                  <td colSpan={4} className="py-10 px-4 text-center text-slate-500 dark:text-slate-400">
                     Belum ada siswa aktif di kelas ini.
                   </td>
                 </tr>
@@ -241,11 +241,11 @@ export function GuruPresensiPage() {
                 classStudents.map((stu) => {
                   const currentStatus = draftMap[stu.id] || 'hadir';
                   return (
-                    <tr key={stu.id} className="hover:bg-slate-50/60">
-                      <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">
+                    <tr key={stu.id} className="hover:bg-surface-muted/60">
+                      <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {stu.full_name}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-slate-600 whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {stu.nisn}
                       </td>
                       <td className="py-3 px-4 min-w-[220px]">
@@ -263,7 +263,7 @@ export function GuruPresensiPage() {
                               ? 'Catatan opsional...'
                               : 'Tulis alasan sakit / izin / keterangan...'
                           }
-                          className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="w-full rounded-md border border-border-subtle bg-surface-card px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         />
                       </td>
                       <td className="py-3 px-4">
@@ -281,7 +281,7 @@ export function GuruPresensiPage() {
                               className={`px-3 py-1.5 rounded-md border text-xs font-medium transition-colors whitespace-nowrap ${
                                 currentStatus === opt.value
                                   ? opt.activeClass
-                                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                  : 'border-border-subtle bg-surface-card text-slate-600 dark:text-slate-300 hover:bg-surface-muted'
                               }`}
                             >
                               {opt.label}
@@ -442,13 +442,13 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
       subtitle="Kalender kehadiran bulanan, statistik 3 bulan terakhir, dan catatan wali kelas."
     >
       {/* Header Controls: Child selector + Month navigator */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-surface-card border border-border-subtle rounded-xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           {mode === 'wali' && targetStudents.length > 1 ? (
             <select
               value={activeStudent?.id || ''}
               onChange={(e) => setSelectedStudentId(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               {targetStudents.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -458,9 +458,9 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
             </select>
           ) : activeStudent ? (
             <div className="text-sm">
-              <span className="font-semibold text-slate-900">{activeStudent.full_name}</span>
-              <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
-              <span className="text-slate-600">Kelas {activeStudent.class_name}</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100">{activeStudent.full_name}</span>
+              <span className="mx-2 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+              <span className="text-slate-600 dark:text-slate-300">Kelas {activeStudent.class_name}</span>
             </div>
           ) : null}
         </div>
@@ -469,13 +469,13 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
-            className="p-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            className="p-2 rounded-lg border border-border-subtle bg-surface-card text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
             aria-label="Bulan sebelumnya"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900 min-w-[155px] justify-center">
-            <CalendarDays className="h-3.5 w-3.5 text-indigo-600" />
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-muted text-xs font-semibold text-slate-900 dark:text-slate-100 min-w-[155px] justify-center">
+            <CalendarDays className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
             <span>
               {MONTH_NAMES_ID[selectedMonth - 1]} {selectedYear}
             </span>
@@ -483,7 +483,7 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
           <button
             type="button"
             onClick={() => shiftMonth(1)}
-            className="p-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            className="p-2 rounded-lg border border-border-subtle bg-surface-card text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
             aria-label="Bulan berikutnya"
           >
             <ChevronRight className="h-4 w-4" />
@@ -493,33 +493,33 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
 
       {/* Bulan Berjalan Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-6">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Kehadiran Bulan Ini</p>
-          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-slate-900">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Kehadiran Bulan Ini</p>
+          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
             {monthCounts.pct}%
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Hadir</p>
-          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-emerald-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Hadir</p>
+          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
             {monthCounts.hadir}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Sakit</p>
-          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-amber-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Sakit</p>
+          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-300">
             {monthCounts.sakit}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Izin</p>
-          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-indigo-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Izin</p>
+          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-indigo-700 dark:text-indigo-300">
             {monthCounts.izin}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Alpha</p>
-          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-red-700">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Alpha</p>
+          <p className="mt-1 text-2xl font-bold font-mono tabular-nums text-red-700 dark:text-red-300">
             {monthCounts.alpha}
           </p>
         </div>
@@ -527,20 +527,20 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
 
       {/* Kalender Bulanan + Ringkasan 3 Bulan Terakhir */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6 items-start">
-        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5">
+        <div className="lg:col-span-8 bg-surface-card border border-border-subtle rounded-xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Kalender Kehadiran — {MONTH_NAMES_ID[selectedMonth - 1]} {selectedYear}
             </h2>
             <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium">
-              <span className="text-emerald-700">■ Hadir</span>
-              <span className="text-amber-700">■ Sakit</span>
-              <span className="text-indigo-700">■ Izin</span>
-              <span className="text-red-700">■ Alpha</span>
+              <span className="text-emerald-700 dark:text-emerald-300">■ Hadir</span>
+              <span className="text-amber-700 dark:text-amber-300">■ Sakit</span>
+              <span className="text-indigo-700 dark:text-indigo-300">■ Izin</span>
+              <span className="text-red-700 dark:text-red-300">■ Alpha</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-medium text-slate-500 mb-2">
+          <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
             {WEEKDAYS_ID.map((w) => (
               <div key={w} className="py-1">
                 {w}
@@ -551,19 +551,19 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
           <div className="grid grid-cols-7 gap-1.5">
             {calendarCells.map((cell) => {
               if (!cell.day) {
-                return <div key={cell.key} className="h-16 rounded-lg bg-slate-50/60" />;
+                return <div key={cell.key} className="h-16 rounded-lg bg-surface-muted/60" />;
               }
               const st = cell.record?.status;
               const styleClass =
                 st === 'hadir'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100'
                   : st === 'sakit'
-                    ? 'border-amber-200 bg-amber-50 text-amber-900'
+                    ? 'border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-100'
                     : st === 'izin'
-                      ? 'border-indigo-200 bg-indigo-50 text-indigo-900'
+                      ? 'border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-100'
                       : st === 'alpha'
-                        ? 'border-red-200 bg-red-50 text-red-900'
-                        : 'border-slate-200 bg-white text-slate-700';
+                        ? 'border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-100'
+                        : 'border-border-subtle bg-surface-card text-slate-700 dark:text-slate-200';
 
               const isSelected = selectedDayStr === cell.dateStr;
 
@@ -578,7 +578,7 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
                   }
                   title={cell.record?.note || undefined}
                   className={`h-16 p-1.5 rounded-lg border text-left flex flex-col justify-between transition-colors ${styleClass} ${
-                    isSelected ? 'ring-2 ring-indigo-600' : 'hover:border-slate-300'
+                    isSelected ? 'ring-2 ring-indigo-600' : 'hover:border-border-strong'
                   }`}
                 >
                   <span className="font-mono tabular-nums text-xs font-semibold">
@@ -589,7 +589,7 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
                       {st}
                     </span>
                   ) : (
-                    <span className="text-[10px] text-slate-400">-</span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500">-</span>
                   )}
                 </button>
               );
@@ -597,19 +597,19 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
           </div>
 
           {selectedDayStr && (
-            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-              <p className="font-medium text-slate-900 font-mono tabular-nums">
+            <div className="mt-4 rounded-lg border border-border-subtle bg-surface-muted p-3 text-xs">
+              <p className="font-medium text-slate-900 dark:text-slate-100 font-mono tabular-nums">
                 Tanggal {selectedDayStr}
               </p>
               {selectedDayRecord ? (
-                <p className="mt-1 text-slate-700">
+                <p className="mt-1 text-slate-700 dark:text-slate-200">
                   Status: <span className="font-semibold uppercase">{selectedDayRecord.status}</span>
                   {selectedDayRecord.note
                     ? ` · Catatan: ${selectedDayRecord.note}`
                     : ' · Tidak ada catatan tambahan.'}
                 </p>
               ) : (
-                <p className="mt-1 text-slate-500">
+                <p className="mt-1 text-slate-500 dark:text-slate-400">
                   Tidak ada catatan presensi pada tanggal ini.
                 </p>
               )}
@@ -618,29 +618,29 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
         </div>
 
         {/* Statistik 3 Bulan Terakhir */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-slate-900">
+        <div className="lg:col-span-4 bg-surface-card border border-border-subtle rounded-xl p-5 space-y-4">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             Statistik 3 Bulan Terakhir
           </h2>
           <div className="space-y-3">
             {threeMonthStats.map((bucket) => (
               <div
                 key={bucket.label}
-                className="rounded-lg border border-slate-200 p-3 space-y-2"
+                className="rounded-lg border border-border-subtle p-3 space-y-2"
               >
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-800">{bucket.label}</span>
-                  <span className="font-mono tabular-nums font-semibold text-slate-900">
+                  <span className="font-medium text-slate-800 dark:text-slate-100">{bucket.label}</span>
+                  <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                     {bucket.pct}% hadir
                   </span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                <div className="h-2 w-full rounded-full bg-surface-muted overflow-hidden">
                   <div
                     className="h-full bg-emerald-600 rounded-full transition-all"
                     style={{ width: `${bucket.pct}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500">
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                   <span>H: {bucket.hadir}</span>
                   <span>S: {bucket.sakit}</span>
                   <span>I: {bucket.izin}</span>
@@ -653,16 +653,16 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
       </div>
 
       {/* Tabel Riwayat Lengkap + Catatan */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70">
-          <h2 className="text-xs font-semibold text-slate-700">
+      <div className="bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
+        <div className="px-4 py-3 border-b border-border-subtle bg-surface-muted/70">
+          <h2 className="text-xs font-semibold text-slate-700 dark:text-slate-200">
             Daftar Riwayat Presensi & Catatan
           </h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+              <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4">Tanggal</th>
                 {mode === 'wali' && <th className="py-3 px-4">Nama Siswa</th>}
                 <th className="py-3 px-4">Kelas</th>
@@ -670,12 +670,12 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
                 <th className="py-3 px-4">Catatan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 text-sm">
+            <tbody className="divide-y divide-border-subtle text-sm">
               {studentAttendances.length === 0 ? (
                 <tr>
                   <td
                     colSpan={mode === 'wali' ? 5 : 4}
-                    className="py-10 px-4 text-center text-slate-500"
+                    className="py-10 px-4 text-center text-slate-500 dark:text-slate-400"
                   >
                     Belum ada catatan presensi yang tersimpan.
                   </td>
@@ -685,30 +685,30 @@ export function ReadOnlyPresensiPage({ mode }: { mode: 'siswa' | 'wali' }) {
                   const cls = classes.find((c) => c.id === att.class_id);
                   const statusColor =
                     att.status === 'hadir'
-                      ? 'text-emerald-700'
+                      ? 'text-emerald-700 dark:text-emerald-300'
                       : att.status === 'alpha'
-                        ? 'text-red-700'
+                        ? 'text-red-700 dark:text-red-300'
                         : att.status === 'sakit'
-                          ? 'text-amber-700'
-                          : 'text-indigo-700';
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-indigo-700 dark:text-indigo-300';
 
                   return (
-                    <tr key={att.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                    <tr key={att.id} className="hover:bg-surface-muted/70">
+                      <td className="py-3 px-4 font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap">
                         {att.date}
                       </td>
                       {mode === 'wali' && (
-                        <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">
+                        <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
                           {activeStudent?.full_name || 'Siswa'}
                         </td>
                       )}
-                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {cls?.name || '-'}
                       </td>
                       <td className={`py-3 px-4 font-medium capitalize ${statusColor}`}>
                         {att.status}
                       </td>
-                      <td className="py-3 px-4 text-slate-600 text-xs">
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300 text-xs">
                         {att.note || '-'}
                       </td>
                     </tr>

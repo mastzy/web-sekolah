@@ -61,9 +61,9 @@ function MaterialAttachmentButton({
       type="button"
       disabled={opening}
       onClick={handleOpen}
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted disabled:opacity-50"
     >
-      {opening ? <InlineSpinner className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5 text-indigo-600" />}
+      {opening ? <InlineSpinner className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />}
       <span>{opening ? 'Membuka...' : 'Unduh Berkas Materi'}</span>
     </button>
   );
@@ -246,17 +246,17 @@ export function GuruMateriPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleSubmit}
-            className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 space-y-4"
+            className="lg:col-span-5 bg-surface-card border border-border-subtle rounded-xl p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 {editingId ? 'Edit Materi Ajar' : 'Unggah / Tambah Materi Baru'}
               </h2>
               {editingId && (
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-900"
+                  className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                 >
                   Batal Edit
                 </button>
@@ -265,13 +265,13 @@ export function GuruMateriPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Kelas Target
                 </label>
                 <select
                   value={classId}
                   onChange={(e) => setClassId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -281,7 +281,7 @@ export function GuruMateriPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Mata Pelajaran
                 </label>
                 <input
@@ -289,20 +289,20 @@ export function GuruMateriPage() {
                   required
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
-              <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
+            <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-2">
+              <div className="inline-flex rounded-lg bg-surface-muted p-0.5">
                 <button
                   type="button"
                   onClick={() => setEditorTab('id')}
                   className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
                     editorTab === 'id'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                   }`}
                 >
                   Bahasa Indonesia (ID)
@@ -312,11 +312,11 @@ export function GuruMateriPage() {
                   onClick={() => setEditorTab('en')}
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-colors ${
                     editorTab === 'en'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                   }`}
                 >
-                  <Languages className="h-3.5 w-3.5 text-indigo-600" />
+                  <Languages className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
                   <span>English (Opsional)</span>
                 </button>
               </div>
@@ -324,7 +324,7 @@ export function GuruMateriPage() {
                 type="button"
                 disabled={translatingAi}
                 onClick={() => void handleAiTranslate()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 disabled:opacity-60"
               >
                 {translatingAi ? <InlineSpinner className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
                 <span>Terjemahkan dengan AI</span>
@@ -334,7 +334,7 @@ export function GuruMateriPage() {
             {editorTab === 'id' ? (
               <>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Judul Materi
                   </label>
                   <input
@@ -343,12 +343,12 @@ export function GuruMateriPage() {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Contoh: Modul Bab 4 Trigonometri Dasar"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Ringkasan / Deskripsi (Opsional)
                   </label>
                   <textarea
@@ -356,27 +356,27 @@ export function GuruMateriPage() {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Jelaskan pokok bahasan atau petunjuk membaca..."
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
               </>
             ) : (
-              <div className="space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3.5">
+              <div className="space-y-3 rounded-lg border border-indigo-100 dark:border-indigo-800/50 bg-indigo-50/40 dark:bg-indigo-950/40 p-3.5">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-medium text-indigo-900">
+                  <span className="font-medium text-indigo-900 dark:text-indigo-100">
                     English Version ({enStatus === 'published' ? 'Published' : 'Draft'})
                   </span>
                   <select
                     value={enStatus}
                     onChange={(e) => setEnStatus(e.target.value as 'draft' | 'published')}
-                    className="rounded border border-indigo-200 bg-white px-2 py-0.5 text-[11px] text-slate-700"
+                    className="rounded border border-indigo-200 dark:border-indigo-800/60 bg-surface-card px-2 py-0.5 text-[11px] text-slate-700 dark:text-slate-200"
                   >
                     <option value="draft">Draft</option>
                     <option value="published">Published</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Material Title (EN)
                   </label>
                   <input
@@ -384,11 +384,11 @@ export function GuruMateriPage() {
                     value={enTitle}
                     onChange={(e) => setEnTitle(e.target.value)}
                     placeholder="English material title..."
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Summary / Description (EN)
                   </label>
                   <textarea
@@ -396,14 +396,14 @@ export function GuruMateriPage() {
                     value={enDescription}
                     onChange={(e) => setEnDescription(e.target.value)}
                     placeholder="English summary..."
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Tautan Referensi URL (Opsional)
               </label>
               <input
@@ -411,16 +411,16 @@ export function GuruMateriPage() {
                 value={linkUrl}
                 onChange={(e) => setLinkUrl(e.target.value)}
                 placeholder="https://buku.kemdikbud.go.id/..."
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Berkas PDF / Gambar ke R2 (Opsional, ≤ 2 MB)
               </label>
-              <label className="flex items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs text-slate-600 hover:bg-slate-100 cursor-pointer">
-                <FileUp className="h-4 w-4 text-indigo-600 shrink-0" />
+              <label className="flex items-center gap-2 rounded-lg border border-dashed border-border-strong bg-surface-muted px-3 py-2.5 text-xs text-slate-600 dark:text-slate-300 hover:bg-surface-muted cursor-pointer">
+                <FileUp className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
                 <span className="truncate">
                   {file ? file.name : 'Pilih berkas PDF, PNG, JPG, atau WEBP'}
                 </span>
@@ -453,17 +453,17 @@ export function GuruMateriPage() {
           </form>
 
           <div className="lg:col-span-7 space-y-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-surface-card border border-border-subtle rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-indigo-600" />
-                <span className="text-sm font-semibold text-slate-900">
+                <BookOpen className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Daftar Materi ({visibleMaterials.length})
                 </span>
               </div>
               <select
                 value={filterClassId}
                 onChange={(e) => setFilterClassId(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                className="rounded-lg border border-border-subtle bg-surface-card px-3 py-1.5 text-xs"
               >
                 <option value="all">Semua Kelas</option>
                 {classes.map((c) => (
@@ -493,12 +493,12 @@ export function GuruMateriPage() {
                   return (
                     <div
                       key={m.id}
-                      className="bg-white border border-slate-200 rounded-xl p-5 space-y-3"
+                      className="bg-surface-card border border-border-subtle rounded-xl p-5 space-y-3"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                            <span className="font-semibold text-indigo-700">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                            <span className="font-semibold text-indigo-700 dark:text-indigo-300">
                               {m.subject}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -508,7 +508,7 @@ export function GuruMateriPage() {
                               {new Date(m.created_at).toLocaleDateString('id-ID')}
                             </span>
                           </div>
-                          <h3 className="mt-1 text-base font-semibold text-slate-900">
+                          <h3 className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
                             {m.title}
                           </h3>
                         </div>
@@ -517,7 +517,7 @@ export function GuruMateriPage() {
                             type="button"
                             onClick={() => handleStartEdit(m)}
                             title="Edit materi"
-                            className="p-1.5 rounded-lg border border-slate-200 text-indigo-600 hover:bg-indigo-50"
+                            className="p-1.5 rounded-lg border border-border-subtle text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
@@ -525,7 +525,7 @@ export function GuruMateriPage() {
                             type="button"
                             onClick={() => setConfirmDelete(m)}
                             title="Hapus materi"
-                            className="p-1.5 rounded-lg border border-slate-200 text-red-600 hover:bg-red-50"
+                            className="p-1.5 rounded-lg border border-border-subtle text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -533,19 +533,19 @@ export function GuruMateriPage() {
                       </div>
 
                       {m.description && (
-                        <p className="text-sm text-slate-600 leading-relaxed">
+                        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                           {m.description}
                         </p>
                       )}
 
-                      <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+                      <div className="pt-2 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2.5">
                         <div className="flex flex-wrap items-center gap-2">
                           {m.link_url && (
                             <a
                               href={m.link_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-indigo-700 hover:bg-slate-50"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-surface-muted"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                               <span>Buka Tautan</span>
@@ -561,7 +561,7 @@ export function GuruMateriPage() {
 
                         <Link
                           to={`/dashboard/guru/materi/${m.id}/tugas`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
                         >
                           <ClipboardList className="h-3.5 w-3.5" />
                           <span>Kelola Tugas ({taskCount})</span>
@@ -578,16 +578,16 @@ export function GuruMateriPage() {
 
       {confirmDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-            <h3 className="text-base font-semibold text-slate-900">Hapus Materi Ajar?</h3>
-            <p className="text-xs text-slate-600">
+          <div className="w-full max-w-md bg-surface-card border border-border-subtle rounded-xl p-6 space-y-4">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Hapus Materi Ajar?</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Materi <strong>{confirmDelete.title}</strong> beserta tugas terkait akan dihapus.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmDelete(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Batal
               </button>
@@ -723,7 +723,7 @@ export function GuruTugasPage() {
       <div className="space-y-6">
         <Link
           to="/dashboard/guru/materi"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Kembali ke Daftar Materi</span>
@@ -732,13 +732,13 @@ export function GuruTugasPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleCreateAssignment}
-            className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 space-y-4"
+            className="lg:col-span-5 bg-surface-card border border-border-subtle rounded-xl p-5 space-y-4"
           >
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               Buat Tugas Baru untuk Materi Ini
             </h2>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Judul Tugas
               </label>
               <input
@@ -747,11 +747,11 @@ export function GuruTugasPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Contoh: Latihan Soal Hal. 45"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Instruksi Pengerjaan
               </label>
               <textarea
@@ -760,18 +760,18 @@ export function GuruTugasPage() {
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
                 placeholder="Jelaskan langkah pengerjaan tugas dan format pengumpulan..."
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Tenggat Waktu (Opsional)
               </label>
               <input
                 type="datetime-local"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <button
@@ -785,12 +785,12 @@ export function GuruTugasPage() {
           </form>
 
           <div className="lg:col-span-7 space-y-5">
-            <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-              <h2 className="text-base font-semibold text-slate-900">
+            <div className="bg-surface-card border border-border-subtle rounded-xl p-5 space-y-3">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Daftar Tugas ({materialAssignments.length})
               </h2>
               {materialAssignments.length === 0 ? (
-                <p className="text-xs text-slate-500 py-3">
+                <p className="text-xs text-slate-500 dark:text-slate-400 py-3">
                   Belum ada tugas untuk materi ini. Buat tugas pertama di panel kiri.
                 </p>
               ) : (
@@ -806,8 +806,8 @@ export function GuruTugasPage() {
                         key={asg.id}
                         className={`rounded-lg border p-3.5 transition-colors ${
                           selected
-                            ? 'border-indigo-300 bg-indigo-50/40'
-                            : 'border-slate-200 bg-white'
+                            ? 'border-indigo-300 dark:border-indigo-700/70 bg-indigo-50/40 dark:bg-indigo-950/40'
+                            : 'border-border-subtle bg-surface-card'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -816,13 +816,13 @@ export function GuruTugasPage() {
                             onClick={() => setSelectedAssignmentId(asg.id)}
                             className="text-left flex-1"
                           >
-                            <p className="text-sm font-semibold text-slate-900">
+                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                               {asg.title}
                             </p>
-                            <p className="mt-1 text-xs text-slate-600 line-clamp-2">
+                            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
                               {asg.instructions}
                             </p>
-                            <p className="mt-1.5 text-[11px] font-mono text-slate-500">
+                            <p className="mt-1.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
                               {submittedCount}/{classStudents.length} siswa mengumpulkan
                               {asg.due_date
                                 ? ` · Batas ${new Date(asg.due_date).toLocaleString('id-ID')}`
@@ -833,7 +833,7 @@ export function GuruTugasPage() {
                             type="button"
                             onClick={() => deleteAssignment(asg.id)}
                             title="Hapus tugas"
-                            className="p-1.5 rounded-lg text-red-600 hover:bg-red-50"
+                            className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -846,30 +846,30 @@ export function GuruTugasPage() {
             </div>
 
             {activeAssignment && (
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-                  <h3 className="text-xs font-semibold text-slate-800">
+              <div className="bg-surface-card border border-border-subtle rounded-xl overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-border-subtle bg-surface-muted">
+                  <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                     Status Pengumpulan Siswa — {activeAssignment.title}
                   </h3>
                 </div>
                 {dataLoading ? (
                   <TableSkeleton rows={4} cols={4} />
                 ) : classStudents.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-slate-500">
+                  <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                     Belum ada siswa aktif di kelas ini.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                        <tr className="border-b border-border-subtle bg-surface-muted text-xs font-medium text-slate-500 dark:text-slate-400">
                           <th className="py-2.5 px-4">Siswa</th>
                           <th className="py-2.5 px-4">Status</th>
                           <th className="py-2.5 px-4">Waktu Kumpul</th>
                           <th className="py-2.5 px-4">Catatan Siswa</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200 text-xs">
+                      <tbody className="divide-y divide-border-subtle text-xs">
                         {classStudents.map((stu) => {
                           const sub = assignmentSubmissions.find(
                             (s) =>
@@ -879,30 +879,30 @@ export function GuruTugasPage() {
                           const isSubmitted = sub?.status === 'submitted';
 
                           return (
-                            <tr key={stu.id} className="hover:bg-slate-50/70">
+                            <tr key={stu.id} className="hover:bg-surface-muted/70">
                               <td className="py-3 px-4">
-                                <p className="font-medium text-slate-900">
+                                <p className="font-medium text-slate-900 dark:text-slate-100">
                                   {stu.full_name}
                                 </p>
-                                <p className="font-mono text-[11px] text-slate-500">
+                                <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                                   {stu.nisn}
                                 </p>
                               </td>
                               <td className="py-3 px-4">
                                 <span
                                   className={`font-semibold ${
-                                    isSubmitted ? 'text-emerald-700' : 'text-amber-700'
+                                    isSubmitted ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'
                                   }`}
                                 >
                                   {isSubmitted ? 'Sudah Dikumpulkan' : 'Belum Mengumpulkan'}
                                 </span>
                               </td>
-                              <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                              <td className="py-3 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-300">
                                 {sub?.submitted_at
                                   ? new Date(sub.submitted_at).toLocaleString('id-ID')
                                   : '-'}
                               </td>
-                              <td className="py-3 px-4 text-slate-600 max-w-xs">
+                              <td className="py-3 px-4 text-slate-600 dark:text-slate-300 max-w-xs">
                                 {sub?.note || '-'}
                               </td>
                             </tr>
@@ -1015,21 +1015,21 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
         )}
 
         {activeStudent && (
-          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-surface-card border border-border-subtle rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="text-sm">
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-slate-900 dark:text-slate-100">
                 {activeStudent.full_name}
               </span>
-              <span className="mx-2 text-slate-300" aria-hidden="true">
+              <span className="mx-2 text-slate-300 dark:text-slate-600" aria-hidden="true">
                 ·
               </span>
-              <span className="text-slate-600">Kelas {activeStudent.class_name}</span>
+              <span className="text-slate-600 dark:text-slate-300">Kelas {activeStudent.class_name}</span>
             </div>
             {mode === 'wali' && targetStudents.length > 1 && (
               <select
                 value={activeStudent.id}
                 onChange={(e) => setSelectedStudentId(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium"
+                className="rounded-lg border border-border-subtle bg-surface-card px-3 py-1.5 text-xs font-medium"
               >
                 {targetStudents.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -1044,8 +1044,8 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
         {/* Tugas Kelas Section */}
         <section className="space-y-3">
           <div className="flex items-center gap-2">
-            <ClipboardList className="h-4 w-4 text-indigo-600" />
-            <h2 className="text-sm font-semibold text-slate-900">
+            <ClipboardList className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Daftar Tugas Kelas ({classAssignments.length})
             </h2>
           </div>
@@ -1075,38 +1075,38 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
                 return (
                   <div
                     key={asg.id}
-                    className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4"
+                    className="bg-surface-card border border-border-subtle rounded-xl p-5 flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-indigo-700">
+                        <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">
                           {asg.subject}
                         </span>
                         {isSubmitted ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             <span>Selesai Dikumpulkan</span>
                           </span>
                         ) : isOverdue ? (
-                          <span className="px-2 py-0.5 rounded border border-red-200 bg-red-50 text-[11px] font-semibold text-red-700">
+                          <span className="px-2 py-0.5 rounded border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 text-[11px] font-semibold text-red-700 dark:text-red-300">
                             Terlambat
                           </span>
                         ) : (
-                          <span className="text-xs font-medium text-amber-700">
+                          <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
                             Belum Dikumpulkan
                           </span>
                         )}
                       </div>
 
-                      <h3 className="text-base font-semibold text-slate-900">
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                         {asg.title}
                       </h3>
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                         {asg.instructions}
                       </p>
 
                       {asg.due_date && (
-                        <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-slate-500">
+                        <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           <Clock className="h-3.5 w-3.5" />
                           <span>
                             Tenggat: {new Date(asg.due_date).toLocaleString('id-ID')}
@@ -1115,14 +1115,14 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
                       )}
 
                       {sub?.note && (
-                        <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                        <p className="text-xs text-slate-600 dark:text-slate-300 bg-surface-muted border border-border-subtle rounded-lg px-3 py-2">
                           Catatan: {sub.note}
                         </p>
                       )}
                     </div>
 
                     {mode === 'siswa' && (
-                      <div className="pt-3 border-t border-slate-100 flex justify-end">
+                      <div className="pt-3 border-t border-border-subtle flex justify-end">
                         <button
                           type="button"
                           onClick={() => {
@@ -1131,7 +1131,7 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
                           }}
                           className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium ${
                             isSubmitted
-                              ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                              ? 'border border-border-subtle bg-surface-card text-slate-700 dark:text-slate-200 hover:bg-surface-muted'
                               : 'bg-indigo-600 text-white hover:bg-indigo-700'
                           }`}
                         >
@@ -1150,8 +1150,8 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
         {/* Materi Belajar Section */}
         <section className="space-y-3">
           <div className="flex items-center gap-2">
-            <BookOpen className="h-4 w-4 text-indigo-600" />
-            <h2 className="text-sm font-semibold text-slate-900">
+            <BookOpen className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Materi Pembelajaran ({classMaterials.length})
             </h2>
           </div>
@@ -1171,14 +1171,14 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
                 return (
                 <div
                   key={m.id}
-                  className="bg-white border border-slate-200 rounded-xl p-5 space-y-3"
+                  className="bg-surface-card border border-border-subtle rounded-xl p-5 space-y-3"
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-indigo-700">{m.subject}</span>
+                        <span className="font-semibold text-indigo-700 dark:text-indigo-300">{m.subject}</span>
                         {loc.isTranslated && (
-                          <span className="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[10px] font-semibold text-indigo-700">
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
                             EN
                           </span>
                         )}
@@ -1187,25 +1187,25 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
                         {new Date(m.created_at).toLocaleDateString(locale === 'en' ? 'en-US' : 'id-ID')}
                       </span>
                     </div>
-                    <h3 className="mt-1 text-base font-semibold text-slate-900">
+                    <h3 className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
                       {loc.title}
                     </h3>
                   </div>
 
                   {loc.content && (
-                    <p className="text-xs text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                       {loc.content}
                     </p>
                   )}
 
                   {(m.link_url || m.file_key) && (
-                    <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2">
+                    <div className="pt-2 border-t border-border-subtle flex flex-wrap gap-2">
                       {m.link_url && (
                         <a
                           href={m.link_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-indigo-700 hover:bg-slate-50"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-card text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-surface-muted"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           <span>{locale === 'en' ? 'Open Material Link' : 'Buka Tautan Materi'}</span>
@@ -1232,28 +1232,28 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
           <form
             onSubmit={handleConfirmSubmit}
-            className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+            className="w-full max-w-md bg-surface-card border border-border-subtle rounded-xl p-6 space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Konfirmasi Pengumpulan Tugas
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   {submitModalAssignment.title}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSubmitModalAssignment(null)}
-                className="text-slate-400 hover:text-slate-700"
+                className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Catatan Pengumpulan (Opsional)
               </label>
               <textarea
@@ -1261,7 +1261,7 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
                 value={submitNote}
                 onChange={(e) => setSubmitNote(e.target.value)}
                 placeholder="Contoh: Sudah dikumpulkan ke guru atau tautan Google Drive tugas..."
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
@@ -1269,7 +1269,7 @@ export function StudentMateriPage({ mode }: { mode: 'siswa' | 'wali' }) {
               <button
                 type="button"
                 onClick={() => setSubmitModalAssignment(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Batal
               </button>

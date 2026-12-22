@@ -127,4 +127,16 @@
     background-color: #ffffff !important;
     color: #0f172a !important;
   }
+
+  .print-sheet,
+  .print-sheet * {
+    color: #0f172a !important;
+    background-color: transparent !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+
+  .print-sheet {
+    background-color: #ffffff !important;
+  }
 }

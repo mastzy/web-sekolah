@@ -205,7 +205,7 @@ function SafeMarkdownPreview({ markdown }: { markdown: string }) {
               >
                 {checked ? <Check className="h-3 w-3" /> : null}
               </span>
-              <span className={checked ? 'line-through text-neutral-400' : ''}>
+              <span className={checked ? 'line-through text-neutral-400 dark:text-neutral-500' : ''}>
                 {renderInlineMarkdown(raw.slice(4))}
               </span>
             </li>
@@ -832,7 +832,7 @@ export function CollabDocsPage() {
             </div>
 
             {loading ? (
-              <div className="py-8 flex items-center justify-center gap-2 text-xs text-neutral-500">
+              <div className="py-8 flex items-center justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
                 <InlineSpinner />
                 <span>Memuat daftar dokumen...</span>
               </div>
@@ -872,13 +872,13 @@ export function CollabDocsPage() {
                           {DOC_TYPE_LABELS[doc.doc_type]}
                         </Badge>
                         {doc.collaborators.length > 0 && (
-                          <span className="inline-flex items-center gap-1 text-[10px] text-neutral-500">
+                          <span className="inline-flex items-center gap-1 text-[10px] text-neutral-500 dark:text-neutral-400">
                             <Users className="h-3 w-3" />
                             {doc.collaborators.length}
                           </span>
                         )}
                       </div>
-                      <p className="mt-1.5 text-[10px] text-neutral-500 truncate">
+                      <p className="mt-1.5 text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
                         Pemilik: {doc.creator_name || 'Staf'} · Diubah{' '}
                         {doc.updated_at.slice(0, 16).replace('T', ' ')}
                       </p>
@@ -913,7 +913,7 @@ export function CollabDocsPage() {
                         <span>Hanya Baca</span>
                       </Badge>
                     )}
-                    <span className="text-[11px] text-neutral-500 flex items-center gap-1">
+                    <span className="text-[11px] text-neutral-500 dark:text-neutral-400 flex items-center gap-1">
                       <Clock className="h-3 w-3" />
                       {savingStatus === 'saving'
                         ? 'Menyimpan...'
@@ -932,7 +932,7 @@ export function CollabDocsPage() {
                         </div>
                       ))}
                     </div>
-                    <span className="text-[11px] text-neutral-500">
+                    <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                       {combinedPresence.length} aktif
                     </span>
                     {canModifyShare && (
@@ -1024,7 +1024,7 @@ export function CollabDocsPage() {
                       {editorContent.trim() ? (
                         <SafeMarkdownPreview markdown={editorContent} />
                       ) : (
-                        <p className="text-xs text-neutral-400">
+                        <p className="text-xs text-neutral-400 dark:text-neutral-500">
                           Pratinjau Markdown akan tampil di sini...
                         </p>
                       )}
@@ -1034,7 +1034,7 @@ export function CollabDocsPage() {
 
                 {/* Export Actions Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3">
-                  <span className="text-[11px] text-neutral-500">
+                  <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                     Terakhir disunting oleh: <strong>{activeDocMeta.last_edited_by_name || activeDocMeta.creator_name || 'Staf'}</strong>
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1255,19 +1255,19 @@ export function CollabDocsPage() {
       >
         {printPreviewExport && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-border-subtle bg-white text-neutral-900 p-6 space-y-3 print:border-0">
-              <div className="border-b-2 border-neutral-900 pb-3 text-center">
+            <div className="print-sheet rounded-xl border border-border-subtle bg-surface-card text-neutral-900 dark:text-neutral-100 p-6 space-y-3 print:border-0">
+              <div className="border-b-2 border-neutral-900 dark:border-neutral-200 pb-3 text-center">
                 <p className="text-[11px] font-semibold uppercase tracking-wider">
                   SakuSekolah · Satu Pintu Informasi &amp; Layanan Sekolah
                 </p>
                 <p className="text-xs font-bold uppercase tracking-wider">
                   {schoolSettings.school_name || 'SakuSekolah'}
                 </p>
-                <p className="text-[11px] text-neutral-600">{schoolSettings.school_address}</p>
+                <p className="text-[11px] text-neutral-600 dark:text-neutral-300">{schoolSettings.school_address}</p>
               </div>
               <div className="space-y-1">
-                <h2 className="text-base font-bold text-neutral-900">{printPreviewExport.title}</h2>
-                <p className="text-xs text-neutral-600">{printPreviewExport.metaLine}</p>
+                <h2 className="text-base font-bold text-neutral-900 dark:text-neutral-100">{printPreviewExport.title}</h2>
+                <p className="text-xs text-neutral-600 dark:text-neutral-300">{printPreviewExport.metaLine}</p>
               </div>
               <div className="pt-2">
                 <SafeMarkdownPreview markdown={printPreviewExport.content} />

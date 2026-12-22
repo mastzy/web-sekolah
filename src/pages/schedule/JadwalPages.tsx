@@ -20,12 +20,12 @@ const DAYS: Array<{ value: number; label: string; short: string }> = [
 ];
 
 const SUBJECT_COLOR_PALETTE = [
-  'border-indigo-200 bg-indigo-50/70 text-indigo-900',
-  'border-emerald-200 bg-emerald-50/70 text-emerald-900',
-  'border-amber-200 bg-amber-50/70 text-amber-900',
-  'border-sky-200 bg-sky-50/70 text-sky-900',
-  'border-rose-200 bg-rose-50/70 text-rose-900',
-  'border-violet-200 bg-violet-50/70 text-violet-900',
+  'border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-100',
+  'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100',
+  'border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/40 text-amber-900 dark:text-amber-100',
+  'border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/40 text-sky-900 dark:text-sky-100',
+  'border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/40 text-rose-900 dark:text-rose-100',
+  'border-violet-200 dark:border-violet-800/60 bg-violet-50/70 dark:bg-violet-950/40 text-violet-900 dark:text-violet-100',
 ];
 
 function getSubjectCardStyle(subject: string): string {
@@ -61,17 +61,17 @@ function WeeklyScheduleGrid({
         return (
           <div
             key={day.value}
-            className="bg-white border border-slate-200 rounded-xl flex flex-col overflow-hidden"
+            className="bg-surface-card border border-border-subtle rounded-xl flex flex-col overflow-hidden"
           >
-            <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-900">{day.label}</span>
-              <span className="text-[11px] font-mono tabular-nums text-slate-500">
+            <div className="px-4 py-2.5 border-b border-border-subtle bg-surface-muted flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">{day.label}</span>
+              <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {daySlots.length} sesi
               </span>
             </div>
             <div className="p-3 space-y-2.5 flex-1">
               {daySlots.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-6">Tidak ada jadwal</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 text-center py-6">Tidak ada jadwal</p>
               ) : (
                 daySlots.map((slot) => {
                   const teacher = slot.teacher_id
@@ -95,7 +95,7 @@ function WeeklyScheduleGrid({
                                 type="button"
                                 onClick={() => onEdit(slot)}
                                 title="Edit jadwal"
-                                className="p-1 rounded bg-white/80 text-slate-700 hover:bg-white"
+                                className="p-1 rounded bg-surface-card/80 text-slate-700 dark:text-slate-200 hover:bg-surface-card"
                               >
                                 <Edit3 className="h-3 w-3" />
                               </button>
@@ -105,7 +105,7 @@ function WeeklyScheduleGrid({
                                 type="button"
                                 onClick={() => onDelete(slot)}
                                 title="Hapus jadwal"
-                                className="p-1 rounded bg-white/80 text-red-600 hover:bg-white"
+                                className="p-1 rounded bg-surface-card/80 text-red-600 dark:text-red-400 hover:bg-surface-card"
                               >
                                 <Trash2 className="h-3 w-3" />
                               </button>
@@ -268,13 +268,13 @@ export function AdminJadwalPage() {
         )}
 
         {/* Top Form + Class Selector */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 {editingId ? 'Edit Slot Jadwal Pelajaran' : 'Tambah Slot Jadwal Pelajaran'}
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Sistem akan menolak (HTTP 409) jika waktu bertabrakan di kelas atau guru yang sama.
               </p>
             </div>
@@ -282,7 +282,7 @@ export function AdminJadwalPage() {
               <button
                 type="button"
                 onClick={resetForm}
-                className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                className="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100"
               >
                 Batal Edit
               </button>
@@ -295,13 +295,13 @@ export function AdminJadwalPage() {
 
           <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Kelas
               </label>
               <select
                 value={formClassId}
                 onChange={(e) => setFormClassId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 {classes.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -312,7 +312,7 @@ export function AdminJadwalPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Mata Pelajaran
               </label>
               <input
@@ -321,18 +321,18 @@ export function AdminJadwalPage() {
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Contoh: Matematika Wajib"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Hari
               </label>
               <select
                 value={dayOfWeek}
                 onChange={(e) => setDayOfWeek(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 {DAYS.map((d) => (
                   <option key={d.value} value={d.value}>
@@ -344,7 +344,7 @@ export function AdminJadwalPage() {
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Mulai
                 </label>
                 <input
@@ -352,11 +352,11 @@ export function AdminJadwalPage() {
                   required
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-2.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Selesai
                 </label>
                 <input
@@ -364,19 +364,19 @@ export function AdminJadwalPage() {
                   required
                   value={endTime}
                   onChange={(e) => setEndTime(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full rounded-lg border border-border-subtle px-2.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Guru Pengampu (Opsional)
               </label>
               <select
                 value={teacherId}
                 onChange={(e) => setTeacherId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="">— Belum ditentukan —</option>
                 {teachers.map((t) => (
@@ -388,7 +388,7 @@ export function AdminJadwalPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Ruangan (Opsional)
               </label>
               <input
@@ -396,7 +396,7 @@ export function AdminJadwalPage() {
                 value={room}
                 onChange={(e) => setRoom(e.target.value)}
                 placeholder="Contoh: Lab Komputer 1"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
@@ -422,8 +422,8 @@ export function AdminJadwalPage() {
         {/* Weekly Grid Filter */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-indigo-600" />
-            <h2 className="text-sm font-semibold text-slate-900">
+            <Calendar className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Pratinjau Grid Mingguan (Senin–Sabtu)
             </h2>
           </div>
@@ -431,7 +431,7 @@ export function AdminJadwalPage() {
             value={selectedClassId}
             onChange={(e) => setSelectedClassId(e.target.value)}
             aria-label="Filter Kelas Jadwal"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="rounded-lg border border-border-subtle bg-surface-card px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             {classes.map((c) => (
               <option key={c.id} value={c.id}>
@@ -462,20 +462,20 @@ export function AdminJadwalPage() {
 
       {confirmDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="w-full max-w-md bg-surface-card border border-border-subtle rounded-xl p-6 space-y-4">
             <div className="flex items-start justify-between">
-              <h3 className="text-base font-semibold text-slate-900">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Hapus Slot Jadwal?
               </h3>
               <button
                 type="button"
                 onClick={() => setConfirmDelete(null)}
-                className="text-slate-400 hover:text-slate-700"
+                className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Hapus pelajaran <strong>{confirmDelete.subject}</strong> (
               {confirmDelete.start_time.slice(0, 5)}–{confirmDelete.end_time.slice(0, 5)}) dari jadwal kelas?
             </p>
@@ -483,7 +483,7 @@ export function AdminJadwalPage() {
               <button
                 type="button"
                 onClick={() => setConfirmDelete(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-border-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-surface-muted"
               >
                 Batal
               </button>
@@ -538,15 +538,15 @@ export function GuruJadwalPage() {
           <ErrorBanner message={dataError} onRetry={() => refreshLiveData()} />
         )}
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex p-1 bg-slate-100 rounded-lg gap-1">
+        <div className="bg-surface-card border border-border-subtle rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex p-1 bg-surface-muted rounded-lg gap-1">
             <button
               type="button"
               onClick={() => setScope('mine')}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 scope === 'mine'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               Jadwal Saya
@@ -556,8 +556,8 @@ export function GuruJadwalPage() {
               onClick={() => setScope('all')}
               className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 scope === 'all'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-surface-card text-slate-900 dark:text-slate-100 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               Seluruh Kelas
@@ -568,7 +568,7 @@ export function GuruJadwalPage() {
             value={filterClassId}
             onChange={(e) => setFilterClassId(e.target.value)}
             aria-label="Filter Kelas"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="rounded-lg border border-border-subtle bg-surface-card px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
             <option value="all">Semua Kelas</option>
             {classes.map((c) => (
@@ -653,21 +653,21 @@ export function ReadOnlyJadwalPage({ mode }: { mode: 'siswa' | 'wali' }) {
         )}
 
         {activeStudent && (
-          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-surface-card border border-border-subtle rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="text-sm">
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-slate-900 dark:text-slate-100">
                 {activeStudent.full_name}
               </span>
-              <span className="mx-2 text-slate-300" aria-hidden="true">
+              <span className="mx-2 text-slate-300 dark:text-slate-600" aria-hidden="true">
                 ·
               </span>
-              <span className="text-slate-600">Kelas {activeStudent.class_name}</span>
+              <span className="text-slate-600 dark:text-slate-300">Kelas {activeStudent.class_name}</span>
             </div>
             {mode === 'wali' && targetStudents.length > 1 && (
               <select
                 value={activeStudent.id}
                 onChange={(e) => setSelectedStudentId(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium"
+                className="rounded-lg border border-border-subtle bg-surface-card px-3 py-1.5 text-xs font-medium"
               >
                 {targetStudents.map((s) => (
                   <option key={s.id} value={s.id}>
