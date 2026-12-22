@@ -34,23 +34,32 @@ const supabaseUrlResolution: SupabaseUrlResolution = resolveSupabaseUrl([
 const supabaseUrl = supabaseUrlResolution.url ?? '';
 const supabaseAnonKey = sanitizeEnvValue(import.meta.env.VITE_SUPABASE_ANON_KEY);
 
+function resolveFirstNonEmptyUrl(candidates: Array<string | undefined>): string {
+  for (const candidate of candidates) {
+    const value = sanitizeEnvValue(candidate).replace(/\/+$/, '');
+    if (value) return value;
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, '');
+  }
+  return 'https://sekolah.toikzakiyudin.my.id';
+}
+
+const resolvedAppUrl = resolveFirstNonEmptyUrl([
+  import.meta.env.VITE_APP_URL,
+  import.meta.env.VITE_PUBLIC_APP_URL,
+]);
+
+const resolvedPublicAppUrl = resolveFirstNonEmptyUrl([
+  import.meta.env.VITE_PUBLIC_APP_URL,
+  import.meta.env.VITE_APP_URL,
+]);
+
 export const env = {
   supabaseUrl,
   supabaseAnonKey,
-  appUrl: (
-    import.meta.env.VITE_APP_URL ??
-    import.meta.env.VITE_PUBLIC_APP_URL ??
-    (typeof window !== 'undefined' ? window.location.origin : '')
-  )
-    .trim()
-    .replace(/\/+$/, ''),
-  publicAppUrl: (
-    import.meta.env.VITE_PUBLIC_APP_URL ??
-    import.meta.env.VITE_APP_URL ??
-    'https://sekolah.toikzakiyudin.my.id'
-  )
-    .trim()
-    .replace(/\/+$/, ''),
+  appUrl: resolvedAppUrl,
+  publicAppUrl: resolvedPublicAppUrl,
   turnstileSiteKey: (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '').trim(),
   showStatusBadge:
     rawShowStatusBadge === 'true'
@@ -94,6 +103,7 @@ export interface SupabaseEnvDiagnostics {
   anonKeyLength: number;
   anonKeyStartsWithEyJ: boolean;
   appUrlConfigured: boolean;
+  appUrlResolved: string;
   turnstileConfigured: boolean;
   buildEnvironment: BuildEnvironment;
   mode: string;
@@ -149,8 +159,10 @@ export function getSupabaseConfigDiagnostics(): SupabaseEnvDiagnostics {
     anonKeyLength: env.supabaseAnonKey.length,
     anonKeyStartsWithEyJ: env.supabaseAnonKey.startsWith('eyJ'),
     appUrlConfigured: Boolean(
-      (import.meta.env.VITE_APP_URL ?? import.meta.env.VITE_PUBLIC_APP_URL ?? '').trim()
+      sanitizeEnvValue(import.meta.env.VITE_APP_URL).trim() ||
+        sanitizeEnvValue(import.meta.env.VITE_PUBLIC_APP_URL).trim()
     ),
+    appUrlResolved: env.appUrl,
     turnstileConfigured: env.turnstileSiteKey.length > 0,
     buildEnvironment: getBuildEnvironment(),
     mode: import.meta.env.MODE,

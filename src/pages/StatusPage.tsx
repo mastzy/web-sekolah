@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
   GraduationCap,
+  LogOut,
   RefreshCw,
   Server,
   ShieldCheck,
@@ -13,6 +14,7 @@ import {
 import packageJson from '../../package.json';
 import { useEduCore } from '../context/EduCoreContext';
 import { env, getSupabaseConfigDiagnostics } from '../lib/env';
+import { ROLE_LABELS } from '../lib/rbac';
 import { ConnectionStatusBadge } from '../components/ConnectionStatusBadge';
 import { EnvSetupModal } from '../components/EnvSetupModal';
 
@@ -56,7 +58,8 @@ function StatusRow({
 }
 
 export function StatusPage() {
-  const { session } = useEduCore();
+  const { session, logout } = useEduCore();
+  const navigate = useNavigate();
   const [setupModalOpen, setSetupModalOpen] = useState(false);
   const [health, setHealth] = useState<ServerHealthState>({
     loading: true,
@@ -117,6 +120,17 @@ export function StatusPage() {
         ? 'Kosong'
         : `Format tidak valid (${diag.anonKeyLength} karakter)`;
 
+  const sessionModeLabel = !session
+    ? 'Tidak Ada Sesi Aktif'
+    : session.isDemo
+      ? `Mode Demo (${ROLE_LABELS[session.role]})`
+      : `Live Supabase (${ROLE_LABELS[session.role]})`;
+
+  const handleExitDemo = async () => {
+    await logout();
+    navigate('/login');
+  };
+
   return (
     <div className="min-h-screen bg-surface-muted flex flex-col">
       <header className="bg-surface-card border-b border-border-subtle px-6 py-4">
@@ -131,13 +145,25 @@ export function StatusPage() {
               </span>
             </div>
           </div>
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Kembali ke Login</span>
-          </Link>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {session?.isDemo && (
+              <button
+                type="button"
+                onClick={() => void handleExitDemo()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-warning-300 dark:border-warning-700/60 bg-warning-50 dark:bg-warning-500/10 px-3 py-1.5 text-xs font-semibold text-warning-800 dark:text-warning-200 hover:bg-warning-100 dark:hover:bg-warning-500/20 transition-colors"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Keluar dari Mode Demo &amp; Login Live</span>
+              </button>
+            )}
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Kembali ke Login</span>
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -187,7 +213,7 @@ export function StatusPage() {
             <StatusRow
               label="VITE_APP_URL / VITE_PUBLIC_APP_URL"
               ok={diag.appUrlConfigured}
-              detail={diag.appUrlConfigured ? 'OK (terisi)' : 'Default origin browser'}
+              detail={diag.appUrlConfigured ? 'OK (terisi)' : 'Fallback window.location.origin'}
             />
             <StatusRow
               label="VITE_TURNSTILE_SITE_KEY"
@@ -234,9 +260,17 @@ export function StatusPage() {
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
-                <dt className="text-slate-500 dark:text-slate-400">Status Mode Demo</dt>
-                <dd className="font-medium text-slate-900 dark:text-slate-100">
-                  {session?.isDemo ? `Aktif (${session.role})` : 'Tidak Aktif'}
+                <dt className="text-slate-500 dark:text-slate-400">Status Sesi Aktif</dt>
+                <dd
+                  className={`font-medium ${
+                    session
+                      ? session.isDemo
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : 'text-emerald-700 dark:text-emerald-300'
+                      : 'text-slate-900 dark:text-slate-100'
+                  }`}
+                >
+                  {sessionModeLabel}
                 </dd>
               </div>
             </dl>

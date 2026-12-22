@@ -450,6 +450,7 @@ export default function App() {
                 <Route path="/dashboard/wali/rapor" element={<RoleGuard><RaporSementaraPage mode="wali" /></RoleGuard>} />
                 <Route path="/dashboard/wali/rapor/print" element={<RoleGuard><RaporPrintPage mode="wali" /></RoleGuard>} />
                 <Route path="/dashboard/wali/disiplin" element={<RoleGuard><DisiplinPage /></RoleGuard>} />
+                <Route path="/dashboard/wali/tiket" element={<RoleGuard><SubmitTicketPage /></RoleGuard>} />
                 <Route path="/dashboard/wali/tagihan" element={<RoleGuard><WaliTagihanPage /></RoleGuard>} />
                 <Route path="/dashboard/wali/tagihan/:invoiceId/kuitansi" element={<RoleGuard><WaliKuitansiPage /></RoleGuard>} />
                 <Route path="/dashboard/wali/perpustakaan" element={<RoleGuard><PerpustakaanPage /></RoleGuard>} />

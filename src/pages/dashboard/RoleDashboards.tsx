@@ -43,6 +43,7 @@ function getTodayIso(): string {
 // ============================================================================
 export function AdminDashboardOverview() {
   const {
+    session,
     students,
     profiles,
     invoices,
@@ -54,6 +55,15 @@ export function AdminDashboardOverview() {
   } = useEduCore();
 
   const today = getTodayIso();
+  const visibleAcademicEvents = useMemo(() => {
+    if (!session) return [];
+    return academicEvents.filter(
+      (ev) =>
+        !ev.target_roles ||
+        ev.target_roles.length === 0 ||
+        ev.target_roles.includes(session.role)
+    );
+  }, [academicEvents, session]);
   const activeStudents = useMemo(() => students.filter((s) => s.is_active).length, [students]);
   const paidInvoices = useMemo(() => invoices.filter((i) => i.status === 'paid'), [invoices]);
   const pendingInvoices = useMemo(
@@ -290,7 +300,7 @@ export function AdminDashboardOverview() {
                     Agenda Kalender Akademik
                   </p>
                   <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                    {academicEvents.filter((e) => e.end_date >= today).length} agenda mendatang terjadwal
+                    {visibleAcademicEvents.filter((e) => e.end_date >= today).length} agenda mendatang terjadwal
                   </p>
                 </div>
               </div>
@@ -1172,6 +1182,15 @@ export function WaliDashboardOverview() {
     () => (activeChild ? studentRecords.filter((r) => r.student_id === activeChild.id) : []),
     [studentRecords, activeChild]
   );
+  const visibleAcademicEvents = useMemo(() => {
+    if (!session) return [];
+    return academicEvents.filter(
+      (ev) =>
+        !ev.target_roles ||
+        ev.target_roles.length === 0 ||
+        ev.target_roles.includes(session.role)
+    );
+  }, [academicEvents, session]);
   const violationPoints = childRecords
     .filter((r) => r.record_type === 'pelanggaran')
     .reduce((s, r) => s + r.points, 0);
@@ -1200,6 +1219,9 @@ export function WaliDashboardOverview() {
           )}
           <Link to="/dashboard/wali/tagihan">
             <Button size="sm">Bayar / Cek SPP ({unpaidInvoices.length})</Button>
+          </Link>
+          <Link to="/dashboard/wali/tiket">
+            <Button size="sm" variant="secondary">Tiket Layanan</Button>
           </Link>
         </div>
       }
@@ -1273,7 +1295,7 @@ export function WaliDashboardOverview() {
               </Link>
             ))}
 
-            {academicEvents.slice(0, 2).map((ev) => (
+            {visibleAcademicEvents.slice(0, 2).map((ev) => (
               <Link
                 key={ev.id}
                 to="/dashboard/wali/kalender"

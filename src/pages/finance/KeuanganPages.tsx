@@ -25,6 +25,7 @@ import { QrCodeSvg } from '../../components/QrCodeSvg';
 import { useEduCore } from '../../context/EduCoreContext';
 import { getTodayWIBIso } from '../../lib/datetime';
 import { maskStudentName } from '../../lib/demoData';
+import { env } from '../../lib/env';
 import type { InvoiceStatus } from '../../types/educore';
 
 const MONTH_NAMES = [
@@ -1394,10 +1395,7 @@ export function WaliKuitansiPage() {
     );
   }
 
-  const baseUrl = (
-    (import.meta.env.VITE_PUBLIC_APP_URL ?? '').trim() ||
-    (typeof window !== 'undefined' ? window.location.origin : '')
-  ).replace(/\/+$/, '');
+  const baseUrl = env.publicAppUrl.replace(/\/+$/, '');
   const verifyUrl = `${baseUrl}/verify/${invoice.receipt_code}`;
 
   return (
@@ -1629,7 +1627,28 @@ export function PublicVerifyPage() {
                   {record.status}
                 </dd>
               </div>
+              {record.verified_at && (
+                <div className="py-2.5 flex justify-between gap-4">
+                  <dt className="text-slate-500 dark:text-slate-400">Diverifikasi Pada</dt>
+                  <dd className="font-mono tabular-nums text-slate-800 dark:text-slate-100">
+                    {new Date(record.verified_at).toLocaleString('id-ID', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </dd>
+                </div>
+              )}
             </dl>
+
+            <div className="rounded-lg border border-dashed border-indigo-300 dark:border-indigo-700/70 bg-indigo-50/60 dark:bg-indigo-950/30 px-4 py-3 text-center space-y-1">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                <ShieldCheck className="h-4 w-4" />
+                <span>Stempel Verifikasi Sah · SakuSekolah</span>
+              </p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                Satu Pintu Informasi &amp; Layanan Sekolah · Data siswa disamarkan untuk privasi.
+              </p>
+            </div>
           </div>
         )}
       </div>

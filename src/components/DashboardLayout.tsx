@@ -221,7 +221,7 @@ export function DashboardLayout({
     ...(session.role === 'super_admin'
       ? [
           {
-            label: 'Pengaturan Sekolah',
+            label: 'Pengaturan Profil Sekolah',
             icon: Settings,
             onClick: () => navigate('/dashboard/admin/pengaturan'),
           },
@@ -246,7 +246,19 @@ export function DashboardLayout({
     <div className="min-h-screen bg-surface-bg text-neutral-900 dark:text-neutral-100 flex flex-col">
       {session.isDemo && (
         <div className="no-print bg-warning-50 dark:bg-warning-500/10 border-b border-warning-200 dark:border-warning-700/40 px-4 py-1.5 text-center text-xs font-medium text-warning-800 dark:text-warning-500">
-          Mode Demo Aktif — perubahan hanya disimpan sementara di browser Anda
+          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
+            <span>
+              Mode Demo Aktif — perubahan hanya disimpan sementara di browser Anda
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-warning-300 dark:border-warning-600/60 bg-surface-card/80 px-2.5 py-1 text-[11px] font-semibold text-warning-900 dark:text-warning-200 hover:bg-warning-100 dark:hover:bg-warning-500/20 transition-colors whitespace-nowrap"
+            >
+              <LogOut className="h-3 w-3" aria-hidden="true" />
+              <span>Keluar dari Mode Demo &amp; Login Live</span>
+            </button>
+          </div>
         </div>
       )}
 
