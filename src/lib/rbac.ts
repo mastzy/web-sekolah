@@ -123,6 +123,7 @@ export const ROLE_MENUS: Record<UserRole, RoleNavItem[]> = {
     { label: 'Dokumen Kolaboratif', path: '/dashboard/bk/dokumen', iconName: 'FileEdit', group: 'Informasi' },
   ],
   siswa: [
+    { label: 'Kartu Pelajar', path: '/dashboard/siswa/kartu-pelajar', iconName: 'UserCheck', group: 'Profil' },
     { label: 'Ringkasan', path: '/dashboard/siswa', iconName: 'Home', group: 'Utama' },
     { label: 'Jadwal Kelas', path: '/dashboard/siswa/jadwal', iconName: 'Calendar', group: 'Utama' },
     { label: 'Presensi & Statistik', path: '/dashboard/siswa/presensi', iconName: 'ClipboardCheck', group: 'Akademik' },

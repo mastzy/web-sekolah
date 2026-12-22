@@ -250,6 +250,10 @@ const SiswaWellbeingPage = lazyWithRetry(
   () => import('./pages/wellbeing/WellbeingPages').then((m) => ({ default: m.SiswaWellbeingPage })),
   'SiswaWellbeingPage'
 );
+const KartuPelajarPage = lazyWithRetry(
+  () => import('./pages/siswa/KartuPelajarPage').then((m) => ({ default: m.KartuPelajarPage })),
+  'KartuPelajarPage'
+);
 const AdminAnggaranPage = lazyWithRetry(
   () => import('./pages/budget/BudgetPages').then((m) => ({ default: m.AdminAnggaranPage })),
   'AdminAnggaranPage'
@@ -441,6 +445,7 @@ export default function App() {
                 <Route path="/dashboard/siswa/tiket" element={<RoleGuard><SubmitTicketPage /></RoleGuard>} />
                 <Route path="/dashboard/siswa/gamifikasi" element={<RoleGuard><SiswaGamifikasiPage /></RoleGuard>} />
                 <Route path="/dashboard/siswa/wellbeing" element={<RoleGuard><SiswaWellbeingPage /></RoleGuard>} />
+                <Route path="/dashboard/siswa/kartu-pelajar" element={<RoleGuard><KartuPelajarPage /></RoleGuard>} />
 
                 {/* Wali Murid Dashboards & Phase 3 */}
                 <Route path="/dashboard/wali" element={<RoleGuard><WaliDashboardOverview /></RoleGuard>} />
